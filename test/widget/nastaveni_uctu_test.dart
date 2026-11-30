@@ -67,6 +67,25 @@ void main() {
       expect(zpet.pocetVychozichFiltru, 1);
     });
 
+    test('rozsah změn: na účet jen jiný než výchozí, z účtu zpět', () {
+      Map<String, Object?> casti(RozsahZmen r, [Map<String, Object?>? z]) =>
+          castiAplikace(Nastaveni(rozsahZmen: r), const PohledPlanu(), z ?? {});
+      expect(casti(RozsahZmen.vsechny).containsKey('changes'), isFalse);
+      expect(casti(RozsahZmen.moje)['changes'], 'mine');
+      // Když už na účtu je, posílá se i výchozí - jinak by nešlo zpět.
+      expect(casti(RozsahZmen.vsechny, {'changes': 'off'})['changes'], 'all');
+      expect(
+        nastaveniZUctu(const Nastaveni(), {'changes': 'filter'}).rozsahZmen,
+        RozsahZmen.filtr,
+      );
+      expect(
+        nastaveniZUctu(const Nastaveni(), {'changes': 'nesmysl'}).rozsahZmen,
+        RozsahZmen.vsechny,
+      );
+      expect(RozsahZmen.moje.vListe, 'jen vaše zakázky');
+      expect(RozsahZmen.vsechny.vListe, isNull);
+    });
+
     test('sloupce tabulky tam a zpět', () {
       const sloupce = NastaveniSloupcu(
         poradi: ['spz', 'prijato'],

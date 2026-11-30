@@ -246,6 +246,9 @@ Map<String, Object?> castiAplikace(
   // by první změna čehokoli poslala i sloupce, které nikdo neměnil.
   if (!n.sloupce.vychozi || zaklad['ordersTable'] != null)
     'ordersTable': sloupceDoUctu(n.sloupce, _mapa(zaklad['ordersTable'])),
+  // Výchozí „všechny“ se na účet neposílá, dokud tam nic není.
+  if (n.rozsahZmen != RozsahZmen.vsechny || zaklad['changes'] != null)
+    'changes': n.rozsahZmen.naUctu,
 };
 
 /// Nastavení z účtu do nastavení telefonu.
@@ -255,6 +258,7 @@ Nastaveni nastaveniZUctu(Nastaveni n, Map<String, Object?> ucet) {
     slozkaFotek: _text(ucet, 'photoFolder'),
     zrusSlozkuFotek: _text(ucet, 'photoFolder') == null,
     sloupce: sloupceZUctu(ucet['ordersTable']),
+    rozsahZmen: RozsahZmen.z(ucet['changes']),
   );
 }
 

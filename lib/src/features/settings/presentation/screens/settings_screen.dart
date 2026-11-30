@@ -42,6 +42,7 @@ class SettingsScreen extends ConsumerWidget {
     const vlevo = [_VzhledASpusteni(), _SkenerAFotoaparat()];
     const vpravo = [
       _VychoziFiltr(),
+      _ZmenyZakazek(),
       _SloupceTabulky(),
       _Fotodokumentace(),
       _KampanePodleStari(),
@@ -333,6 +334,37 @@ class _SkenerAFotoaparat extends ConsumerWidget {
             value: nastaveni.samoRozpoznatSpz,
             activeTrackColor: AppColors.accent,
             onChanged: ovladani.zmenSamoRozpoznaniSpz,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// U kterých zakázek se zvýrazňují změny od kolegů - nese se s účtem,
+/// vyhodnocuje služba. Jako na webu.
+class _ZmenyZakazek extends ConsumerWidget {
+  const _ZmenyZakazek();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nastaveni = ref.watch(nastaveniProvider);
+    final ovladani = ref.read(nastaveniProvider.notifier);
+
+    return _Skupina(
+      nadpis: 'ZMĚNY ZAKÁZEK',
+      radky: [
+        _Radek(
+          titul: 'Zvýrazňovat u',
+          popis:
+              '${nastaveni.rozsahZmen.popis} Platí pro váš účet v aplikaci '
+              'i na webu.',
+          dole: _Prepinac<RozsahZmen>(
+            key: const Key('rozsah-zmen'),
+            hodnoty: RozsahZmen.values,
+            vybrana: nastaveni.rozsahZmen,
+            popisek: (rozsah) => rozsah.label,
+            onZmena: ovladani.zmenRozsahZmen,
           ),
         ),
       ],

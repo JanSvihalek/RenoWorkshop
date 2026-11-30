@@ -51,6 +51,46 @@ enum UmisteniSpouste {
 /// Karty jsou na dílně v ruce čitelnější, tabulka ukáže víc zakázek naráz
 /// a údaje pod sebou - u stolu se v ní hledá rychleji, podobně jako
 /// v Heliosu.
+/// U kterých zakázek se zvýrazňují změny od kolegů - na účtu `changes`,
+/// vyhodnocuje služba (src/domain/rozsah-zmen.ts). Jako na webu.
+enum RozsahZmen {
+  vsechny('all', 'Všech', 'Všechny zakázky, ke kterým máte přístup.'),
+  filtr(
+    'filter',
+    'Podle filtru',
+    'Jen zakázky, které projdou vaším výchozím filtrem zakázek.',
+  ),
+  moje(
+    'mine',
+    'Jen mých',
+    'Jen zakázky, které zpracováváte, za které zodpovídáte, nebo do '
+        'kterých jste zapsali stav či poznámku.',
+  ),
+  nikde('off', 'Nikde', 'Změny od kolegů se nezvýrazňují vůbec.');
+
+  const RozsahZmen(this.naUctu, this.label, this.popis);
+
+  /// Hodnota na účtu.
+  final String naUctu;
+  final String label;
+  final String popis;
+
+  /// Do lišty změněných nad seznamem - jaký rozsah platí; u všech nic.
+  String? get vListe => switch (this) {
+    RozsahZmen.filtr => 'podle vašeho výchozího filtru',
+    RozsahZmen.moje => 'jen vaše zakázky',
+    _ => null,
+  };
+
+  /// Z účtu nebo telefonu - chybí nebo neznámý = všechny.
+  static RozsahZmen z(Object? hodnota) {
+    for (final r in values) {
+      if (r.naUctu == hodnota || r.name == hodnota) return r;
+    }
+    return RozsahZmen.vsechny;
+  }
+}
+
 enum ZobrazeniZakazek {
   karty('Karty'),
   tabulka('Tabulka');
@@ -171,6 +211,7 @@ class Nastaveni {
     this.skrytUdaje = false,
     this.ukazkovaData = false,
     this.razeniTabulky,
+    this.rozsahZmen = RozsahZmen.vsechny,
   });
 
   final RezimVzhledu vzhled;
@@ -253,6 +294,9 @@ class Nastaveni {
   /// Jen v zařízení, stejně jako na webu.
   final RazeniTabulky? razeniTabulky;
 
+  /// U kterých zakázek se zvýrazňují změny od kolegů - nese se s účtem.
+  final RozsahZmen rozsahZmen;
+
   /// Kolik výběrů výchozího filtru je nastavených.
   int get pocetVychozichFiltru => [
     vychoziPobocky,
@@ -288,6 +332,7 @@ class Nastaveni {
     bool? ukazkovaData,
     RazeniTabulky? razeniTabulky,
     bool zrusRazeni = false,
+    RozsahZmen? rozsahZmen,
   }) {
     return Nastaveni(
       vzhled: vzhled ?? this.vzhled,
@@ -309,6 +354,7 @@ class Nastaveni {
       skrytUdaje: skrytUdaje ?? this.skrytUdaje,
       ukazkovaData: ukazkovaData ?? this.ukazkovaData,
       razeniTabulky: zrusRazeni ? null : (razeniTabulky ?? this.razeniTabulky),
+      rozsahZmen: rozsahZmen ?? this.rozsahZmen,
     );
   }
 
@@ -333,7 +379,8 @@ class Nastaveni {
           other.zobrazeniZakazek == zobrazeniZakazek &&
           other.skrytUdaje == skrytUdaje &&
           other.ukazkovaData == ukazkovaData &&
-          other.razeniTabulky == razeniTabulky);
+          other.razeniTabulky == razeniTabulky &&
+          other.rozsahZmen == rozsahZmen);
 
   @override
   int get hashCode => Object.hashAll([
@@ -357,5 +404,6 @@ class Nastaveni {
     skrytUdaje,
     ukazkovaData,
     razeniTabulky,
+    rozsahZmen,
   ]);
 }

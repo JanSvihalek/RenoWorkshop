@@ -60,6 +60,9 @@ class NastaveniController extends Notifier<Nastaveni> {
   void zmenZobrazeniZakazek(ZobrazeniZakazek zobrazeni) =>
       _uloz(state.copyWith(zobrazeniZakazek: zobrazeni));
 
+  void zmenRozsahZmen(RozsahZmen rozsah) =>
+      _uloz(state.copyWith(rozsahZmen: rozsah));
+
   void zmenUkladaniFotekDoZarizeni(bool ukladat) =>
       _uloz(state.copyWith(ukladatFotkyDoZarizeni: ukladat));
 

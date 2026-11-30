@@ -52,6 +52,7 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
   static const _klicUkazkovaData = 'nastaveni.ukazkovaData';
   static const _klicSkrytUdaje = 'nastaveni.skrytUdaje';
   static const _klicRazeni = 'nastaveni.razeniTabulky';
+  static const _klicRozsahZmen = 'nastaveni.rozsahZmen';
 
   @override
   Nastaveni nacti() {
@@ -74,6 +75,7 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
       slozkaFotek: _prazdneJakoNull(_prefs.getString(_klicSlozkaFotek)),
       ukladatFotkyDoZarizeni: _prefs.getBool(_klicUkladatDoZarizeni) ?? false,
       samoRozpoznatSpz: _prefs.getBool(_klicSamoRozpoznatSpz) ?? false,
+      rozsahZmen: RozsahZmen.z(_prefs.getString(_klicRozsahZmen)),
       zobrazeniZakazek: ZobrazeniZakazek.zNazvu(
         _prefs.getString(_klicZobrazeni),
       ),
@@ -132,6 +134,7 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
       nastaveni.ukladatFotkyDoZarizeni,
     );
     await _prefs.setString(_klicZobrazeni, nastaveni.zobrazeniZakazek.name);
+    await _prefs.setString(_klicRozsahZmen, nastaveni.rozsahZmen.naUctu);
     await _prefs.setBool(_klicSamoRozpoznatSpz, nastaveni.samoRozpoznatSpz);
     await _prefs.setBool(_klicSkrytUdaje, nastaveni.skrytUdaje);
     await _prefs.setBool(_klicUkazkovaData, nastaveni.ukazkovaData);

@@ -115,6 +115,8 @@ class _Napojeni {
     try {
       await _zdroj.ulozNastaveniUctu(zmena);
       _naUctu = {..._naUctu, ...zmena};
+      // Změny počítá služba podle rozsahu - seznam hned znovu.
+      if (zmena.containsKey('changes')) _ref.invalidate(ordersStreamProvider);
     } catch (_) {
       // Neposlalo se - zůstane v telefonu, příští změna to zkusí znovu.
     }

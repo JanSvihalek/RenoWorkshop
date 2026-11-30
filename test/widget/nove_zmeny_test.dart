@@ -10,6 +10,9 @@ import 'package:renoworkshop/src/features/orders/presentation/controllers/orders
 import 'package:renoworkshop/src/features/orders/presentation/widgets/nova_zmena.dart';
 import 'package:renoworkshop/src/features/orders/presentation/widgets/zavady_card.dart';
 import 'package:renoworkshop/src/features/orders/presentation/widgets/zmena_zablesk.dart';
+import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
+import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
+import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../helpers/fake_service_order_data_source.dart';
@@ -61,7 +64,7 @@ void main() {
 
   late FakeServiceOrderDataSource zdroj;
 
-  Widget buildApp() {
+  Widget buildApp({RozsahZmen rozsah = RozsahZmen.vsechny}) {
     zdroj = FakeServiceOrderDataSource([
       buildOrderDto(
         id: 'ZK-26-0001',
@@ -97,13 +100,19 @@ void main() {
           ),
         ),
         serviceOrderDataSourceProvider.overrideWithValue(zdroj),
+        nastaveniUlozisteProvider.overrideWithValue(
+          PametoveNastaveni(Nastaveni(rozsahZmen: rozsah)),
+        ),
       ],
       child: const RenoWorkshopApp(),
     );
   }
 
-  Future<void> prihlas(WidgetTester tester) async {
-    await tester.pumpWidget(buildApp());
+  Future<void> prihlas(
+    WidgetTester tester, {
+    RozsahZmen rozsah = RozsahZmen.vsechny,
+  }) async {
+    await tester.pumpWidget(buildApp(rozsah: rozsah));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Přihlásit se přes Microsoft'));
     await tester.pumpAndSettle();
@@ -190,6 +199,19 @@ void main() {
     );
     await tester.pump();
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('lišta ukáže rozsah, když neplatí pro všechny zakázky', (
+    tester,
+  ) async {
+    await prihlas(tester, rozsah: RozsahZmen.moje);
+    expect(
+      find.text(
+        '1 zakázka se změnila od vašeho posledního zobrazení · '
+        'jen vaše zakázky',
+      ),
+      findsOneWidget,
+    );
   });
 
   test('skloňování lišty', () {

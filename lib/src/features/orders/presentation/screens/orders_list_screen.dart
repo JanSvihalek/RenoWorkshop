@@ -370,6 +370,7 @@ class _NoveZmenyState extends ConsumerState<_NoveZmeny> {
       padding: const EdgeInsets.fromLTRB(Insets.xl, Insets.sm, Insets.xl, 0),
       child: ListaZmen(
         pocet: zmenene.length,
+        rozsah: ref.watch(nastaveniProvider).rozsahZmen.vListe,
         jenZmenene: zapnuto,
         onJenZmenene: (zapnout) =>
             ref.read(jenZmeneneProvider.notifier).state = zapnout,

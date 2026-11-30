@@ -285,9 +285,14 @@ class ListaZmen extends StatelessWidget {
     required this.jenZmenene,
     required this.onJenZmenene,
     required this.onOznacitVse,
+    this.rozsah,
   });
 
   final int pocet;
+
+  /// Jaký rozsah změn platí (Nastavení), když ne všechny - „jen vaše
+  /// zakázky“. Hned je vidět, proč něco svítí a něco ne.
+  final String? rozsah;
   final bool jenZmenene;
   final ValueChanged<bool> onJenZmenene;
 
@@ -323,7 +328,7 @@ class ListaZmen extends StatelessWidget {
               const SizedBox(width: Insets.sm),
               Flexible(
                 child: Text(
-                  textListyZmen(pocet),
+                  [textListyZmen(pocet), ?rozsah].join(' · '),
                   style: AppTextStyles.metaSmall.copyWith(
                     fontWeight: FontWeight.w600,
                     color: palette.text,
