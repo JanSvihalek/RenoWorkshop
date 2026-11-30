@@ -436,7 +436,8 @@ enum StavPruhu { planovano, probiha, hotovo }
 
 /// Barva pruhu: stejně jako osa v detailu - jen Plánováno, Probíhá, Hotovo.
 /// Po termínu se úkon nebarví (Jan 12. 11. 2026); po termínu je jen
-/// zakázka podle termínu dokončení ([TerminDokonceni]).
+/// zakázka podle termínu dokončení ([TerminDokonceni]). Nezahájený úkon
+/// má jen štítek ([jeNezahajeny]).
 StavPruhu stavPruhu(PolozkaPlanu polozka, UkonPlanu ukon) {
   final osa = osaPrubehu(
     polozka.plan,
@@ -447,6 +448,19 @@ StavPruhu stavPruhu(PolozkaPlanu polozka, UkonPlanu ukon) {
   if (stav == StavPolozky.probiha) return StavPruhu.probiha;
   return StavPruhu.planovano;
 }
+
+/// Nezahájený úkon plánu (připomínka kolegů 30. 11. 2026): pořád čeká,
+/// a přitom jeho první den už minul - v den začátku ještě ne, až od dalšího.
+/// Štítek NEZAHÁJEN na pruhu v plánovači i v průběhu opravy v detailu.
+/// Platí i po konci úkonu; u ukončené zakázky ne. Volající ručí, že úkon
+/// nezačal (pruh Plánováno, v ose Čeká / Další na řadě). Stejně jako na webu.
+bool jeNezahajeny(DateTime od, DateTime dnes, {required bool aktivni}) =>
+    aktivni &&
+    DateTime(
+      od.year,
+      od.month,
+      od.day,
+    ).isBefore(DateTime(dnes.year, dnes.month, dnes.day));
 
 /// Úkon na ose: které zobrazené dny zabírá a v které lince pod sebou jede.
 class PruhUkonu {

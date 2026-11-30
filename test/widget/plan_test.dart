@@ -334,6 +334,25 @@ void main() {
         expect(stavPruhu(p, b), StavPruhu.planovano);
         expect(StavPruhu.values, hasLength(3));
       });
+
+      test('nezahájený: až první den minul, i po konci, ukončená ne', () {
+        final od = DateTime(2026, 11, 2);
+        // V první den úkonu (i večer) ještě ne, od dalšího dne ano.
+        expect(
+          jeNezahajeny(od, DateTime(2026, 11, 2, 22), aktivni: true),
+          isFalse,
+        );
+        expect(jeNezahajeny(od, DateTime(2026, 11, 1), aktivni: true), isFalse);
+        expect(
+          jeNezahajeny(od, DateTime(2026, 11, 3, 6), aktivni: true),
+          isTrue,
+        );
+        expect(jeNezahajeny(od, DateTime(2026, 11, 20), aktivni: true), isTrue);
+        expect(
+          jeNezahajeny(od, DateTime(2026, 11, 20), aktivni: false),
+          isFalse,
+        );
+      });
     });
 
     group('osa průběhu', () {
@@ -732,6 +751,38 @@ void main() {
       expect(rozvrhRadku(HustotaPlanu.detailed, 3).vyska, 136);
       expect(rozvrhRadku(HustotaPlanu.detailed, 3).odsazeni, 8);
     });
+  });
+
+  testWidgets('úkon, který měl začít a nezačal, je nezahájený', (tester) async {
+    await spust(
+      tester,
+      zakazky: [
+        buildOrderDto(
+          utvar: '11215',
+          canPlanBodyshop: true,
+          statusCode: null,
+          status: '',
+          bodyshopPlan: plan(
+            '2026-10-12',
+            '2026-10-16',
+            ukony: [
+              ukon(1, '2026-10-12', '2026-10-12'),
+              ukon(2, '2026-10-16', '2026-10-16', typ: 'montaz'),
+            ],
+          ),
+        ),
+      ],
+    );
+    await otevriPlanovac(tester);
+    // Pondělí minulo bez zahájení, pátek je teprve na řadě.
+    expect(find.byKey(const Key('plan-nezahajeno-1')), findsOneWidget);
+    expect(find.byKey(const Key('plan-nezahajeno-2')), findsNothing);
+
+    // Stejný štítek v průběhu opravy v detailu - jen u pondělního úkonu.
+    await tester.tap(find.byKey(const Key('plan-zakazka-ZK-26-0001')));
+    await tester.pumpAndSettle();
+    expect(find.text('PRŮBĚH OPRAVY'), findsOneWidget);
+    expect(find.byKey(const Key('osa-nezahajen')), findsOneWidget);
   });
 
   testWidgets('hustota řádků a řazení v hlavičce Zakázka', (tester) async {
@@ -1193,6 +1244,8 @@ void main() {
     expect(find.byKey(const Key('osa-probiha')), findsOneWidget);
     expect(find.textContaining('Dokončeno'), findsOneWidget);
     expect(find.text('Další na řadě'), findsOneWidget);
+    // Lakovna začíná až zítra - ještě není nezahájená.
+    expect(find.byKey(const Key('osa-nezahajen')), findsNothing);
     // Probíhající ani hotový se znovu zahájit nedá, další na řadě ano.
     expect(find.byKey(const Key('plan-zahajit-1')), findsNothing);
     expect(find.byKey(const Key('plan-zahajit-2')), findsNothing);

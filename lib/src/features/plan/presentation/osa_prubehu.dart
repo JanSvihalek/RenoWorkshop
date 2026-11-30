@@ -102,6 +102,7 @@ class OsaPrubehu extends ConsumerWidget {
                   : Key('osa-stav-${p.zaznam!.id}'),
               polozka: p,
               dnes: dnes,
+              aktivni: order.jeAktivni,
               prvni: i == 0 && !bezPlanu,
               posledni: i == polozky.length - 1,
               onUpravit: p.ukon != null && smiPlan
@@ -316,6 +317,7 @@ class _Polozka extends StatelessWidget {
     required this.dnes,
     required this.prvni,
     required this.posledni,
+    this.aktivni = true,
     this.onUpravit,
     this.onZahajit,
     this.onDokoncit,
@@ -327,6 +329,9 @@ class _Polozka extends StatelessWidget {
   final DateTime dnes;
   final bool prvni;
   final bool posledni;
+
+  /// Zakázka je rozdělaná - u ukončené se nezahájené nezvýrazňuje.
+  final bool aktivni;
 
   /// Bez něj (jen čtení) úkon nejde otevřít.
   final VoidCallback? onUpravit;
@@ -346,6 +351,11 @@ class _Polozka extends StatelessWidget {
     final mimo = p.mimoPlan && p.stav == StavPolozky.hotovo;
     final probiha = p.stav == StavPolozky.probiha;
     final zruseno = p.stav == StavPolozky.zruseno;
+    // Úkon plánu, který měl začít a nezačal - štítek jako v plánovači.
+    final nezahajeny =
+        p.ukon != null &&
+        (p.stav == StavPolozky.ceka || p.stav == StavPolozky.dalsi) &&
+        jeNezahajeny(p.od, dnes, aktivni: aktivni);
     final vPozadi =
         p.stav == StavPolozky.hotovo || p.stav == StavPolozky.ceka || zruseno;
     final cervena = context.isDarkMode
@@ -406,6 +416,11 @@ class _Polozka extends StatelessWidget {
                     color: cervena,
                   ),
                 ),
+              ),
+            if (nezahajeny)
+              Tooltip(
+                message: 'Měl začít ${AppDateFormat.date(p.od)}',
+                child: const StitekNezahajen(key: Key('osa-nezahajen')),
               ),
             if (upraveno != null)
               Tooltip(

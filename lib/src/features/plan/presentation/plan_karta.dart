@@ -32,6 +32,41 @@ String pocetDni(int n) =>
         : 'dní'}';
 
 /// „KÓD 416" - kód laku jako štítek.
+/// Štítek NEZAHÁJEN - úkon plánu měl začít a nezačal ([jeNezahajeny]).
+/// Na pruhu v plánovači i v průběhu opravy v detailu, jako na webu.
+class StitekNezahajen extends StatelessWidget {
+  const StitekNezahajen({super.key, this.naPruhu = false});
+
+  /// Na pruhu menší.
+  final bool naPruhu;
+
+  /// Oranžová jako na webu (`--oranzova`, `--oranzova-text`).
+  static const _oranzova = Color(0xFFE8A93A);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.isDarkMode ? _oranzova : const Color(0xFFB8740A);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: naPruhu ? 5 : 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: _oranzova.withValues(alpha: 0.14),
+        border: Border.all(color: _oranzova),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        'NEZAHÁJEN',
+        maxLines: 1,
+        style: AppTextStyles.monoLabel.copyWith(
+          fontSize: naPruhu ? 9 : 9.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
+          color: text,
+        ),
+      ),
+    );
+  }
+}
+
 class KodLaku extends StatelessWidget {
   const KodLaku({super.key, required this.kod, this.naPruhu = false});
 

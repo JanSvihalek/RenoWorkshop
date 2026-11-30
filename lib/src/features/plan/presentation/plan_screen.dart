@@ -1591,6 +1591,7 @@ class _Radek extends ConsumerWidget {
                       smi: smi,
                       ukon: p.ukon,
                       stav: stavPruhu(polozka, p.ukon),
+                      dnes: dnes,
                       podrobna: podrobna,
                       sKodem:
                           podrobna &&
@@ -1617,6 +1618,7 @@ class _Pruh extends ConsumerWidget {
     required this.sKodem,
     required this.useknutyZleva,
     required this.useknutyZprava,
+    required this.dnes,
     this.smi = true,
     this.podrobna = true,
   });
@@ -1627,6 +1629,9 @@ class _Pruh extends ConsumerWidget {
 
   /// Podrobná hustota: kód laku a poznámka v pruhu, jinak typ a hodiny.
   final bool podrobna;
+
+  /// Dnešek - úkon, jehož první den minul a nezačal, má štítek NEZAHÁJEN.
+  final DateTime dnes;
 
   /// Kód laku se na pruh vejde (a jde o lakovnu - viz build).
   final bool sKodem;
@@ -1641,9 +1646,13 @@ class _Pruh extends ConsumerWidget {
     final barvy = _barvyPruhu(context, stav);
     final poznamka = ukon.poznamka.trim();
     final hotovo = stav == StavPruhu.hotovo;
+    // Měl začít a nezačal - štítek NEZAHÁJEN.
+    final nezahajeno =
+        stav == StavPruhu.planovano &&
+        jeNezahajeny(ukon.od, dnes, aktivni: polozka.aktivni);
     const r = Radius.circular(8);
 
-    return Material(
+    final pruh = Material(
       color: barvy.pozadi,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: barvy.okraj),
@@ -1726,6 +1735,19 @@ class _Pruh extends ConsumerWidget {
                   ),
                 ),
               ],
+              if (nezahajeno) ...[
+                const SizedBox(width: Insets.xs),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: StitekNezahajen(
+                      key: Key('plan-nezahajeno-${ukon.id}'),
+                      naPruhu: true,
+                    ),
+                  ),
+                ),
+              ],
               if (ukon.aw == null && !hotovo) ...[
                 const SizedBox(width: Insets.xs),
                 // Na krátkém pruhu se raději zkrátí.
@@ -1748,6 +1770,12 @@ class _Pruh extends ConsumerWidget {
         ),
       ),
     );
+    return nezahajeno
+        ? Tooltip(
+            message: 'Nezahájen, měl začít ${denSNazvem(ukon.od)}',
+            child: pruh,
+          )
+        : pruh;
   }
 }
 
