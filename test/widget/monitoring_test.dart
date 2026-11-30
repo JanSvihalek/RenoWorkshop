@@ -92,6 +92,12 @@ void main() {
       ),
     );
     expect(find.text('Fotku se nepodařilo uložit.'), findsOneWidget);
+    // Odmítnutá přihlášení: neškodné vypršení, e-mail z tokenu neověřený.
+    expect(find.byKey(const Key('monitoring-odmitnuti')), findsOneWidget);
+    expect(
+      find.text('Token patří (neověřeno): eva.mala@example.cz'),
+      findsNWidgets(2),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -156,6 +162,41 @@ void main() {
       'errors': [
         {'source': 'klient', 'client': 'plan', 'what': 'x'},
       ],
+      'rejections': {
+        'total': 2,
+        'suspicious': 1,
+        'byReason': [
+          {
+            'reason': 'podpis',
+            'label': 'Neplatný podpis',
+            'suspicious': true,
+            'count': 1,
+          },
+        ],
+        'byIp': [
+          {
+            'ip': '10.0.0.5',
+            'count': 1,
+            'suspicious': true,
+            'reasons': ['Neplatný podpis'],
+            'tokenEmails': ['ceo@renocar.cz'],
+            'lastAt': '2026-11-19T04:00:00',
+          },
+        ],
+        'recent': [
+          {
+            'at': '2026-11-19T04:00:00',
+            'ip': '10.0.0.5',
+            'client': null,
+            'version': null,
+            'path': '/api/orders',
+            'reason': 'podpis',
+            'label': 'Neplatný podpis',
+            'suspicious': true,
+            'tokenEmail': 'ceo@renocar.cz',
+          },
+        ],
+      },
     });
     expect(p.lidi, 2);
     expect(p.prumerMs, isNull);
@@ -170,5 +211,26 @@ void main() {
     expect(p.kliky.single.stitek, 'Detail zakázky · Aplikace');
     expect([45, 720, 11100].map(trvani), ['45 s', '12 min', '3 h 05 min']);
     expect(DruhOsy.z('klik'), DruhOsy.klik);
+    final o = p.odmitnuti!;
+    expect(o.celkem, 2);
+    expect(o.podezrelych, 1);
+    expect(o.poDuvodech.single.podezrele, isTrue);
+    expect(o.poAdresach.single.emailyTokenu, ['ceo@renocar.cz']);
+    expect(o.posledni.single.odkud, isNull);
+    expect(o.posledni.single.duvod, 'Neplatný podpis');
+    expect([1, 2, 5].map(podezrelych), [
+      'podezřelé',
+      'podezřelá',
+      'podezřelých',
+    ]);
+    // Starší služba odmítnutí neposílá.
+    expect(
+      PrehledMonitoringu.fromJson({
+        'days': 1,
+        'from': '2026-11-19',
+        'to': '2026-11-19',
+      }).odmitnuti,
+      isNull,
+    );
   });
 }

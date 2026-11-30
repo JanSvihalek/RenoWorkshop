@@ -137,6 +137,31 @@ PrehledMonitoringu ukazkovyMonitoring(int dni, {DateTime? dnes}) {
         zprava: 'Fotku se nepodařilo uložit.',
       ),
     ],
+    odmitnuti: OdmitnutaPrihlaseni(
+      celkem: 1,
+      poDuvodech: const [
+        (nazev: 'Vypršelé přihlášení', pocet: 1, podezrele: false),
+      ],
+      poAdresach: [
+        AdresaOdmitnuti(
+          adresa: '192.168.10.24',
+          pocet: 1,
+          duvody: const ['Vypršelé přihlášení'],
+          emailyTokenu: const ['eva.mala@example.cz'],
+          naposledy: posledni.subtract(const Duration(hours: 5)),
+        ),
+      ],
+      posledni: [
+        OdmitnutiMonitoringu(
+          kdy: posledni.subtract(const Duration(hours: 5)),
+          adresa: '192.168.10.24',
+          odkud: 'Web',
+          cesta: '/api/me',
+          duvod: 'Vypršelé přihlášení',
+          emailTokenu: 'eva.mala@example.cz',
+        ),
+      ],
+    ),
   );
 }
 

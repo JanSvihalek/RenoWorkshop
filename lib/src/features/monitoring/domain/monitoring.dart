@@ -172,6 +172,127 @@ class ChybaMonitoringu {
   );
 }
 
+/// Odmítnutí jednoho požadavku (401). E-mail z tokenu je neověřený.
+class OdmitnutiMonitoringu {
+  const OdmitnutiMonitoringu({
+    required this.adresa,
+    required this.cesta,
+    required this.duvod,
+    this.kdy,
+    this.odkud,
+    this.verze,
+    this.podezrele = false,
+    this.emailTokenu,
+  });
+
+  final DateTime? kdy;
+  final String adresa;
+  final String? odkud;
+  final String? verze;
+  final String cesta;
+  final String duvod;
+  final bool podezrele;
+  final String? emailTokenu;
+
+  factory OdmitnutiMonitoringu.fromJson(Map<String, dynamic> j) =>
+      OdmitnutiMonitoringu(
+        kdy: _cas(j['at']),
+        adresa: _text(j['ip']) ?? 'neznámá',
+        odkud: j['client'] == null && j['version'] == null
+            ? null
+            : popisKlienta(_text(j['client'])),
+        verze: _text(j['version']),
+        cesta: _text(j['path']) ?? '',
+        duvod: _text(j['label']) ?? '',
+        podezrele: j['suspicious'] == true,
+        emailTokenu: _text(j['tokenEmail']),
+      );
+}
+
+/// Odmítnutí z jedné adresy za období.
+class AdresaOdmitnuti {
+  const AdresaOdmitnuti({
+    required this.adresa,
+    required this.pocet,
+    this.podezrele = false,
+    this.duvody = const [],
+    this.emailyTokenu = const [],
+    this.naposledy,
+  });
+
+  final String adresa;
+  final int pocet;
+  final bool podezrele;
+  final List<String> duvody;
+
+  /// Neověřené - jen pro orientaci, čí prohlížeč to byl.
+  final List<String> emailyTokenu;
+  final DateTime? naposledy;
+
+  factory AdresaOdmitnuti.fromJson(Map<String, dynamic> j) => AdresaOdmitnuti(
+    adresa: _text(j['ip']) ?? 'neznámá',
+    pocet: _cislo(j['count']),
+    podezrele: j['suspicious'] == true,
+    duvody: [
+      for (final d in j['reasons'] as List<dynamic>? ?? const [])
+        if (d is String) d,
+    ],
+    emailyTokenu: [
+      for (final e in j['tokenEmails'] as List<dynamic>? ?? const [])
+        if (e is String) e,
+    ],
+    naposledy: _cas(j['lastAt']),
+  );
+}
+
+/// Odmítnutá přihlášení (401) za období - důvod a e-mail z tokenu jsou jen
+/// v logu služby, klient je nedostal.
+class OdmitnutaPrihlaseni {
+  const OdmitnutaPrihlaseni({
+    this.celkem = 0,
+    this.podezrelych = 0,
+    this.poDuvodech = const [],
+    this.poAdresach = const [],
+    this.posledni = const [],
+  });
+
+  final int celkem;
+  final int podezrelych;
+
+  /// Název důvodu, počet, podezřelý - podezřelé první.
+  final List<({String nazev, int pocet, bool podezrele})> poDuvodech;
+  final List<AdresaOdmitnuti> poAdresach;
+  final List<OdmitnutiMonitoringu> posledni;
+
+  factory OdmitnutaPrihlaseni.fromJson(Map<String, dynamic> j) =>
+      OdmitnutaPrihlaseni(
+        celkem: _cislo(j['total']),
+        podezrelych: _cislo(j['suspicious']),
+        poDuvodech: [
+          for (final d in _seznam(j['byReason']))
+            (
+              nazev: _text(d['label']) ?? '',
+              pocet: _cislo(d['count']),
+              podezrele: d['suspicious'] == true,
+            ),
+        ],
+        poAdresach: [
+          for (final a in _seznam(j['byIp'])) AdresaOdmitnuti.fromJson(a),
+        ],
+        posledni: [
+          for (final r in _seznam(j['recent']))
+            OdmitnutiMonitoringu.fromJson(r),
+        ],
+      );
+}
+
+/// „1 podezřelé, 2 podezřelá, 5 podezřelých“ (odmítnutí).
+String podezrelych(int n) => n == 1
+    ? 'podezřelé'
+    : n >= 2 && n <= 4
+    ? 'podezřelá'
+    : 'podezřelých';
+
 class PrehledMonitoringu {
   const PrehledMonitoringu({
     required this.dni,
@@ -195,6 +316,7 @@ class PrehledMonitoringu {
     this.kliky = const [],
     this.verze = const [],
     this.chyby = const [],
+    this.odmitnuti,
   });
 
   final int dni;
@@ -224,6 +346,9 @@ class PrehledMonitoringu {
   /// Nejnovější první.
   final List<PolozkaPruhu> verze;
   final List<ChybaMonitoringu> chyby;
+
+  /// `null` = starší služba odmítnutí neposílá.
+  final OdmitnutaPrihlaseni? odmitnuti;
 
   int get chybyCelkem => chybySluzby + chybyKlientu;
   String? get nejnovejsiVerze => verze.firstOrNull?.text;
@@ -312,6 +437,11 @@ class PrehledMonitoringu {
       chyby: [
         for (final c in _seznam(j['errors'])) ChybaMonitoringu.fromJson(c),
       ],
+      odmitnuti: j['rejections'] is Map<String, dynamic>
+          ? OdmitnutaPrihlaseni.fromJson(
+              j['rejections'] as Map<String, dynamic>,
+            )
+          : null,
     );
   }
 }

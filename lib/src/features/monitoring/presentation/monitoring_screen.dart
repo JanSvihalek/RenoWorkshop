@@ -225,8 +225,21 @@ class MonitoringScreen extends ConsumerWidget {
       ),
       const SizedBox(height: Insets.xl),
       _Karta(
+        key: const Key('monitoring-odmitnuti'),
+        nadpis: 'Odmítnutá přihlášení',
+        popis:
+            'Kdo a proč nebyl do služby puštěn (401). Podezřelé – neplatný '
+            'nebo cizí token, bez přihlášení, $prahPokusu a víc pokusů z jedné '
+            'adresy – jsou červeně. E-mail z tokenu je neověřený, jen pro '
+            'orientaci.',
+        child: _Odmitnuti(p: p),
+      ),
+      const SizedBox(height: Insets.xl),
+      _Karta(
         nadpis: 'Poslední chyby',
-        popis: 'Ze služby i z aplikace a webu; vypršené přihlášení (401) ne',
+        popis:
+            'Ze služby i z aplikace a webu; odmítnutá přihlášení (401) jsou '
+            'výš',
         child: _Chyby(p: p),
       ),
     ];
@@ -353,6 +366,15 @@ class _Ukazatele extends StatelessWidget {
         p.chybyCelkem > 0,
       ),
       (
+        'Odmítnutá přihlášení',
+        _cislo(p.odmitnuti?.celkem ?? 0),
+        switch (p.odmitnuti?.podezrelych ?? 0) {
+          0 => 'nic podezřelého',
+          final n => '${_cislo(n)} ${podezrelych(n)}',
+        },
+        (p.odmitnuti?.podezrelych ?? 0) > 0,
+      ),
+      (
         'Průměrná odezva',
         p.prumerMs == null ? '—' : '${_cislo(p.prumerMs!)} ms',
         '${_cislo(p.pozadavky)} požadavků',
@@ -361,7 +383,7 @@ class _Ukazatele extends StatelessWidget {
     ];
     return LayoutBuilder(
       builder: (context, rozmery) {
-        final sloupcu = math.max(2, math.min(5, rozmery.maxWidth ~/ 170));
+        final sloupcu = math.max(2, math.min(6, rozmery.maxWidth ~/ 170));
         final sirka =
             (rozmery.maxWidth - (sloupcu - 1) * Insets.base) / sloupcu;
         return Wrap(
@@ -1008,6 +1030,147 @@ class _Neaktivni extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Od tolika odmítnutí z jedné adresy je adresa podezřelá (služba,
+/// domain/odmitnuti.ts).
+const prahPokusu = 10;
+
+/// Odmítnutá přihlášení: po důvodech, po adresách a posledních 50.
+class _Odmitnuti extends StatelessWidget {
+  const _Odmitnuti({required this.p});
+
+  final PrehledMonitoringu p;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final male = AppTextStyles.metaSmall.copyWith(color: palette.muted);
+    final cervena = context.isDarkMode
+        ? const Color(0xFFFF7A7A)
+        : AppColors.danger;
+    final o = p.odmitnuti;
+    if (o == null) {
+      return Text(
+        'Služba odmítnutí zatím neposílá – nasaďte novou verzi.',
+        style: male,
+      );
+    }
+    if (o.celkem == 0) return Text('Žádné odmítnuté přihlášení.', style: male);
+
+    Widget radek({
+      required bool podezrele,
+      required String nahore,
+      required String hlavni,
+      String? dole,
+      Key? key,
+    }) => Container(
+      key: key,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        vertical: Insets.sm,
+        horizontal: Insets.xs,
+      ),
+      decoration: BoxDecoration(
+        color: podezrele ? cervena.withValues(alpha: 0.07) : null,
+        border: Border(bottom: BorderSide(color: palette.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(nahore, style: male),
+          const SizedBox(height: 2),
+          Text(
+            hlavni,
+            style: AppTextStyles.cardBody.copyWith(
+              color: podezrele ? cervena : palette.text,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (dole != null)
+            Text(
+              dole,
+              style: AppTextStyles.metaSmall.copyWith(color: palette.muted2),
+            ),
+        ],
+      ),
+    );
+
+    Widget podnadpis(String text) => Padding(
+      padding: const EdgeInsets.only(top: Insets.lg, bottom: Insets.xs),
+      child: Text(
+        text,
+        style: AppTextStyles.cardBody.copyWith(
+          color: palette.text,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: Insets.sm,
+          runSpacing: Insets.xs,
+          children: [
+            for (final d in o.poDuvodech)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: d.podezrele ? cervena : palette.hairline2,
+                  ),
+                ),
+                child: Text(
+                  '${d.nazev}  ${_cislo(d.pocet)}',
+                  style: AppTextStyles.metaSmall.copyWith(
+                    color: d.podezrele ? cervena : palette.text,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        podnadpis('Podle adresy'),
+        for (final a in o.poAdresach)
+          radek(
+            key: Key('odmitnuti-adresa-${a.adresa}'),
+            podezrele: a.podezrele,
+            nahore: [
+              if (a.naposledy != null)
+                'naposledy ${AppDateFormat.dateTime(a.naposledy!)}',
+              a.duvody.join(', '),
+            ].join(' · '),
+            hlavni:
+                '${a.adresa} · ${_cislo(a.pocet)}× '
+                '${switch (a.pocet) {
+                  1 => 'pokus',
+                  >= 2 && <= 4 => 'pokusy',
+                  _ => 'pokusů',
+                }}',
+            dole: a.emailyTokenu.isEmpty
+                ? null
+                : 'Token patří (neověřeno): ${a.emailyTokenu.join(', ')}',
+          ),
+        podnadpis('Poslední odmítnutí'),
+        for (final r in o.posledni)
+          radek(
+            podezrele: r.podezrele,
+            nahore: [
+              if (r.kdy != null) AppDateFormat.dateTime(r.kdy!),
+              r.adresa,
+              ?r.odkud,
+              ?r.verze,
+            ].join(' · '),
+            hlavni: '${r.duvod} · ${r.cesta}',
+            dole: r.emailTokenu == null
+                ? null
+                : 'Token patří (neověřeno): ${r.emailTokenu}',
           ),
       ],
     );
