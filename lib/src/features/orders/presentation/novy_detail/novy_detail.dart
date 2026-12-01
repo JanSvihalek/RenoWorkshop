@@ -120,8 +120,8 @@ class _NovyDetailState extends State<NovyDetail> {
   }
 }
 
-/// Obsah vybrané záložky. Závady/úkony: karta probíhajícího kroku, pod ní
-/// zatím původní karty.
+/// Obsah vybrané záložky. Závady/úkony: karta probíhajícího kroku, průběh,
+/// závady a pracovní list - rozvržení podle šířky jako na webu.
 class _ObsahZalozky extends StatelessWidget {
   const _ObsahZalozky({
     required this.order,
@@ -140,16 +140,50 @@ class _ObsahZalozky extends StatelessWidget {
   final double okraj;
 
   /// Od této šířky obsahu jsou závady a pracovní list vedle sebe (web
-  /// `.nd-dvojice`).
+  /// `.nd-mrizka-zavad` od 1060 px detailu).
   static const _sirkaDvouSloupcu = 760.0;
+
+  /// Od této šířky obsahu je pracovní list pravý sloupec vedle kroku,
+  /// průběhu i závad (web od 1240 px detailu, Jan 1. 12. 2026).
+  static const _sirkaBocnihoSloupce = 940.0;
+  static const _sirkaListu = 280.0;
+
+  Widget _pod(List<Widget> karty) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, karta) in karty.indexed) ...[
+        if (i > 0) const SizedBox(height: 16),
+        karta,
+      ],
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final zavady = sekce[SekceDetailu.zavady]!;
-        final dvaSloupce =
-            constraints.maxWidth - 2 * okraj >= _sirkaDvouSloupcu;
+        final sirka = constraints.maxWidth - 2 * okraj;
+        final dvaSloupce = sirka >= _sirkaDvouSloupcu;
+        if (vybrana == SekceDetailu.zavady && sirka >= _sirkaBocnihoSloupce) {
+          return _seznam(context, [
+            Row(
+              key: const Key('nd-bocni-list'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _pod([
+                    KartaKroku(order: order, akce: akce),
+                    KartaPrubehu(order: order, akce: akce),
+                    zavady,
+                  ]),
+                ),
+                const SizedBox(width: 16),
+                SizedBox(width: _sirkaListu, child: _pod(prubeh)),
+              ],
+            ),
+          ]);
+        }
         final karty = vybrana == SekceDetailu.zavady
             ? [
                 KartaKroku(order: order, akce: akce),
@@ -161,17 +195,7 @@ class _ObsahZalozky extends StatelessWidget {
                     children: [
                       Expanded(child: zavady),
                       const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (i, karta) in prubeh.indexed) ...[
-                              if (i > 0) const SizedBox(height: 16),
-                              karta,
-                            ],
-                          ],
-                        ),
-                      ),
+                      Expanded(child: _pod(prubeh)),
                     ],
                   )
                 else ...[

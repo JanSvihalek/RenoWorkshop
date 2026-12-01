@@ -499,8 +499,13 @@ void main() {
       );
       // Fotodokumentace jen v záložce Dokumenty.
       expect(find.byKey(const Key('otevrit-fotodokumentaci')), findsNothing);
-      // Široký obsah: závady vedle pracovního listu.
-      expect(find.byKey(const Key('nd-dvojice')), findsOneWidget);
+      // Široký detail: pracovní list jako pravý sloupec vedle kroku,
+      // průběhu i závad.
+      expect(find.byKey(const Key('nd-bocni-list')), findsOneWidget);
+      expect(find.byKey(const Key('nd-dvojice')), findsNothing);
+      final list = tester.getRect(find.text('PRACOVNÍ LIST / POZNÁMKY'));
+      final krok = tester.getRect(find.byKey(const Key('nd-karta-kroku')));
+      expect(list.left, greaterThan(krok.right));
       // Text z Heliosu beze změny jako v původním detailu.
       expect(find.textContaining('Lakování: -'), findsOneWidget);
 
@@ -515,9 +520,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('střední šířka: závady vedle pracovního listu', (tester) async {
+      await otevri(tester, const Size(1150, 1200));
+      expect(find.byKey(const Key('nd-dvojice')), findsOneWidget);
+      expect(find.byKey(const Key('nd-bocni-list')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('telefon: závady pod sebou, nic nepřeteče', (tester) async {
       await otevri(tester, const Size(390, 844));
       expect(find.byKey(const Key('nd-dvojice')), findsNothing);
+      expect(find.byKey(const Key('nd-bocni-list')), findsNothing);
       await tester.scrollUntilVisible(
         find.byKey(const Key('zavady-karta')),
         300,
