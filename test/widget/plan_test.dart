@@ -393,6 +393,96 @@ void main() {
         stav('s1', 'demontaz', 'Demontáž', '2026-11-02T08:00:00'),
       ];
 
+      test('body osy: přijato, kroky podle začátku, mezera, dokončení', () {
+        final (:body, :modraDo) = bodyOsy(
+          osaPrubehu(plny, historie),
+          prijato: DateTime(2026, 11, 1, 9),
+          dokonceni: DateTime(2026, 11, 20),
+          sPlanem: true,
+        );
+        expect(body.map((b) => b.druh).toList(), [
+          DruhBodu.prijato,
+          DruhBodu.krok,
+          DruhBodu.krok,
+          DruhBodu.krok,
+          DruhBodu.krok,
+          DruhBodu.krok,
+          DruhBodu.zaplanovat,
+          DruhBodu.dokonceni,
+        ]);
+        expect(body.where((b) => b.krok != null).map((b) => b.krok!.nazev), [
+          'Demontáž',
+          'Čeká na schválení',
+          'Klempířské práce',
+          'Příprava na lak',
+          'Lakovna',
+        ]);
+        // Modrá do probíhajících klempířských prací.
+        expect(body[modraDo].krok?.nazev, 'Klempířské práce');
+        // Mezera od dne po konci plánu (11. 11.) do termínu.
+        expect(body[6].od, DateTime(2026, 11, 12));
+        expect(body[6].do_, DateTime(2026, 11, 20));
+
+        // Plán až do termínu - bez mezery; bez plánovače nikdy.
+        expect(
+          bodyOsy(
+            osaPrubehu(plny, historie),
+            dokonceni: DateTime(2026, 11, 11),
+            sPlanem: true,
+          ).body.any((b) => b.druh == DruhBodu.zaplanovat),
+          isFalse,
+        );
+        final bezPlanovace = bodyOsy(
+          osaPrubehu(null, historie),
+          prijato: DateTime(2026, 11, 1),
+        );
+        expect(
+          bezPlanovace.body.any((b) => b.druh == DruhBodu.zaplanovat),
+          isFalse,
+        );
+        // Bez plánu s plánovačem - mezera bez dat.
+        final bezPlanu = bodyOsy(osaPrubehu(null, const []), sPlanem: true);
+        expect(bezPlanu.body.single.druh, DruhBodu.zaplanovat);
+        expect(bezPlanu.body.single.od, isNull);
+        expect(bezPlanu.modraDo, -1);
+        // Nic neběží - modrá do posledního hotového, bez kroků do přijetí.
+        expect(bodyOsy(const [], prijato: DateTime(2026, 11, 1)).modraDo, 0);
+      });
+
+      test('karta kroku: běží, na řadě s posledním dokončeným, nic', () {
+        // Klempířské práce běží - na řadě se neukazuje.
+        expect(switch (kartaKroku(osaPrubehu(plny, historie))) {
+          KrokBezi(:final krok) => krok.nazev,
+          _ => null,
+        }, 'Klempířské práce');
+        // Dokončené klempířské práce - na řadě příprava, poslední dokončený.
+        final dokoncene = [
+          stav(
+            's3',
+            'klempirna',
+            'Klempířské práce',
+            '2026-11-04T15:17:00',
+            dokonceno: '2026-11-05T10:05:00',
+            dokoncil: 'Eva',
+          ),
+          ...historie.skip(1),
+        ];
+        final naRade = kartaKroku(osaPrubehu(plny, dokoncene));
+        expect(naRade, isA<KrokNaRade>());
+        naRade as KrokNaRade;
+        expect(naRade.dalsi.nazev, 'Příprava na lak');
+        expect(naRade.dokonceny?.nazev, 'Klempířské práce');
+        // Bez plánu a bez stavů - nic, bez dokončeného.
+        final nic = kartaKroku(osaPrubehu(null, const []));
+        expect(nic, isA<NicNaRade>());
+        expect((nic as NicNaRade).dokonceny, isNull);
+        // Bez plánu, stav dokončený - nic dalšího, ale s dokončeným.
+        final bezPlanu = kartaKroku(
+          osaPrubehu(null, dokoncene.take(1).toList()),
+        );
+        expect((bezPlanu as NicNaRade).dokonceny?.nazev, 'Klempířské práce');
+      });
+
       test('zrušený stav i úkon jsou mezi hotovými, nic nezahajují', () {
         final zrusenyUkon = UkonPlanu(
           id: 9,

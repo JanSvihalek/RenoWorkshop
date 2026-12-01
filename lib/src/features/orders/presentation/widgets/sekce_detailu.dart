@@ -42,6 +42,22 @@ int pocetDokumentu(WidgetRef ref, String orderId) =>
     (ref.watch(diagnostikaZakazkyProvider(orderId)).valueOrNull?.length ?? 0) +
     (ref.watch(dokumentyHeliosuProvider(orderId)).valueOrNull?.length ?? 0);
 
+/// Odznaky sekcí: počet závad, stav příjmu, počet dokumentů a aktivních
+/// uloženek. Pro menu původního detailu i záložky nového.
+Map<SekceDetailu, String> odznakySekci(
+  WidgetRef ref,
+  String orderId,
+  int pocetZavad,
+) => {
+  SekceDetailu.zavady: '$pocetZavad',
+  SekceDetailu.prijem: odznakPrijmu(
+    ref.watch(prijemZakazkyProvider(orderId)).valueOrNull,
+  ),
+  SekceDetailu.dokumenty: '${pocetDokumentu(ref, orderId)}',
+  SekceDetailu.ulozenky:
+      '${ref.watch(ulozenkyZakazkyProvider(orderId)).valueOrNull?.where((u) => u.aktivni).length ?? 0}',
+};
+
 /// Menu sekcí - svisle vlevo, na úzkém displeji vodorovně nahoře.
 class MenuSekci extends ConsumerWidget {
   const MenuSekci({
@@ -62,15 +78,7 @@ class MenuSekci extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    final odznaky = {
-      SekceDetailu.zavady: '$pocetZavad',
-      SekceDetailu.prijem: odznakPrijmu(
-        ref.watch(prijemZakazkyProvider(orderId)).valueOrNull,
-      ),
-      SekceDetailu.dokumenty: '${pocetDokumentu(ref, orderId)}',
-      SekceDetailu.ulozenky:
-          '${ref.watch(ulozenkyZakazkyProvider(orderId)).valueOrNull?.where((u) => u.aktivni).length ?? 0}',
-    };
+    final odznaky = odznakySekci(ref, orderId, pocetZavad);
 
     final polozky = [
       for (final sekce in SekceDetailu.values)

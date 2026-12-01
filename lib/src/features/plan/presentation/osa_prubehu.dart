@@ -23,6 +23,149 @@ import 'plan_karta.dart';
 import 'plan_providers.dart';
 import 'plan_screen.dart' show cestaPlanovace;
 
+/// Akce jednoho kroku průběhu - stejné v ose ([OsaPrubehu]) i v kartě
+/// probíhajícího kroku nového detailu. `null` = akce tu není.
+typedef AkceKroku = ({
+  VoidCallback? upravitUkon,
+  VoidCallback? zahajit,
+  VoidCallback? dokoncit,
+  VoidCallback? upravitStav,
+  VoidCallback? zrusit,
+});
+
+/// Akce kroku [p] zakázky [order] podle práv. [onUpravit] a [onZrusit]
+/// dodává detail (bez práva upravovat zakázku `null`).
+AkceKroku akceKroku(
+  BuildContext context,
+  WidgetRef ref,
+  ServiceOrder order,
+  PolozkaOsy p, {
+  void Function(DilenskyStav stav)? onUpravit,
+  void Function(DilenskyStav stav)? onZrusit,
+}) {
+  final smiPlan = ref.watch(smiPlanovatProvider(order.branch?.code));
+  final smiStav =
+      smiPlan || ref.watch(smiZapisovatProvider(order.poradac?.kod));
+  final zaneprazdneno = ref.watch(orderActionsProvider).isLoading;
+  return (
+    // Krok z plánovače se upravuje formulářem plánovače.
+    upravitUkon: p.ukon != null && smiPlan
+        ? () => naplanovatKlempirnu(
+            context,
+            ref,
+            zakazkaId: order.id,
+            spz: order.licensePlate,
+            plan: order.planKlempirny,
+            ukon: p.ukon,
+            barva: order.barvaVozu,
+            zakazka: order,
+          )
+        : null,
+    zahajit: p.ukon != null && smiStav
+        ? () => pridatStavZakazce(context, ref, order, ukon: p.ukon!.typ)
+        : null,
+    dokoncit: p.zaznam?.id != null && smiStav && !zaneprazdneno
+        ? () => ref
+              .read(orderActionsProvider.notifier)
+              .dokonciStav(order.id, p.zaznam!.id!)
+        : null,
+    // Zrušený stav už jen ukazuje, co se stalo. Krok z plánovače se
+    // upravuje formulářem plánovače (Upravit úkon), ne stavu.
+    upravitStav:
+        p.zaznam?.id != null &&
+            p.ukon == null &&
+            p.stav != StavPolozky.zruseno &&
+            onUpravit != null
+        ? () => onUpravit(p.zaznam!)
+        : null,
+    zrusit:
+        p.zaznam?.id != null &&
+            p.stav != StavPolozky.zruseno &&
+            onZrusit != null
+        ? () => onZrusit(p.zaznam!)
+        : null,
+  );
+}
+
+/// Otevře plánovač s touhle zakázkou: SPZ (bez ní číslo zakázky)
+/// v hledání, pobočka zakázky a týden, kdy se na voze dělá - dnešní, je-li
+/// plán právě teď, jinak začátek plánu. Hledaný text se na účet neukládá;
+/// smazáním je zpět celý plán.
+void otevritPlanovacZakazky(
+  BuildContext context,
+  WidgetRef ref,
+  ServiceOrder order,
+) {
+  final plan = order.planKlempirny;
+  final dnes = ref.read(dnesProvider);
+  if (plan != null) {
+    final den = plan.od.isAfter(dnes) || plan.do_.isBefore(dnes)
+        ? plan.od
+        : dnes;
+    ref.read(planZacatekProvider.notifier).state = pondeli(den);
+  }
+  if (order.branch?.code case final kod?) {
+    ref.read(planPobockaProvider.notifier).state = kod;
+  }
+  final hledat = order.licensePlate.trim().isNotEmpty
+      ? order.licensePlate.trim()
+      : order.id;
+  ref.read(planFiltrProvider.notifier).update((f) => f.copyWith(query: hledat));
+  context.push(cestaPlanovace);
+}
+
+/// Nabídka ⋯ u kroku: Upravit úkon (z plánovače), Upravit stav (zadaný
+/// v zakázce), Zrušit stav. Bez akcí se neukáže.
+class MenuKroku extends StatelessWidget {
+  const MenuKroku({
+    super.key,
+    required this.akce,
+    required this.barva,
+    this.velikost = 20,
+  });
+
+  final AkceKroku akce;
+  final Color barva;
+  final double velikost;
+
+  bool get prazdne =>
+      akce.upravitUkon == null &&
+      akce.upravitStav == null &&
+      akce.zrusit == null;
+
+  @override
+  Widget build(BuildContext context) {
+    if (prazdne) return const SizedBox.shrink();
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Další akce',
+      icon: Icon(Icons.more_horiz, size: velikost, color: barva),
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 160),
+      onSelected: (akce) => akce(),
+      itemBuilder: (_) => [
+        if (akce.upravitUkon case final upravit?)
+          PopupMenuItem(
+            key: const Key('osa-upravit-ukon'),
+            value: upravit,
+            child: const Text('Upravit úkon'),
+          ),
+        if (akce.upravitStav case final upravit?)
+          PopupMenuItem(
+            key: const Key('osa-upravit'),
+            value: upravit,
+            child: const Text('Upravit stav'),
+          ),
+        if (akce.zrusit case final zrusit?)
+          PopupMenuItem(
+            key: const Key('osa-zrusit'),
+            value: zrusit,
+            child: const Text('Zrušit stav'),
+          ),
+      ],
+    );
+  }
+}
+
 /// Průběh opravy: plán (kdy se co má dělat) a dílenské stavy (co se opravdu
 /// děje) v jedné ose. Zaplánování stav nezapíše, to dělá až Zahájit; Dokončit
 /// krok uzavře a další čeká, až ho někdo zahájí. Ostatní zakázky se plánovat
@@ -48,11 +191,7 @@ class OsaPrubehu extends ConsumerWidget {
     final plan = order.planKlempirny;
     final historie = order.historieStavu;
     final sPlanem = order.lzePlanovatKlempirnu || plan != null;
-    // Plán jen s plánovačem „Plánovat" u pobočky zakázky; ten smí i zapsat stav.
-    final smiPlan = ref.watch(smiPlanovatProvider(order.branch?.code));
-    final smiStav =
-        smiPlan || ref.watch(smiZapisovatProvider(order.poradac?.kod));
-    final zaneprazdneno = ref.watch(orderActionsProvider).isLoading;
+    // Práva k akcím kroku řeší akceKroku.
     final dnes = ref.watch(dnesProvider);
     final polozky = osaPrubehu(
       plan,
@@ -96,55 +235,32 @@ class OsaPrubehu extends ConsumerWidget {
           // Krok se jednou rozsvítí se změnou stavu od kolegy.
           ZmenaZablesk(
             klic: p.zaznam?.id == null ? null : 'status:${p.zaznam!.id}',
-            child: _Polozka(
-              key: p.zaznam?.id == null
-                  ? null
-                  : Key('osa-stav-${p.zaznam!.id}'),
-              polozka: p,
-              dnes: dnes,
-              aktivni: order.jeAktivni,
-              prvni: i == 0 && !bezPlanu,
-              posledni: i == polozky.length - 1,
-              onUpravit: p.ukon != null && smiPlan
-                  ? () => naplanovatKlempirnu(
-                      context,
-                      ref,
-                      zakazkaId: order.id,
-                      spz: order.licensePlate,
-                      plan: plan,
-                      ukon: p.ukon,
-                      barva: order.barvaVozu,
-                      zakazka: order,
-                    )
-                  : null,
-              onZahajit: p.ukon != null && smiStav
-                  ? () => pridatStavZakazce(
-                      context,
-                      ref,
-                      order,
-                      ukon: p.ukon!.typ,
-                    )
-                  : null,
-              onDokoncit: p.zaznam?.id != null && smiStav && !zaneprazdneno
-                  ? () => ref
-                        .read(orderActionsProvider.notifier)
-                        .dokonciStav(order.id, p.zaznam!.id!)
-                  : null,
-              // Zrušený stav už jen ukazuje, co se stalo. Krok z plánovače
-              // se upravuje formulářem plánovače (Upravit úkon), ne stavu.
-              onUpravitStav:
-                  p.zaznam?.id != null &&
-                      p.ukon == null &&
-                      p.stav != StavPolozky.zruseno &&
-                      onUpravit != null
-                  ? () => onUpravit!(p.zaznam!)
-                  : null,
-              onZrusit:
-                  p.zaznam?.id != null &&
-                      p.stav != StavPolozky.zruseno &&
-                      onZrusit != null
-                  ? () => onZrusit!(p.zaznam!)
-                  : null,
+            child: Builder(
+              builder: (context) {
+                final akce = akceKroku(
+                  context,
+                  ref,
+                  order,
+                  p,
+                  onUpravit: onUpravit,
+                  onZrusit: onZrusit,
+                );
+                return _Polozka(
+                  key: p.zaznam?.id == null
+                      ? null
+                      : Key('osa-stav-${p.zaznam!.id}'),
+                  polozka: p,
+                  dnes: dnes,
+                  aktivni: order.jeAktivni,
+                  prvni: i == 0 && !bezPlanu,
+                  posledni: i == polozky.length - 1,
+                  onUpravit: akce.upravitUkon,
+                  onZahajit: akce.zahajit,
+                  onDokoncit: akce.dokoncit,
+                  onUpravitStav: akce.upravitStav,
+                  onZrusit: akce.zrusit,
+                );
+              },
             ),
           ),
         if (sPlanem && ref.watch(vidiPlanovacProvider))
@@ -152,29 +268,7 @@ class OsaPrubehu extends ConsumerWidget {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               key: const Key('otevrit-planovac'),
-              onPressed: () {
-                // Plánovač s touhle zakázkou: SPZ (bez ní číslo zakázky)
-                // v hledání, pobočka zakázky a týden, kdy se na voze dělá
-                // - dnešní, je-li plán právě teď, jinak začátek plánu.
-                // Hledaný text se na účet neukládá; smazáním je zpět celý
-                // plán.
-                if (plan != null) {
-                  final den = plan.od.isAfter(dnes) || plan.do_.isBefore(dnes)
-                      ? plan.od
-                      : dnes;
-                  ref.read(planZacatekProvider.notifier).state = pondeli(den);
-                }
-                if (order.branch?.code case final kod?) {
-                  ref.read(planPobockaProvider.notifier).state = kod;
-                }
-                final hledat = order.licensePlate.trim().isNotEmpty
-                    ? order.licensePlate.trim()
-                    : order.id;
-                ref
-                    .read(planFiltrProvider.notifier)
-                    .update((f) => f.copyWith(query: hledat));
-                context.push(cestaPlanovace);
-              },
+              onPressed: () => otevritPlanovacZakazky(context, ref, order),
               icon: const Icon(Icons.calendar_month_outlined, size: 18),
               label: const Text('Otevřít plánovač'),
             ),
@@ -506,37 +600,20 @@ class _Polozka extends StatelessWidget {
           // Úprava a zrušení jen u záznamů, které prošly serverem -
           // schované v nabídce, ať se nezmáčknou omylem.
           if (upravitUkon != null || onUpravitStav != null || onZrusit != null)
-            PopupMenuButton<VoidCallback>(
+            MenuKroku(
               key: Key(
                 p.zaznam?.id != null
                     ? 'osa-menu-${p.zaznam!.id}'
                     : 'osa-menu-ukon-${p.ukon?.id}',
               ),
-              tooltip: 'Další akce',
-              icon: Icon(Icons.more_horiz, size: 20, color: palette.muted),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 160),
-              onSelected: (akce) => akce(),
-              itemBuilder: (_) => [
-                if (upravitUkon != null)
-                  PopupMenuItem(
-                    key: const Key('osa-upravit-ukon'),
-                    value: upravitUkon,
-                    child: const Text('Upravit úkon'),
-                  ),
-                if (onUpravitStav != null)
-                  PopupMenuItem(
-                    key: const Key('osa-upravit'),
-                    value: onUpravitStav,
-                    child: const Text('Upravit stav'),
-                  ),
-                if (onZrusit != null)
-                  PopupMenuItem(
-                    key: const Key('osa-zrusit'),
-                    value: onZrusit,
-                    child: const Text('Zrušit stav'),
-                  ),
-              ],
+              akce: (
+                upravitUkon: upravitUkon,
+                zahajit: null,
+                dokoncit: null,
+                upravitStav: onUpravitStav,
+                zrusit: onZrusit,
+              ),
+              barva: palette.muted,
             ),
           if (p.stav == StavPolozky.dalsi &&
               onZahajit != null &&

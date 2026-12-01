@@ -12,6 +12,8 @@ import '../../domain/entities/service_order.dart';
 import '../../domain/entities/zavada.dart';
 import '../controllers/order_actions_controller.dart';
 import '../controllers/orders_providers.dart';
+import '../novy_detail/barvy_noveho_detailu.dart';
+import '../novy_detail/text_heliosu.dart';
 import 'detail_cards.dart';
 import 'okno_zapisu.dart';
 import 'pridat_stav_sheet.dart';
@@ -28,10 +30,15 @@ const pridavaniUkonu = false;
 /// udělat. Závady zapisuje poradce v Heliosu, ruční úkony dílna a do Heliosu
 /// se nepřenášejí. U obojího se zapisuje Zahájit a Dokončit jako dílenské
 /// stavy, takže jsou vidět i v průběhu opravy.
+///
+/// [novy] = vzhled nového detailu (návrh 1. 12. 2026): vlastní karta, text
+/// z Heliosu rozebraný na páry a odstavce, Dokončit obrysové (plné je jen
+/// hlavní tlačítko v kartě kroku). Logika stejná.
 class ZavadyCard extends ConsumerWidget {
-  const ZavadyCard({super.key, required this.order});
+  const ZavadyCard({super.key, required this.order, this.novy = false});
 
   final ServiceOrder order;
+  final bool novy;
 
   Future<void> _pridatUkon(BuildContext context, WidgetRef ref) async {
     final vysledek = await showDialog<({String nazev, String poznamka})>(
@@ -98,6 +105,121 @@ class ZavadyCard extends ConsumerWidget {
       if (rucni.isNotEmpty) '${rucni.length} ručně mimo Helios',
     ].join(' · ');
 
+    final pridat = smi && pridavaniUkonu
+        ? OutlinedButton.icon(
+            key: const Key('pridat-ukon'),
+            onPressed: () => _pridatUkon(context, ref),
+            icon: const Icon(Icons.add, size: 16),
+            label: const Text('Přidat úkon'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: Insets.base),
+              foregroundColor: AppColors.accent,
+              backgroundColor: AppColors.accent.withValues(alpha: 0.1),
+              side: const BorderSide(color: AppColors.accent),
+              textStyle: AppTextStyles.chip,
+            ),
+          )
+        : null;
+
+    final seznam = <Widget>[
+      if (zavady.isEmpty && rucni.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Insets.base),
+          child: Text(
+            'V Heliosu nejsou u zakázky zapsané žádné závady.',
+            style: AppTextStyles.cardBody.copyWith(color: palette.muted),
+          ),
+        ),
+      for (final (poradi, zavada) in zavady.indexed)
+        // Zahájení/dokončení od kolegy - závada se jednou rozsvítí.
+        ZmenaZablesk(
+          klic: 'defect:${zavada.id}',
+          child: _RadekUkonu(
+            id: zavada.id,
+            poradi: poradi + 1,
+            nazev: zavada.nazev,
+            poznamka: zavada.text.trim(),
+            kod: zavada.kod,
+            prubeh: stavZavady(zavada.id, order.historieStavu),
+            order: order,
+            smi: smi,
+            novy: novy,
+            onZahajit: () =>
+                pridatStavZakazce(context, ref, order, zavada: zavada),
+          ),
+        ),
+      for (final (poradi, ukon) in rucni.indexed)
+        _RadekUkonu(
+          id: ukon.id,
+          poradi: zavady.length + poradi + 1,
+          nazev: ukon.nazev,
+          poznamka: ukon.poznamka?.trim() ?? '',
+          rucni: true,
+          doplnek: _kdoPridal(ukon),
+          prubeh: stavZavady(ukon.id, order.historieStavu, rucni: true),
+          order: order,
+          smi: smi,
+          novy: novy,
+          onZahajit: () =>
+              pridatStavZakazce(context, ref, order, rucniUkon: ukon),
+          onSmazat: () => _smazatUkon(context, ref, ukon),
+        ),
+      _OstatniPrani(prani: order.prani),
+    ];
+
+    if (novy) {
+      final b = BarvyNovehoDetailu.of(context);
+      return Container(
+        key: const Key('zavady-karta'),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        decoration: BoxDecoration(
+          color: b.karta,
+          borderRadius: BorderRadius.circular(
+            RozmeryNovehoDetailu.zaobleniKartyTablet,
+          ),
+          border: Border.all(color: b.okrajKarty),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Závady / úkony',
+                        style: AppTextStyles.cardBody.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: b.text,
+                        ),
+                      ),
+                      if (souhrn.isNotEmpty)
+                        Text(
+                          souhrn,
+                          style: AppTextStyles.metaSmall.copyWith(
+                            color: b.textSekundarni,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                ?pridat,
+              ],
+            ),
+            const SizedBox(height: 12),
+            ...seznam,
+          ],
+        ),
+      );
+    }
+
     return DetailCard(
       key: const Key('zavady-karta'),
       child: Column(
@@ -129,70 +251,11 @@ class ZavadyCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              if (smi && pridavaniUkonu) ...[
-                const SizedBox(width: Insets.sm),
-                OutlinedButton.icon(
-                  key: const Key('pridat-ukon'),
-                  onPressed: () => _pridatUkon(context, ref),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Přidat úkon'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Insets.base,
-                    ),
-                    foregroundColor: AppColors.accent,
-                    backgroundColor: AppColors.accent.withValues(alpha: 0.1),
-                    side: const BorderSide(color: AppColors.accent),
-                    textStyle: AppTextStyles.chip,
-                  ),
-                ),
-              ],
+              if (pridat != null) ...[const SizedBox(width: Insets.sm), pridat],
             ],
           ),
           const SizedBox(height: Insets.base),
-          if (zavady.isEmpty && rucni.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: Insets.base),
-              child: Text(
-                'V Heliosu nejsou u zakázky zapsané žádné závady.',
-                style: AppTextStyles.cardBody.copyWith(color: palette.muted),
-              ),
-            ),
-          for (final (poradi, zavada) in zavady.indexed)
-            // Zahájení/dokončení od kolegy - závada se jednou rozsvítí.
-            ZmenaZablesk(
-              klic: 'defect:${zavada.id}',
-              child: _RadekUkonu(
-                id: zavada.id,
-                poradi: poradi + 1,
-                nazev: zavada.nazev,
-                poznamka: zavada.text.trim(),
-                kod: zavada.kod,
-                prubeh: stavZavady(zavada.id, order.historieStavu),
-                order: order,
-                smi: smi,
-                onZahajit: () =>
-                    pridatStavZakazce(context, ref, order, zavada: zavada),
-              ),
-            ),
-          for (final (poradi, ukon) in rucni.indexed)
-            _RadekUkonu(
-              id: ukon.id,
-              poradi: zavady.length + poradi + 1,
-              nazev: ukon.nazev,
-              poznamka: ukon.poznamka?.trim() ?? '',
-              rucni: true,
-              doplnek: _kdoPridal(ukon),
-              prubeh: stavZavady(ukon.id, order.historieStavu, rucni: true),
-              order: order,
-              smi: smi,
-              onZahajit: () =>
-                  pridatStavZakazce(context, ref, order, rucniUkon: ukon),
-              onSmazat: () => _smazatUkon(context, ref, ukon),
-            ),
-          _OstatniPrani(prani: order.prani),
+          ...seznam,
         ],
       ),
     );
@@ -234,6 +297,7 @@ class _RadekUkonu extends ConsumerWidget {
     this.rucni = false,
     this.doplnek,
     this.onSmazat,
+    this.novy = false,
   });
 
   final String id;
@@ -248,10 +312,13 @@ class _RadekUkonu extends ConsumerWidget {
   final bool smi;
   final VoidCallback onZahajit;
   final VoidCallback? onSmazat;
+  final bool novy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
+    // Nový detail: tlačítka na dotyk 44 px.
+    final vyskaTlacitka = novy ? RozmeryNovehoDetailu.dotyk : 32.0;
     final zaneprazdneno = ref.watch(orderActionsProvider).isLoading;
     final klic = rucni ? 'ukon' : 'zavada';
     final prubeh = this.prubeh;
@@ -270,7 +337,7 @@ class _RadekUkonu extends ConsumerWidget {
       key: Key('$klic-zahajit-$id'),
       onPressed: onZahajit,
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 32),
+        minimumSize: Size(0, vyskaTlacitka),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: Insets.base),
         textStyle: AppTextStyles.chip,
@@ -327,12 +394,15 @@ class _RadekUkonu extends ConsumerWidget {
                             poznamka.isNotEmpty &&
                             poznamka != nazev) ...[
                           const SizedBox(height: 2),
-                          SelectableText(
-                            poznamka,
-                            style: AppTextStyles.metaSmall.copyWith(
-                              color: palette.muted,
+                          if (novy && !rucni)
+                            TextHeliosu(text: poznamka, idZavady: id)
+                          else
+                            SelectableText(
+                              poznamka,
+                              style: AppTextStyles.metaSmall.copyWith(
+                                color: palette.muted,
+                              ),
                             ),
-                          ),
                         ],
                         // Kód z Heliosu bývá jen pořadové číslo.
                         if (kod != null &&
@@ -395,7 +465,27 @@ class _RadekUkonu extends ConsumerWidget {
                   if (smi) ...[
                     const SizedBox(width: Insets.sm),
                     if (prubeh is ZavadaCeka) tlacitkoZahajit,
-                    if (prubeh is ZavadaProbiha)
+                    // V novém detailu je plné jen hlavní tlačítko v kartě
+                    // kroku.
+                    if (prubeh is ZavadaProbiha && novy)
+                      OutlinedButton(
+                        key: Key('$klic-dokoncit-$id'),
+                        onPressed: zaneprazdneno
+                            ? null
+                            : () => ref
+                                  .read(orderActionsProvider.notifier)
+                                  .dokonciStav(order.id, prubeh.zaznamId),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: Size(0, vyskaTlacitka),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Insets.base,
+                          ),
+                          textStyle: AppTextStyles.chip,
+                        ),
+                        child: const Text('Dokončit'),
+                      )
+                    else if (prubeh is ZavadaProbiha)
                       FilledButton(
                         key: Key('$klic-dokoncit-$id'),
                         onPressed: zaneprazdneno

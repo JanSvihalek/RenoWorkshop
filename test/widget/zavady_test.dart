@@ -83,7 +83,13 @@ void main() {
     expect(find.text('1.'), findsOneWidget);
     expect(find.text('2.'), findsOneWidget);
     // Jen ke čtení - žádné zaškrtávátko, závady zapisuje poradce v Heliosu.
-    expect(find.byType(Checkbox), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('zavady-karta')),
+        matching: find.byType(Checkbox),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('pořadí karet: závady, postup, pracovní list', (tester) async {

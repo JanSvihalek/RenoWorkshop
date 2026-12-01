@@ -13,9 +13,7 @@ import '../../../../core/theme/dimens.dart';
 import '../../../../core/utils/date_formats.dart';
 import '../../../../core/utils/stari_vozu.dart';
 import '../../../akce/presentation/akce_providers.dart';
-import '../../../fotodokumentace/domain/entities/fotka.dart';
 import '../../../fotodokumentace/presentation/controllers/fotky_providers.dart';
-import '../../../fotodokumentace/presentation/widgets/prohlizeni_fotek.dart';
 import '../../../ulozenky/presentation/ulozenky_karta.dart';
 import '../../../akce/presentation/stitek_kampane.dart';
 import '../../../plan/presentation/okno_planu.dart';
@@ -30,6 +28,11 @@ import '../controllers/order_actions_controller.dart';
 import '../controllers/orders_providers.dart';
 import '../../../zakaznik/odkaz_zakaznika.dart';
 import '../widgets/detail_cards.dart';
+import '../widgets/fotka_mista.dart';
+import '../novy_detail/akce_detailu.dart';
+import '../novy_detail/novy_detail.dart';
+import '../novy_detail/prepinac_detailu.dart';
+import '../../../fotodokumentace/presentation/widgets/fotodokumentace_karta.dart';
 import '../widgets/sekce_detailu.dart';
 import '../widgets/notes_card.dart';
 import '../widgets/zmena_zablesk.dart';
@@ -429,8 +432,9 @@ class _DetailBody extends ConsumerWidget {
     // Uloženky pneu vozu z Heliosu, jen ke čtení.
     final ulozenky = UlozenkyZakazkyKarta(orderId: order.id);
 
-    final hlavicka = _DetailHeader(
-      order: order,
+    // Akce hlavičky - stejné pro původní i nový vzhled detailu.
+    final akce = AkceDetailu(
+      onBack: zobrazitZpet ? onBack : null,
       // Příjem jde otevřít kdykoli, u ukončené zakázky už ne.
       onPrijem: onPrijem != null && smi && order.jeAktivni
           ? () => onPrijem!(order.id)
@@ -439,8 +443,6 @@ class _DetailBody extends ConsumerWidget {
         (final otevri?, final id?) => () => otevri(id),
         _ => null,
       },
-      onBack: onBack,
-      zobrazitZpet: zobrazitZpet,
       jenCteni: !smi,
       onZpracovatel: smi ? () => _zmenZpracovatele(context, ref) : null,
       onSkupina: smi ? () => _zmenSkupinu(context, ref) : null,
@@ -462,6 +464,24 @@ class _DetailBody extends ConsumerWidget {
               smiZapisovat: smi,
             )
           : null,
+      onUpravitStav: onUpravitStav,
+      onZrusitStav: onZrusitStav,
+    );
+
+    final hlavicka = _DetailHeader(
+      order: order,
+      onPrijem: akce.onPrijem,
+      onKartaVozu: akce.onKartaVozu,
+      onBack: onBack,
+      zobrazitZpet: zobrazitZpet,
+      jenCteni: akce.jenCteni,
+      onZpracovatel: akce.onZpracovatel,
+      onSkupina: akce.onSkupina,
+      onZadatMisto: akce.onZadatMisto,
+      onPrevzit: akce.onPrevzit,
+      onPriraditObalku: akce.onPriraditObalku,
+      onUvolnitObalku: akce.onUvolnitObalku,
+      onOdkazZakaznika: akce.onOdkazZakaznika,
     );
 
     // Klíč: po přepnutí na jinou zakázku zase na závadách.
@@ -477,6 +497,34 @@ class _DetailBody extends ConsumerWidget {
       },
       prubeh: [postup, poznamky, ?predmet],
     );
+
+    // Nový vzhled detailu (přechod od 1. 12. 2026) - stejné akce a data,
+    // jiné rozvržení. Přepíná se zaškrtávátkem v hlavičce.
+    if (ref.watch(nastaveniProvider.select((n) => n.novyDetail))) {
+      return NovyDetail(
+        // Po přepnutí na jinou zakázku zase na závadách.
+        key: ValueKey(order.id),
+        order: order,
+        akce: akce,
+        sekce: {
+          SekceDetailu.zavady: ZavadyCard(order: order, novy: true),
+          SekceDetailu.prijem: prijem,
+          SekceDetailu.dokumenty: dokumenty,
+          SekceDetailu.ulozenky: ulozenky,
+        },
+        // Průběh má nový detail vlastní (osa_opravy.dart). Fotky stejná
+        // karta jako v záložce Dokumenty, jen i pod pracovním listem.
+        prubeh: [
+          poznamky,
+          ?predmet,
+          if (onFotodokumentace case final otevrit?)
+            FotodokumentaceKarta(
+              orderId: order.id,
+              onOtevrit: () => otevrit(order.id),
+            ),
+        ],
+      );
+    }
 
     // Na telefonu hlavička roluje spolu s obsahem - chlívky po dvou by
     // jinak zabralo většinu displeje. Šířeji zůstává nahoře.
@@ -923,9 +971,18 @@ class _DetailHeader extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         // Stav z Heliosu zeleně - Helios je zelený, takže je na první
-        // pohled poznat, který stav je z ERP a který z dílny.
-        if (order.heliosStatus case final stav?)
-          _RadekStavu('Helios: $stav', barva: heliosZelena, plna: true),
+        // pohled poznat, který stav je z ERP a který z dílny. Vedle něj
+        // přechod na nový vzhled detailu (volba na účtu) - ve stejném
+        // řádku, ať hlavička nenaroste.
+        Wrap(
+          spacing: Insets.md,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (order.heliosStatus case final stav?)
+              _RadekStavu('Helios: $stav', barva: heliosZelena, plna: true),
+            PrepinacNovehoDetailu(barvaTextu: palette.naHlavicceTlumene),
+          ],
+        ),
         // Se změnou stavu od kolegy se jednou rozsvítí.
         ZmenaZablesk(
           klic: 'dilna',
@@ -1120,28 +1177,6 @@ class _DetailHeader extends ConsumerWidget {
   }
 }
 
-/// Otevře volání nebo e-mail; zařízení, které to neumí, to oznámí.
-Future<void> _otevriKontakt(
-  BuildContext context,
-  WidgetRef ref,
-  Uri odkaz,
-  String hodnota,
-) async {
-  final zpravy = ScaffoldMessenger.of(context);
-  var povedlo = false;
-  try {
-    povedlo = await ref.read(otevritOdkazProvider)(odkaz);
-  } catch (_) {
-    // Bez aplikace na telefon nebo poštu - hláška níž.
-  }
-  if (povedlo) return;
-  zpravy
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text('Na tomhle zařízení to nejde otevřít: $hodnota')),
-    );
-}
-
 /// Od téhle šířky jsou fakta vedle sebe a chlívky v jedné řadě.
 const double _sirkaJednaRada = 1250;
 
@@ -1330,7 +1365,7 @@ class _PruhUdaju extends ConsumerWidget {
     // Celý řádek je klepací, ať se do něj dá trefit prstem.
     Widget odkazKontaktu(Key key, String popis, Uri cil) => InkWell(
       key: key,
-      onTap: () => _otevriKontakt(context, ref, cil, popis),
+      onTap: () => otevriKontakt(context, ref, cil, popis),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Text(
@@ -1732,22 +1767,12 @@ class _KdeStoji extends ConsumerWidget {
   final DateTime? od;
   final String? kdo;
 
-  /// Fotka místa, ale jen ta pořízená po posledním zápisu místa - starší
-  /// by ukazovala kout haly, kde už vůz nestojí.
-  Fotka? _fotkaMista(List<Fotka> fotky) {
-    for (final fotka in fotky) {
-      if (fotka.kategorie != KategorieFotky.umisteni) continue;
-      if (od != null && fotka.nahranoAt.isBefore(od!)) continue;
-      return fotka;
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    final fotka = _fotkaMista(
+    final fotka = fotkaMista(
       ref.watch(fotkyZakazkyProvider(orderId)).valueOrNull ?? const [],
+      od,
     );
     final popis = [
       if (od != null) 'od ${AppDateFormat.dateTime(od!)}',
@@ -1757,10 +1782,9 @@ class _KdeStoji extends ConsumerWidget {
     return Row(
       key: const Key('kde-vuz-stoji'),
       children: [
-        if (fotka != null) ...[
-          _MiniaturaMista(orderId: orderId, fotka: fotka),
-          const SizedBox(width: Insets.base),
-        ] else
+        if (fotka != null)
+          FotkaMista(orderId: orderId, od: od)
+        else
           Icon(Icons.place_outlined, size: 18, color: palette.muted),
         if (fotka == null) const SizedBox(width: Insets.sm),
         Expanded(
@@ -1786,47 +1810,6 @@ class _KdeStoji extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Náhled fotky místa; klepnutím se otevře přes celou obrazovku.
-class _MiniaturaMista extends ConsumerWidget {
-  const _MiniaturaMista({required this.orderId, required this.fotka});
-
-  final String orderId;
-  final Fotka fotka;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
-    final obrazek = ref.watch(nahledFotkyProvider(fotka.id));
-
-    return GestureDetector(
-      key: const Key('fotka-mista'),
-      onTap: () =>
-          otevriProhlizeniFotky(context, orderId: orderId, fotka: fotka),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.input),
-        child: Container(
-          width: 44,
-          height: 44,
-          color: palette.plate,
-          child: obrazek.when(
-            data: (bajty) =>
-                Image.memory(bajty, fit: BoxFit.cover, cacheWidth: 132),
-            loading: () => const Center(
-              child: SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-            error: (_, _) =>
-                Icon(Icons.broken_image_outlined, color: palette.muted),
-          ),
-        ),
-      ),
     );
   }
 }

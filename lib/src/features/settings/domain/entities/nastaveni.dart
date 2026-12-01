@@ -212,6 +212,7 @@ class Nastaveni {
     this.ukazkovaData = false,
     this.razeniTabulky,
     this.rozsahZmen = RozsahZmen.vsechny,
+    this.novyDetail = false,
   });
 
   final RezimVzhledu vzhled;
@@ -297,6 +298,10 @@ class Nastaveni {
   /// U kterých zakázek se zvýrazňují změny od kolegů - nese se s účtem.
   final RozsahZmen rozsahZmen;
 
+  /// Nový vzhled detailu zakázky (přechod od 1. 12. 2026) - nese se
+  /// s účtem, přepíná se zaškrtávátkem přímo v detailu.
+  final bool novyDetail;
+
   /// Kolik výběrů výchozího filtru je nastavených.
   int get pocetVychozichFiltru => [
     vychoziPobocky,
@@ -333,6 +338,7 @@ class Nastaveni {
     RazeniTabulky? razeniTabulky,
     bool zrusRazeni = false,
     RozsahZmen? rozsahZmen,
+    bool? novyDetail,
   }) {
     return Nastaveni(
       vzhled: vzhled ?? this.vzhled,
@@ -355,6 +361,7 @@ class Nastaveni {
       ukazkovaData: ukazkovaData ?? this.ukazkovaData,
       razeniTabulky: zrusRazeni ? null : (razeniTabulky ?? this.razeniTabulky),
       rozsahZmen: rozsahZmen ?? this.rozsahZmen,
+      novyDetail: novyDetail ?? this.novyDetail,
     );
   }
 
@@ -380,7 +387,8 @@ class Nastaveni {
           other.skrytUdaje == skrytUdaje &&
           other.ukazkovaData == ukazkovaData &&
           other.razeniTabulky == razeniTabulky &&
-          other.rozsahZmen == rozsahZmen);
+          other.rozsahZmen == rozsahZmen &&
+          other.novyDetail == novyDetail);
 
   @override
   int get hashCode => Object.hashAll([
@@ -405,5 +413,6 @@ class Nastaveni {
     ukazkovaData,
     razeniTabulky,
     rozsahZmen,
+    novyDetail,
   ]);
 }

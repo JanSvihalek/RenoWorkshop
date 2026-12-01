@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,3 +23,26 @@ final otevritOdkazProvider = Provider<Future<bool> Function(Uri)>(
   (ref) =>
       (odkaz) => launchUrl(odkaz, mode: LaunchMode.externalApplication),
 );
+
+/// Otevře volání nebo e-mail; zařízení, které to neumí, to oznámí.
+/// Pro původní i nový vzhled detailu zakázky.
+Future<void> otevriKontakt(
+  BuildContext context,
+  WidgetRef ref,
+  Uri odkaz,
+  String hodnota,
+) async {
+  final zpravy = ScaffoldMessenger.of(context);
+  var povedlo = false;
+  try {
+    povedlo = await ref.read(otevritOdkazProvider)(odkaz);
+  } catch (_) {
+    // Bez aplikace na telefon nebo poštu - hláška níž.
+  }
+  if (povedlo) return;
+  zpravy
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(content: Text('Na tomhle zařízení to nejde otevřít: $hodnota')),
+    );
+}

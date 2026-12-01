@@ -935,3 +935,130 @@ const Map<HustotaPlanu, RozmeryHustoty> rozmeryHustoty = {
       : math.max(r.nad, ((vyska - obsah) / 2).roundToDouble());
   return (vyska: vyska, odsazeni: odsazeni, pruh: r.pruh, krok: r.krok);
 }
+
+/// Co ukázat v kartě probíhajícího kroku nového detailu (návrh 1. 12. 2026):
+/// nejdůležitější je, co se právě děje. Krok „na řadě“ se ukáže, až když
+/// nic neběží. Stejně jako na webu (`kartaKroku` v plan/logika.ts).
+sealed class KartaKroku {
+  const KartaKroku();
+}
+
+/// Krok běží - název, od kdy, kdo a Dokončit.
+final class KrokBezi extends KartaKroku {
+  const KrokBezi(this.krok);
+  final PolozkaOsy krok;
+}
+
+/// Nic neběží, další krok je naplánovaný - Zahájit. [dokonceny] = poslední
+/// dokončený krok („Demontáž dokončena v 10:05“).
+final class KrokNaRade extends KartaKroku {
+  const KrokNaRade(this.dalsi, {this.dokonceny});
+  final PolozkaOsy dalsi;
+  final PolozkaOsy? dokonceny;
+}
+
+/// Nic neběží a nic dalšího není naplánované - Zaplánovat / Přidat stav.
+final class NicNaRade extends KartaKroku {
+  const NicNaRade({this.dokonceny});
+  final PolozkaOsy? dokonceny;
+}
+
+KartaKroku kartaKroku(List<PolozkaOsy> osa) {
+  final bezi = osa.where((p) => p.stav == StavPolozky.probiha).firstOrNull;
+  if (bezi != null) return KrokBezi(bezi);
+  final hotove =
+      osa.where((p) => p.stav == StavPolozky.hotovo && p.kdy != null).toList()
+        ..sort((a, b) => b.kdy!.compareTo(a.kdy!));
+  final dokonceny = hotove.firstOrNull;
+  final dalsi =
+      osa.where((p) => p.stav == StavPolozky.dalsi).firstOrNull ??
+      (osa.where((p) => p.stav == StavPolozky.ceka).toList()
+            ..sort((a, b) => a.od.compareTo(b.od)))
+          .firstOrNull;
+  return dalsi == null
+      ? NicNaRade(dokonceny: dokonceny)
+      : KrokNaRade(dalsi, dokonceny: dokonceny);
+}
+
+/// Bod časové osy průběhu v novém detailu (návrh 1. 12. 2026).
+enum DruhBodu {
+  /// Vůz přijat (datum příjmu) - začátek osy.
+  prijato,
+
+  /// Skutečný krok - úkon plánu nebo dílenský stav.
+  krok,
+
+  /// Nezaplánovaný úsek před termínem dokončení - odkaz Zaplánovat.
+  zaplanovat,
+
+  /// Termín dokončení - kosočtverec na konci osy.
+  dokonceni,
+}
+
+class BodOsy {
+  const BodOsy(this.druh, {this.krok, this.od, this.do_});
+
+  final DruhBodu druh;
+
+  /// Jen u [DruhBodu.krok].
+  final PolozkaOsy? krok;
+  final DateTime? od;
+  final DateTime? do_;
+}
+
+/// Body časové osy od nejstaršího: Přijato → kroky podle začátku →
+/// nezaplánovaný úsek do termínu → Dokončení. [modraDo] = index bodu, po
+/// který je spojnice modrá (probíhající krok, jinak poslední hotový, jinak
+/// Přijato; -1 = nic). Stejně jako na webu (`bodyOsy` v plan/logika.ts).
+///
+/// Nezaplánovaný úsek jen u zakázky s plánovačem ([sPlanem]): od dne po
+/// konci posledního úkonu do termínu, bez plánu bez dat.
+({List<BodOsy> body, int modraDo}) bodyOsy(
+  List<PolozkaOsy> osa, {
+  DateTime? prijato,
+  DateTime? dokonceni,
+  bool sPlanem = false,
+}) {
+  DateTime den(DateTime d) => DateTime(d.year, d.month, d.day);
+  final kroky = [...osa]..sort((a, b) => a.od.compareTo(b.od));
+  final konecPlanu = kroky
+      .where((p) => p.ukon != null && p.stav != StavPolozky.zruseno)
+      .map((p) => p.do_)
+      .nonNulls
+      .fold<DateTime?>(
+        null,
+        (max, d) => max == null || d.isAfter(max) ? d : max,
+      );
+  final mezera = !sPlanem
+      ? null
+      : konecPlanu == null
+      ? const BodOsy(DruhBodu.zaplanovat)
+      : dokonceni != null && den(konecPlanu).isBefore(den(dokonceni))
+      ? BodOsy(
+          DruhBodu.zaplanovat,
+          od: den(konecPlanu).add(const Duration(days: 1)),
+          do_: den(dokonceni),
+        )
+      : null;
+  final body = [
+    if (prijato != null) BodOsy(DruhBodu.prijato, od: prijato),
+    for (final k in kroky) BodOsy(DruhBodu.krok, krok: k, od: k.od, do_: k.do_),
+    ?mezera,
+    if (dokonceni != null) BodOsy(DruhBodu.dokonceni, od: dokonceni),
+  ];
+  int posledni(bool Function(BodOsy b) test) {
+    for (var i = body.length - 1; i >= 0; i--) {
+      if (test(body[i])) return i;
+    }
+    return -1;
+  }
+
+  var modraDo = posledni((b) => b.krok?.stav == StavPolozky.probiha);
+  if (modraDo < 0) {
+    modraDo = posledni((b) => b.krok?.stav == StavPolozky.hotovo);
+  }
+  if (modraDo < 0) {
+    modraDo = posledni((b) => b.druh == DruhBodu.prijato);
+  }
+  return (body: body, modraDo: modraDo);
+}
