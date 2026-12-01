@@ -46,13 +46,6 @@ class MenuDetailu extends ConsumerWidget {
               nastaveni.skrytUdaje ? 'Zobrazit údaje' : 'Skrýt údaje',
             ),
           ),
-          const PopupMenuDivider(),
-          CheckedPopupMenuItem<VoidCallback>(
-            key: const Key('novy-detail-prepinac'),
-            checked: nastaveni.novyDetail,
-            value: () => ovladani.zmenNovyDetail(!nastaveni.novyDetail),
-            child: const Text('Nový vzhled detailu'),
-          ),
         ],
       ),
     );

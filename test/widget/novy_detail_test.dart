@@ -67,14 +67,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('tablet: zaškrtnutím nový vzhled, menu ⋯ vrátí původní', (
-    tester,
-  ) async {
+  testWidgets('tablet: přepínač jen v Nastavení, ne v detailu', (tester) async {
     await otevriDetail(tester);
     expect(find.byKey(const Key('novy-detail-panel')), findsNothing);
+    expect(find.text('Nový vzhled detailu'), findsNothing);
+  });
 
-    await tester.tap(find.byKey(const Key('novy-detail-zaskrtnout')));
-    await tester.pumpAndSettle();
+  testWidgets('tablet: panel 300 px, v menu ⋯ přepínač vzhledu není', (
+    tester,
+  ) async {
+    await otevriDetail(tester, novy: true);
     expect(find.byKey(const Key('novy-detail-panel')), findsOneWidget);
     expect(find.byKey(const Key('novy-detail-spz')), findsOneWidget);
     // Panel má pevnou šířku 300 px.
@@ -82,14 +84,10 @@ void main() {
       tester.getSize(find.byKey(const Key('novy-detail-panel'))).width,
       RozmeryNovehoDetailu.sirkaPanelu,
     );
-    expect(uloziste.nacti().novyDetail, isTrue);
-
+    // V menu ⋯ přepínač vzhledu není.
     await tester.tap(find.byKey(const Key('novy-detail-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('novy-detail-prepinac')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('novy-detail-panel')), findsNothing);
-    expect(uloziste.nacti().novyDetail, isFalse);
+    expect(find.text('Nový vzhled detailu'), findsNothing);
   });
 
   testWidgets('telefon: tmavá hlavička se SPZ a menu ⋯', (tester) async {
@@ -472,7 +470,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('text z Heliosu rozebraný, Celý text, Dokončit obrysové', (
+    testWidgets('původní karta závad, fotka místa v panelu, bez fotek', (
       tester,
     ) async {
       await otevri(
@@ -486,7 +484,7 @@ void main() {
           ),
         ],
       );
-      // Kde stojí v panelu s fotkou místa, pod pracovním listem fotky.
+      // Kde stojí v panelu s fotkou místa.
       expect(
         find.descendant(
           of: find.byKey(const Key('nd-kde-stoji')),
@@ -494,37 +492,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('otevrit-fotodokumentaci')), findsOneWidget);
+      // Fotodokumentace jen v záložce Dokumenty.
+      expect(find.byKey(const Key('otevrit-fotodokumentaci')), findsNothing);
       // Široký obsah: závady vedle pracovního listu.
       expect(find.byKey(const Key('nd-dvojice')), findsOneWidget);
-      final text = find.byKey(const Key('nd-text-heliosu-77'));
-      await tester.ensureVisible(text);
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: text, matching: find.textContaining('Výměna')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: text, matching: find.text('Kontrola kapoty.')),
-        findsOneWidget,
-      );
-      // Prázdná hodnota se skryje, pomlčky jsou čára.
-      expect(
-        find.descendant(of: text, matching: find.textContaining('Lakování')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: text, matching: find.byType(Divider)),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const Key('nd-cely-text-77')));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: text, matching: find.textContaining('Lakování: -')),
-        findsOneWidget,
-      );
-      expect(find.text('Zobrazit přehledně'), findsOneWidget);
+      // Text z Heliosu beze změny jako v původním detailu.
+      expect(find.textContaining('Lakování: -'), findsOneWidget);
 
       final zahajit = find.byKey(const Key('zavada-zahajit-77'));
       await tester.ensureVisible(zahajit);
@@ -533,23 +506,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Zahájit'));
       await tester.pumpAndSettle();
-      // Plné je jen hlavní tlačítko v kartě kroku.
-      final dokoncit = find.byKey(const Key('zavada-dokoncit-77'));
-      expect(dokoncit, findsOneWidget);
-      expect(tester.widget(dokoncit), isA<OutlinedButton>());
+      expect(find.byKey(const Key('zavada-dokoncit-77')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('telefon: závady pod sebou, nic nepřeteče', (tester) async {
       await otevri(tester, const Size(390, 844));
       expect(find.byKey(const Key('nd-dvojice')), findsNothing);
-      final karta = find.byKey(const Key('zavady-karta'));
       await tester.scrollUntilVisible(
-        find.byKey(const Key('nd-text-heliosu-77')),
+        find.byKey(const Key('zavady-karta')),
         300,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(karta, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

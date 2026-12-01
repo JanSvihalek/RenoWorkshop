@@ -31,8 +31,6 @@ import '../widgets/detail_cards.dart';
 import '../widgets/fotka_mista.dart';
 import '../novy_detail/akce_detailu.dart';
 import '../novy_detail/novy_detail.dart';
-import '../novy_detail/prepinac_detailu.dart';
-import '../../../fotodokumentace/presentation/widgets/fotodokumentace_karta.dart';
 import '../widgets/sekce_detailu.dart';
 import '../widgets/notes_card.dart';
 import '../widgets/zmena_zablesk.dart';
@@ -499,7 +497,8 @@ class _DetailBody extends ConsumerWidget {
     );
 
     // Nový vzhled detailu (přechod od 1. 12. 2026) - stejné akce a data,
-    // jiné rozvržení. Přepíná se zaškrtávátkem v hlavičce.
+    // jiné rozvržení. Přepíná se v Nastavení. Závady, pracovní list
+    // a dokumenty jsou stejné karty jako v původním detailu.
     if (ref.watch(nastaveniProvider.select((n) => n.novyDetail))) {
       return NovyDetail(
         // Po přepnutí na jinou zakázku zase na závadách.
@@ -507,22 +506,13 @@ class _DetailBody extends ConsumerWidget {
         order: order,
         akce: akce,
         sekce: {
-          SekceDetailu.zavady: ZavadyCard(order: order, novy: true),
+          SekceDetailu.zavady: zavady,
           SekceDetailu.prijem: prijem,
           SekceDetailu.dokumenty: dokumenty,
           SekceDetailu.ulozenky: ulozenky,
         },
-        // Průběh má nový detail vlastní (osa_opravy.dart). Fotky stejná
-        // karta jako v záložce Dokumenty, jen i pod pracovním listem.
-        prubeh: [
-          poznamky,
-          ?predmet,
-          if (onFotodokumentace case final otevrit?)
-            FotodokumentaceKarta(
-              orderId: order.id,
-              onOtevrit: () => otevrit(order.id),
-            ),
-        ],
+        // Průběh má nový detail vlastní (osa_opravy.dart).
+        prubeh: [poznamky, ?predmet],
       );
     }
 
@@ -971,18 +961,9 @@ class _DetailHeader extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         // Stav z Heliosu zeleně - Helios je zelený, takže je na první
-        // pohled poznat, který stav je z ERP a který z dílny. Vedle něj
-        // přechod na nový vzhled detailu (volba na účtu) - ve stejném
-        // řádku, ať hlavička nenaroste.
-        Wrap(
-          spacing: Insets.md,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (order.heliosStatus case final stav?)
-              _RadekStavu('Helios: $stav', barva: heliosZelena, plna: true),
-            PrepinacNovehoDetailu(barvaTextu: palette.naHlavicceTlumene),
-          ],
-        ),
+        // pohled poznat, který stav je z ERP a který z dílny.
+        if (order.heliosStatus case final stav?)
+          _RadekStavu('Helios: $stav', barva: heliosZelena, plna: true),
         // Se změnou stavu od kolegy se jednou rozsvítí.
         ZmenaZablesk(
           klic: 'dilna',

@@ -299,6 +299,17 @@ class _VzhledASpusteni extends ConsumerWidget {
             onZmena: ovladani.zmenVzhled,
           ),
         ),
+        // Přechod na nový detail (od 1. 12. 2026) - na účtu, ne v detailu.
+        _Radek(
+          titul: 'Nový vzhled detailu zakázky',
+          popis: 'Zatím na zkoušku. Platí pro váš účet v aplikaci i na webu.',
+          vpravo: Switch.adaptive(
+            key: const Key('novy-detail-prepinac'),
+            value: nastaveni.novyDetail,
+            activeTrackColor: AppColors.accent,
+            onChanged: ovladani.zmenNovyDetail,
+          ),
+        ),
       ],
     );
   }
