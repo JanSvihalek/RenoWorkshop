@@ -228,13 +228,26 @@ void main() {
       );
       expect(volat.onPressed, isNull);
 
-      await tester.tap(find.byKey(const Key('novy-detail-menu')).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('nd-menu-skryt')));
+      // Zpracovává: skupina a člověk pod sebou, každý s vlastním tlačítkem.
+      final skupina = find.byKey(const Key('nd-skupina-zmenit'));
+      final clovek = find.byKey(const Key('nd-zpracovatel-zmenit'));
+      expect(skupina, findsOneWidget);
+      expect(clovek, findsOneWidget);
+      expect(
+        tester.getTopLeft(clovek).dy,
+        greaterThan(tester.getBottomLeft(skupina).dy - 1),
+      );
+
+      // Skrýt údaje tlačítkem pod vozem, jako v původním detailu.
+      await tester.tap(find.byKey(const Key('nd-skryt-udaje')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('nd-zakaznik')), findsNothing);
       expect(find.byKey(const Key('novy-detail-spz')), findsOneWidget);
+      expect(find.text('Zobrazit údaje'), findsOneWidget);
       expect(uloziste.nacti().skrytUdaje, isTrue);
+      await tester.tap(find.byKey(const Key('nd-skryt-udaje')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nd-zakaznik')), findsOneWidget);
     });
 
     testWidgets('telefon: hlavička se údaji, po odrolování sbalená', (

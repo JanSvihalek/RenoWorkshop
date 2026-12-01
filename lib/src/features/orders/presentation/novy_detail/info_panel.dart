@@ -354,36 +354,45 @@ class InfoPanel extends ConsumerWidget {
         key: const Key('nd-zpracovava'),
         popisek: 'Zpracovává',
         hodnota: '',
-        hodnotaWidget: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: order.skupina?.nazev ?? 'Bez skupiny'),
-              const TextSpan(text: ' · '),
-              TextSpan(
-                text: kdo?.jmeno ?? 'nikdo',
-                style: kdo == null ? TextStyle(color: b.panelJantar) : null,
+        // Skupina a člověk pod sebou, každý s vlastním tlačítkem - jako
+        // chlívek Zpracovává v původním detailu.
+        hodnotaWidget: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _RadekZpracovani(
+              text: Text(
+                order.skupina?.nazev ?? 'Bez skupiny',
+                style: _Udaj.styl(b),
               ),
-            ],
-          ),
-          style: _Udaj.styl(b),
+              tlacitko: akce.onSkupina == null
+                  ? null
+                  : TlacitkoPanelu(
+                      key: const Key('nd-skupina-zmenit'),
+                      text: order.skupina == null ? 'Zadat' : 'Změnit',
+                      tooltip: 'Skupina (Příjem, Dílna)',
+                      onTap: akce.onSkupina,
+                    ),
+            ),
+            const SizedBox(height: 4),
+            _RadekZpracovani(
+              text: Text(
+                kdo?.jmeno ?? 'nikdo',
+                style: _Udaj.styl(
+                  b,
+                ).copyWith(color: kdo == null ? b.panelJantar : null),
+              ),
+              tlacitko: akce.onZpracovatel == null
+                  ? null
+                  : TlacitkoPanelu(
+                      key: const Key('nd-zpracovatel-zmenit'),
+                      text: kdo == null ? 'Zadat' : 'Předat',
+                      tooltip: 'Kdo zakázku zpracovává',
+                      onTap: akce.onZpracovatel,
+                    ),
+            ),
+          ],
         ),
         telefon: telefon,
-        akce: [
-          if (akce.onSkupina case final skupina?)
-            TlacitkoPanelu(
-              key: const Key('nd-skupina-zmenit'),
-              text: order.skupina == null ? 'Zadat' : 'Změnit',
-              tooltip: 'Skupina (Příjem, Dílna)',
-              onTap: skupina,
-            ),
-          if (akce.onZpracovatel case final zpracovatel?)
-            TlacitkoPanelu(
-              key: const Key('nd-zpracovatel-zmenit'),
-              text: kdo == null ? 'Zadat' : 'Předat',
-              tooltip: 'Kdo zakázku zpracovává',
-              onTap: zpracovatel,
-            ),
-        ],
       ),
       _Udaj(
         key: const Key('nd-obalka'),
@@ -477,6 +486,33 @@ class InfoPanel extends ConsumerWidget {
         zakazka,
         SizedBox(height: telefon ? 12 : 18),
         vuz,
+        // Skrýt / Zobrazit údaje - jako v původním detailu (volba na
+        // účtu), schová řádky pod vozem.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('nd-skryt-udaje'),
+            onPressed: () =>
+                ref.read(nastaveniProvider.notifier).zmenSkrytUdaje(!skryt),
+            iconAlignment: IconAlignment.end,
+            icon: Icon(
+              skryt
+                  ? Icons.keyboard_arrow_down_rounded
+                  : Icons.keyboard_arrow_up_rounded,
+              size: 18,
+            ),
+            label: Text(skryt ? 'Zobrazit údaje' : 'Skrýt údaje'),
+            style: TextButton.styleFrom(
+              foregroundColor: b.panelAkcent,
+              minimumSize: const Size(0, 36),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle: AppTextStyles.metaSmall.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
         if (!skryt) ...[
           cara(),
           zakaznik,
@@ -694,4 +730,20 @@ class SpzStitek extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Řádek ve Zpracovává: skupina, nebo člověk, a vpravo jeho tlačítko.
+class _RadekZpracovani extends StatelessWidget {
+  const _RadekZpracovani({required this.text, this.tlacitko});
+
+  final Widget text;
+  final Widget? tlacitko;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: text),
+      if (tlacitko case final t?) ...[const SizedBox(width: 6), t],
+    ],
+  );
 }

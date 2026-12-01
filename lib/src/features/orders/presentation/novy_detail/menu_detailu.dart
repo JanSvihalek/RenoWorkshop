@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../domain/entities/service_order.dart';
 import 'akce_detailu.dart';
 import 'barvy_noveho_detailu.dart';
 
-/// Menu ⋯ nového detailu: Odkaz pro zákazníka, Skrýt / Zobrazit údaje
-/// (stejná volba jako v původním detailu) a přepínač vzhledu. Otevřít
+/// Menu ⋯ nového detailu: Odkaz pro zákazníka. Skrýt / Zobrazit údaje je
+/// tlačítko pod vozem v panelu, přepínač vzhledu v Nastavení. Otevřít
 /// plánovač je v kartě Průběh opravy. Na webu `MenuDetailu` v NovyDetail.tsx.
-class MenuDetailu extends ConsumerWidget {
+class MenuDetailu extends StatelessWidget {
   const MenuDetailu({
     super.key,
     required this.order,
@@ -22,9 +20,7 @@ class MenuDetailu extends ConsumerWidget {
   final Color barva;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final nastaveni = ref.watch(nastaveniProvider);
-    final ovladani = ref.read(nastaveniProvider.notifier);
+  Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: RozmeryNovehoDetailu.dotyk,
       child: PopupMenuButton<VoidCallback>(
@@ -39,13 +35,6 @@ class MenuDetailu extends ConsumerWidget {
               value: odkaz,
               child: const Text('Odkaz pro zákazníka'),
             ),
-          PopupMenuItem<VoidCallback>(
-            key: const Key('nd-menu-skryt'),
-            value: () => ovladani.zmenSkrytUdaje(!nastaveni.skrytUdaje),
-            child: Text(
-              nastaveni.skrytUdaje ? 'Zobrazit údaje' : 'Skrýt údaje',
-            ),
-          ),
         ],
       ),
     );

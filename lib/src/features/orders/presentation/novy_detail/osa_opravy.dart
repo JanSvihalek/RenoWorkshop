@@ -151,7 +151,8 @@ class KartaPrubehu extends ConsumerWidget {
                 ),
                 if (odkazy.isNotEmpty) Wrap(spacing: 4, children: odkazy),
               ],
-              const SizedBox(height: 12),
+              // Vodorovná osa má místo nad body sama (pro pulz).
+              SizedBox(height: vodorovne && body.isNotEmpty ? 0 : 12),
               if (body.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8, right: 8),
@@ -331,6 +332,10 @@ bool _nezahajeny(BodOsy bod, ServiceOrder order, DateTime dnes) {
       jeNezahajeny(k.od, dnes, aktivni: order.jeAktivni);
 }
 
+/// Místo nad vodorovnou osou pro pulz probíhajícího bodu (místo mezery
+/// pod nadpisem karty).
+const _mistoProPulz = 12.0;
+
 /// Vodorovná osa - na širší kartě. Když se kroky nevejdou, posouvá se.
 class _Vodorovne extends ConsumerWidget {
   const _Vodorovne({
@@ -494,13 +499,19 @@ class _Vodorovne extends ConsumerWidget {
           ),
       ],
     );
+    // Nahoře místo pro pulz probíhajícího bodu - posuvná osa by ho jinak
+    // ořízla. Mezeru pod nadpisem karta u vodorovné osy vynechá.
+    final sMistem = Padding(
+      padding: const EdgeInsets.only(top: _mistoProPulz),
+      child: radek,
+    );
     return sloupec * body.length > sirka
         ? _PosunKBodu(
             index: modraDo < 0 ? 0 : modraDo,
             sloupec: sloupec,
-            child: radek,
+            child: sMistem,
           )
-        : radek;
+        : sMistem;
   }
 }
 

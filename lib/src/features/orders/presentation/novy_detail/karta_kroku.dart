@@ -14,6 +14,7 @@ import '../controllers/orders_providers.dart';
 import '../widgets/pridat_stav_sheet.dart';
 import '../widgets/zmena_zablesk.dart';
 import 'akce_detailu.dart';
+import 'animace_osy.dart';
 import 'barvy_noveho_detailu.dart';
 
 /// Karta probíhajícího kroku - nejdůležitější prvek nového detailu: co se
@@ -275,13 +276,17 @@ class _Bezi extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: b.primarni,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: b.prstenec, width: 2),
+                // Pulzuje jako probíhající bod v ose.
+                PulzBodu(
+                  barva: b.primarni,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: b.primarni,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: b.prstenec, width: 2),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
