@@ -990,9 +990,6 @@ enum DruhBodu {
 
   /// Nezaplánovaný úsek před termínem dokončení - odkaz Zaplánovat.
   zaplanovat,
-
-  /// Termín dokončení - kosočtverec na konci osy.
-  dokonceni,
 }
 
 class BodOsy {
@@ -1007,7 +1004,8 @@ class BodOsy {
 }
 
 /// Body časové osy od nejstaršího: Přijato → kroky podle začátku →
-/// nezaplánovaný úsek do termínu → Dokončení. [modraDo] = index bodu, po
+/// nezaplánovaný úsek do termínu (bod Dokončení na konci Jan 1. 12. 2026
+/// zrušil, termín je v záhlaví karty). [modraDo] = index bodu, po
 /// který je spojnice modrá (probíhající krok, jinak poslední hotový, jinak
 /// Přijato; -1 = nic). Stejně jako na webu (`bodyOsy` v plan/logika.ts).
 ///
@@ -1044,7 +1042,6 @@ class BodOsy {
     if (prijato != null) BodOsy(DruhBodu.prijato, od: prijato),
     for (final k in kroky) BodOsy(DruhBodu.krok, krok: k, od: k.od, do_: k.do_),
     ?mezera,
-    if (dokonceni != null) BodOsy(DruhBodu.dokonceni, od: dokonceni),
   ];
   int posledni(bool Function(BodOsy b) test) {
     for (var i = body.length - 1; i >= 0; i--) {

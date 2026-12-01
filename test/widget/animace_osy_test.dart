@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renoworkshop/src/features/orders/presentation/novy_detail/animace_osy.dart';
+import 'package:renoworkshop/src/features/plan/presentation/osa_prubehu.dart';
 
 /// Animace osy průběhu v novém detailu - jen při změně, s omezením pohybu
 /// vůbec.
@@ -99,5 +100,21 @@ void main() {
           .entry(1, 1),
       1,
     );
+  });
+
+  testWidgets('probíhající bod pulzuje, s omezením pohybu ne', (tester) async {
+    pulzovaniOsy = true;
+    addTearDown(() => pulzovaniOsy = false);
+    const pulz = PulzBodu(
+      barva: Colors.blue,
+      child: SizedBox(width: 18, height: 18),
+    );
+    await tester.pumpWidget(obal(pulz));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('nd-pulz')), findsOneWidget);
+
+    await tester.pumpWidget(obal(pulz, bezAnimaci: true));
+    await tester.pump();
+    expect(find.byKey(const Key('nd-pulz')), findsNothing);
   });
 }

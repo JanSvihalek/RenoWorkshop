@@ -18,8 +18,8 @@ import 'animace_osy.dart';
 import 'barvy_noveho_detailu.dart';
 
 /// Průběh opravy v novém detailu (návrh 1. 12. 2026): časová osa Přijato →
-/// kroky → nezaplánovaný úsek (Zaplánovat) → Dokončení. Na širší kartě
-/// vodorovně, na úzké (telefon) svisle obráceně - nahoře Dokončení, dole
+/// kroky → nezaplánovaný úsek (Zaplánovat). Na širší kartě
+/// vodorovně, na úzké (telefon) svisle obráceně - nahoře nejnovější, dole
 /// Přijato. Hotové plný modrý bod s fajfkou, probíhající modrý kroužek,
 /// plánované šedý, nezaplánované čárkovaný; spojnice modrá do probíhajícího
 /// kroku ([bodyOsy]). Každý skutečný krok má ⋯ se stejnými akcemi jako
@@ -232,14 +232,52 @@ class _Odkaz extends StatelessWidget {
   }
 }
 
-/// Název bodu a řádek pod ním.
-({String nazev, String? pod}) _texty(BodOsy bod) => switch (bod.druh) {
+/// Evidence kroku - kdo co udělal, jako v původním Průběhu opravy. [kdo]
+/// se připíše pod datum (zahájil, dokončil, zrušil), [upravil] je štítek
+/// u upraveného stavu, [bublina] celá evidence (podržení / najetí myší).
+/// Na webu `evidenceKroku` v plan/logika.ts.
+({String? kdo, String? upravil, String? bublina}) evidenceKroku(PolozkaOsy p) {
+  final z = p.zaznam;
+  final zruseno = p.stav == StavPolozky.zruseno;
+  String? radek(String popisek, DateTime? kdy, String? kdo) {
+    final co = [if (kdy != null) AppDateFormat.dateTime(kdy), ?kdo].join(' · ');
+    return co.isEmpty ? null : '$popisek: $co';
+  }
+
+  final upraveno = zruseno ? null : z?.upraveno;
+  final radky = [
+    if (p.ukon case final ukon?) ?bublinaUkonu(ukon),
+    if (z != null) ?radek('Zadal', z.zadano, z.autor),
+    if (p.stav == StavPolozky.hotovo) ?radek('Dokončil', p.kdy, p.kdo),
+    if (zruseno) ?radek('Zrušil', p.kdy, p.kdo),
+    if (upraveno != null) ?radek('Upravil', upraveno, z?.upravil),
+    if (p.poznamka case final poznamka?) 'Poznámka: $poznamka',
+  ];
+  return (
+    kdo:
+        p.stav == StavPolozky.probiha || p.stav == StavPolozky.hotovo || zruseno
+        ? p.kdo
+        : null,
+    upravil: upraveno == null
+        ? null
+        : z?.upravil == null
+        ? 'upraveno'
+        : 'upravil ${z!.upravil}',
+    bublina: radky.isEmpty ? null : radky.join('\n'),
+  );
+}
+
+/// Název bodu a řádek pod ním (datum, u kroku i kdo).
+({String nazev, String? pod}) _texty(BodOsy bod) {
+  final (:nazev, :pod) = _zakladTextu(bod);
+  final kdo = bod.krok == null ? null : evidenceKroku(bod.krok!).kdo;
+  final spojeno = [?pod, ?kdo].join(' · ');
+  return (nazev: nazev, pod: spojeno.isEmpty ? null : spojeno);
+}
+
+({String nazev, String? pod}) _zakladTextu(BodOsy bod) => switch (bod.druh) {
   DruhBodu.prijato => (
     nazev: 'Přijato',
-    pod: bod.od == null ? null : AppDateFormat.dayMonth(bod.od!),
-  ),
-  DruhBodu.dokonceni => (
-    nazev: 'Dokončení',
     pod: bod.od == null ? null : AppDateFormat.dayMonth(bod.od!),
   ),
   DruhBodu.zaplanovat => (
@@ -407,6 +445,18 @@ class _Vodorovne extends ConsumerWidget {
                           color: b.mimoPlanText,
                         ),
                       ),
+                    if (bod.krok case final krok?)
+                      if (evidenceKroku(krok).upravil case final upravil?)
+                        Text(
+                          upravil,
+                          key: const Key('nd-osa-upraveno'),
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.metaSmall.copyWith(
+                            fontSize: 11,
+                            fontStyle: FontStyle.italic,
+                            color: b.textSekundarni,
+                          ),
+                        ),
                     if (_nezahajeny(bod, order, dnes))
                       const Padding(
                         padding: EdgeInsets.only(top: 4),
@@ -428,8 +478,9 @@ class _Vodorovne extends ConsumerWidget {
                       ),
                   ],
                 );
-                final ukon = bod.krok?.ukon;
-                final bublina = ukon == null ? null : bublinaUkonu(ukon);
+                final bublina = bod.krok == null
+                    ? null
+                    : evidenceKroku(bod.krok!).bublina;
                 return ZmenaZablesk(
                   klic: bod.krok?.zaznam?.id == null
                       ? null
@@ -444,16 +495,76 @@ class _Vodorovne extends ConsumerWidget {
       ],
     );
     return sloupec * body.length > sirka
-        ? SingleChildScrollView(
-            key: const Key('nd-osa-posun'),
-            scrollDirection: Axis.horizontal,
+        ? _PosunKBodu(
+            index: modraDo < 0 ? 0 : modraDo,
+            sloupec: sloupec,
             child: radek,
           )
         : radek;
   }
 }
 
-/// Svislá osa - na úzké kartě (telefon), obráceně: nahoře Dokončení, dole
+/// Vodorovný posun osy, která se nevejde: po otevření (a když se posune
+/// probíhající krok) skočí tak, aby byl bod [index] uprostřed - probíhající
+/// krok, jinak poslední hotový. Jinak by byl schovaný za okrajem. Na webu
+/// stejně v OsaOpravy.tsx.
+class _PosunKBodu extends StatefulWidget {
+  const _PosunKBodu({
+    required this.index,
+    required this.sloupec,
+    required this.child,
+  });
+
+  final int index;
+  final double sloupec;
+  final Widget child;
+
+  @override
+  State<_PosunKBodu> createState() => _PosunKBoduState();
+}
+
+class _PosunKBoduState extends State<_PosunKBodu> {
+  final _posun = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _naBod();
+  }
+
+  @override
+  void didUpdateWidget(_PosunKBodu stary) {
+    super.didUpdateWidget(stary);
+    if (stary.index != widget.index) _naBod();
+  }
+
+  void _naBod() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_posun.hasClients) return;
+      final p = _posun.position;
+      final cil =
+          widget.sloupec * widget.index -
+          (p.viewportDimension - widget.sloupec) / 2;
+      _posun.jumpTo(cil.clamp(0.0, p.maxScrollExtent));
+    });
+  }
+
+  @override
+  void dispose() {
+    _posun.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    key: const Key('nd-osa-posun'),
+    controller: _posun,
+    scrollDirection: Axis.horizontal,
+    child: widget.child,
+  );
+}
+
+/// Svislá osa - na úzké kartě (telefon), obráceně: nahoře nejnovější, dole
 /// Přijato. Řádky aspoň 44 px, u skutečných kroků vpravo ⋯.
 class _Svisle extends ConsumerWidget {
   const _Svisle({
@@ -561,6 +672,18 @@ class _Svisle extends ConsumerWidget {
                                     color: b.mimoPlanText,
                                   ),
                                 ),
+                              if (bod.krok case final krok?)
+                                if (evidenceKroku(krok).upravil
+                                    case final upravil?)
+                                  Text(
+                                    upravil,
+                                    key: const Key('nd-osa-upraveno'),
+                                    style: AppTextStyles.metaSmall.copyWith(
+                                      fontSize: 11,
+                                      fontStyle: FontStyle.italic,
+                                      color: b.textSekundarni,
+                                    ),
+                                  ),
                               if (_nezahajeny(bod, order, dnes))
                                 const Padding(
                                   padding: EdgeInsets.only(top: 2),
@@ -572,14 +695,20 @@ class _Svisle extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      // Datum · kdo - na úzkém telefonu se zalomí.
                       if (pod != null)
-                        Center(
-                          child: Text(
-                            pod,
-                            style: AppTextStyles.metaSmall.copyWith(
-                              color: probiha
-                                  ? b.primarniText
-                                  : b.textSekundarni,
+                        Flexible(
+                          child: Center(
+                            child: Text(
+                              pod,
+                              textAlign: TextAlign.end,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.metaSmall.copyWith(
+                                color: probiha
+                                    ? b.primarniText
+                                    : b.textSekundarni,
+                              ),
                             ),
                           ),
                         ),
@@ -599,8 +728,9 @@ class _Svisle extends ConsumerWidget {
                   ),
                 ),
               );
-              final ukon = bod.krok?.ukon;
-              final bublina = ukon == null ? null : bublinaUkonu(ukon);
+              final bublina = bod.krok == null
+                  ? null
+                  : evidenceKroku(bod.krok!).bublina;
               return ZmenaZablesk(
                 klic: bod.krok?.zaznam?.id == null
                     ? null
@@ -635,7 +765,7 @@ class _AnimovanyBod extends StatelessWidget {
 
 /// Bod osy podle stavu: hotovo plný s fajfkou, probíhá modrý kroužek
 /// s prstencem, plánováno šedý kroužek, nezaplánováno čárkovaný, zrušeno
-/// šedý s křížkem, Dokončení kosočtverec.
+/// šedý s křížkem.
 class _Bod extends StatelessWidget {
   const _Bod({required this.bod});
 
@@ -673,10 +803,6 @@ class _Bod extends StatelessWidget {
         vypln: b.primarni,
         uvnitr: fajfka,
       ),
-      DruhBodu.dokonceni => Transform.rotate(
-        angle: 0.785398,
-        child: Container(width: 13, height: 13, color: b.text),
-      ),
       DruhBodu.zaplanovat => CustomPaint(
         size: const Size(18, 18),
         painter: _CarkovanyKruh(b.textSekundarni),
@@ -687,10 +813,13 @@ class _Bod extends StatelessWidget {
           vypln: b.primarni,
           uvnitr: fajfka,
         ),
-        StavPolozky.probiha => kruh(
-          okraj: b.primarni,
-          sila: 4,
-          stin: [BoxShadow(color: b.prstenec, spreadRadius: 4)],
+        StavPolozky.probiha => PulzBodu(
+          barva: b.primarni,
+          child: kruh(
+            okraj: b.primarni,
+            sila: 4,
+            stin: [BoxShadow(color: b.prstenec, spreadRadius: 4)],
+          ),
         ),
         StavPolozky.zruseno => kruh(
           okraj: b.okrajTlacitka,

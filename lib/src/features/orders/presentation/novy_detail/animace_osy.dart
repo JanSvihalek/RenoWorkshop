@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../plan/presentation/osa_prubehu.dart' show pulzovaniOsy;
 import 'barvy_noveho_detailu.dart';
 
 /// Animace osy průběhu v novém detailu (návrh 1. 12. 2026): bod, který se
@@ -165,5 +166,81 @@ class _CaraOsyState extends State<CaraOsy> with SingleTickerProviderStateMixin {
     return vodorovne
         ? SizedBox(height: 2, child: cara)
         : SizedBox(width: 2, child: cara);
+  }
+}
+
+/// Probíhající bod pulzuje jako v původním průběhu (`_PulzujiciTecka`
+/// v osa_prubehu.dart): kolem bodu se rozbíhá a mizí kroužek (1,6 s). Se
+/// systémovým omezením pohybu (a v testech - [pulzovaniOsy]) klid. Na webu
+/// `.nd-bod.probiha::after`.
+class PulzBodu extends StatefulWidget {
+  const PulzBodu({super.key, required this.barva, required this.child});
+
+  final Color barva;
+  final Widget child;
+
+  @override
+  State<PulzBodu> createState() => _PulzBoduState();
+}
+
+class _PulzBoduState extends State<PulzBodu>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulz;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulz = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pulzovat = pulzovaniOsy && !MediaQuery.disableAnimationsOf(context);
+    if (pulzovat && !_pulz.isAnimating) {
+      _pulz.repeat();
+    } else if (!pulzovat && _pulz.isAnimating) {
+      _pulz.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulz.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_pulz.isAnimating) return widget.child;
+    // Kroužek přes Transform - velikost bodu (a čáry osy) se nehýbe.
+    return Stack(
+      key: const Key('nd-pulz'),
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: _pulz,
+            builder: (context, _) {
+              final t = Curves.easeOut.transform(_pulz.value);
+              return Transform.scale(
+                scale: 1 + 1.8 * t,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: widget.barva.withValues(alpha: 0.5 * (1 - t)),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        widget.child,
+      ],
+    );
   }
 }

@@ -402,8 +402,12 @@ void main() {
       await otevri(tester, const Size(1300, 1100));
       final prubeh = find.byKey(const Key('nd-prubeh'));
       expect(prubeh, findsOneWidget);
-      // Přijato, dva kroky, mezera do termínu (26. 8.), Dokončení.
-      for (final nazev in ['Přijato', 'KLEMPIRNA', 'LAKOVNA', 'Dokončení']) {
+      // Přijato, dva kroky, mezera do termínu (26. 8.); bod Dokončení není.
+      expect(
+        find.descendant(of: prubeh, matching: find.text('Dokončení')),
+        findsNothing,
+      );
+      for (final nazev in ['Přijato', 'KLEMPIRNA', 'LAKOVNA']) {
         expect(
           find.descendant(of: prubeh, matching: find.text(nazev)),
           findsOneWidget,
@@ -423,9 +427,10 @@ void main() {
 
     testWidgets('telefon: svislá osa obráceně, dny do termínu', (tester) async {
       await otevri(tester, const Size(390, 1600));
-      final dokonceni = tester.getTopLeft(find.text('Dokončení')).dy;
+      // Nejnovější nahoře, Přijato dole.
+      final lakovna = tester.getTopLeft(find.text('LAKOVNA')).dy;
       final prijato = tester.getTopLeft(find.text('Přijato')).dy;
-      expect(dokonceni, lessThan(prijato));
+      expect(lakovna, lessThan(prijato));
       expect(find.byKey(const Key('nd-do-terminu')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -520,5 +525,68 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('dlouhá osa se posune k probíhajícímu kroku', (tester) async {
+    tester.view.physicalSize = const Size(1000, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    uloziste = PametoveNastaveni(const Nastaveni(novyDetail: true));
+    // Osm úkonů před probíhajícími klempířskými pracemi (20. 8.).
+    final bloky = [
+      for (var i = 1; i <= 8; i++)
+        {
+          'id': i,
+          'type': {'code': 'u$i', 'label': 'UKON$i', 'color': '#000'},
+          'from': '2026-08-${(9 + i).toString().padLeft(2, '0')}',
+          'to': '2026-08-${(9 + i).toString().padLeft(2, '0')}',
+          'note': '',
+          'status': 'naplanovano',
+        },
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          serviceOrderDataSourceProvider.overrideWithValue(
+            FakeServiceOrderDataSource([
+              buildOrderDto(
+                id: 'ZK-26-0001',
+                canPlanBodyshop: true,
+                bodyshopPlan: {
+                  'from': '2026-08-10',
+                  'to': '2026-08-17',
+                  'paintCode': null,
+                  'note': '',
+                  'status': 'naplanovano',
+                  'blocks': bloky,
+                },
+              ),
+            ]),
+          ),
+          nastaveniUlozisteProvider.overrideWithValue(uloziste),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: OrderDetailScreen(
+            orderId: 'ZK-26-0001',
+            onBack: () {},
+            onFotodokumentace: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final posun = find.byKey(const Key('nd-osa-posun'));
+    expect(posun, findsOneWidget);
+    final ovladac = tester.widget<SingleChildScrollView>(posun).controller!;
+    expect(ovladac.offset, greaterThan(0));
+    // Probíhající krok je v okně osy, ne za okrajem.
+    final okno = tester.getRect(posun);
+    final krok = tester.getCenter(
+      find.descendant(of: posun, matching: find.text('Klempířské práce')),
+    );
+    expect(okno.contains(krok), isTrue);
+    expect(tester.takeException(), isNull);
   });
 }
