@@ -28,11 +28,21 @@ final planovaceKZapisuProvider = Provider<List<Branch>?>(
   (ref) => ref.watch(mojePravaProvider).valueOrNull?.planovaceKZapisu,
 );
 
+/// Je zakázka v plánovači - klempířský útvar, nebo jí někdo plánovač
+/// vybral (služba pak posílá `canPlanBodyshop`), nebo už má plán?
+bool jeVPlanovaci(ServiceOrder order) =>
+    order.lzePlanovatKlempirnu || order.planKlempirny != null;
+
 /// Smí přihlášený zakázku z detailu zaplánovat? V plánovači zakázky
 /// plánuje - nebo zakázka ještě plán nemá a on plánuje jinde, pak si ji
-/// vezme do svého (služba to hlídá stejně).
+/// vezme do svého (služba to hlídá stejně). Zakázku mimo plánovač
+/// (není z klempírny) zaplánuje s výběrem plánovače, dokud je rozdělaná.
 bool smiZaplanovatZakazku(WidgetRef ref, ServiceOrder order) {
-  if (ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code))) return true;
+  final vPlanovaci = jeVPlanovaci(order);
+  if (vPlanovaci && ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code))) {
+    return true;
+  }
+  if (!vPlanovaci && !order.jeAktivni) return false;
   return order.planKlempirny == null &&
       (ref.watch(planovaceKZapisuProvider)?.isNotEmpty ?? false);
 }
@@ -44,7 +54,8 @@ Future<void> naplanovatZDetailu(
   ServiceOrder order, {
   UkonPlanu? ukon,
 }) {
-  final aktualni = order.pobockaPlanu;
+  // Zakázka mimo plánovač má jen pobočku útvaru - výchozí plánovač ne.
+  final aktualni = jeVPlanovaci(order) ? order.pobockaPlanu : null;
   final moje = ref.read(planovaceKZapisuProvider) ?? const <Branch>[];
   return naplanovatKlempirnu(
     context,
@@ -144,13 +155,20 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
   late Dilna? _vybranaDilna = widget.ukon?.dilna;
   JednotkaKapacity _jednotka = JednotkaKapacity.hodiny;
   // Výchozí je plánovač, kde zakázka je; kdo tam plánovat nesmí, první svůj.
+  // Zakázka bez plánovače (není z klempírny) ho nemá - vybrat se musí,
+  // jen jeden možný se předvybere.
   late String? _vybranaPobocka = switch (widget.planovac) {
     null => null,
     (:final aktualni, :final moznosti)
         when moznosti.any((p) => p.code == aktualni?.code) =>
       aktualni!.code,
+    (aktualni: null, :final moznosti) when moznosti.length != 1 => null,
     (:final moznosti, aktualni: _) => moznosti.firstOrNull?.code,
   };
+
+  /// Zakázka nemá výchozí plánovač - bez výběru se neuloží.
+  bool get _bezPlanovace =>
+      widget.planovac != null && widget.planovac!.aktualni == null;
   late final _delka = TextEditingController(
     text: switch (widget.ukon?.aw) {
       final aw? => hodnotaKapacity(aw, _jednotka),
@@ -377,7 +395,8 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
   List<Widget> _vyberPlanovace(AppPalette palette) {
     final planovac = widget.planovac;
     final presun = _presun;
-    if (planovac == null || (planovac.moznosti.length < 2 && presun == null)) {
+    if (planovac == null ||
+        (!_bezPlanovace && planovac.moznosti.length < 2 && presun == null)) {
       return const [];
     }
     return [
@@ -386,6 +405,7 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
         key: const Key('plan-planovac'),
         initialValue: _vybranaPobocka,
         isExpanded: true,
+        hint: const Text('Vyberte plánovač'),
         items: [
           for (final p in planovac.moznosti)
             DropdownMenuItem(value: p.code, child: Text(p.label)),
@@ -395,7 +415,9 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
       const SizedBox(height: Insets.xs),
       Text(
         presun == null
-            ? 'Pobočka, kde se zakázka opravuje.'
+            ? (_bezPlanovace
+                  ? 'Zakázka není z klempírny - vyberte, kde se bude opravovat.'
+                  : 'Pobočka, kde se zakázka opravuje.')
             : widget.plan != null
             ? 'Zakázka se i se všemi úkony přesune do plánovače ${presun.label}.'
             : 'Zakázka se zaplánuje do plánovače ${presun.label}.',
@@ -448,7 +470,12 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
           ? 'Přidat'
           : 'Zaplánovat',
       potvrditKey: const Key('plan-ulozit'),
-      onPotvrdit: !_uklada && obdobi != null && typ != null && _pocetAw != null
+      onPotvrdit:
+          !_uklada &&
+              obdobi != null &&
+              typ != null &&
+              _pocetAw != null &&
+              (!_bezPlanovace || _vybranaPobocka != null)
           ? () => _uloz(typ)
           : null,
       // Všechna tlačítka dole: Zrušit úkon vlevo, Zahájit/Dokončit vpravo.

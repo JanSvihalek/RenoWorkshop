@@ -877,12 +877,14 @@ class FakeServiceOrderDataSource
     posledniUkon = ukon;
     final index = _indexOf(orderId);
     if (index == -1) return null;
-    if (!_orders[index].canPlanBodyshop) {
+    // Zakázka mimo plánovač jen s vybraným plánovačem (jako služba).
+    if (!_orders[index].canPlanBodyshop && ukon.pobocka == null) {
       throw const ServiceOrderException(
-        'Na klempírnu/lakovnu se plánují jen zakázky klempířských útvarů.',
+        'Zakázka nemá výchozí plánovač - vyberte, do kterého ji zaplánovat.',
       );
     }
     return _orders[index] = _orders[index].copyWith(
+      canPlanBodyshop: true,
       bodyshopPlan: pridejUkonVPameti(
         _orders[index].bodyshopPlan,
         ukon,

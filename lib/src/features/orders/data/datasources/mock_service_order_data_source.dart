@@ -186,12 +186,13 @@ class MockServiceOrderDataSource
     await _simulateLatency();
     final index = _indexOf(orders, orderId);
     if (index == -1) return null;
-    if (!orders[index].canPlanBodyshop) {
+    if (!orders[index].canPlanBodyshop && ukon.pobocka == null) {
       throw const ServiceOrderException(
-        'Na klempírnu/lakovnu se plánují jen zakázky klempířských útvarů.',
+        'Zakázka nemá výchozí plánovač - vyberte, do kterého ji zaplánovat.',
       );
     }
     return orders[index] = orders[index].copyWith(
+      canPlanBodyshop: true,
       bodyshopPlan: pridejUkonVPameti(
         orders[index].bodyshopPlan,
         ukon,

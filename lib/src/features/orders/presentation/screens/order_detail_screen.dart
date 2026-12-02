@@ -350,7 +350,8 @@ class _DetailBody extends ConsumerWidget {
                       isBusy: isBusy,
                       onTap: () => _pridejStav(context, ref),
                     ),
-                  if (sPlanem && smiPlan)
+                  // I zakázka mimo klempírnu - s výběrem plánovače.
+                  if (smiPlan)
                     _OdkazKarty(
                       key: const Key('plan-pridat-ukon'),
                       text: 'Zaplánovat',

@@ -51,8 +51,7 @@ class KartaPrubehu extends ConsumerWidget {
       dokonceni: order.dueAt,
       sPlanem: sPlanem,
     );
-    final zaplanovat =
-        sPlanem && smiZaplanovatZakazku(ref, order) && order.jeAktivni
+    final zaplanovat = smiZaplanovatZakazku(ref, order) && order.jeAktivni
         ? () => naplanovatZDetailu(context, ref, order)
         : null;
 

@@ -264,6 +264,57 @@ void main() {
     expect(zdroj.posledniUkon?.pobocka, '2');
   });
 
+  testWidgets('zakázku mimo klempírnu zaplánuje jen s výběrem plánovače', (
+    tester,
+  ) async {
+    // Servisní zakázka (11211) výchozí plánovač nemá.
+    final zdroj = await spust(
+      tester,
+      zakazky: [buildOrderDto(folder: bsl)],
+      prava: const MojePrava(
+        role: 'user',
+        poradace: {'10026': 'R'},
+        planovac: {'1': 'W', '2': 'W'},
+        nazvyPlanovacu: {'1': 'Brno', '2': 'Nupaky'},
+      ),
+    );
+    await tester.tap(find.text('1AA 1111'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('plan-pridat-ukon')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('plan-planovac-popis'))).data,
+      'Zakázka není z klempírny - vyberte, kde se bude opravovat.',
+    );
+
+    await tester.tap(find.byKey(const Key('plan-obdobi')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('14').first);
+    await tester.pump();
+    await tester.tap(find.text('16').first);
+    await tester.pump();
+    await tester.tap(find.text('Použít'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('plan-aw')), '4');
+    await tester.pump();
+    final ulozit = find.byKey(const Key('plan-ulozit'));
+    expect(
+      tester.widget<FilledButton>(ulozit).onPressed,
+      isNull,
+      reason: 'bez plánovače se neuloží',
+    );
+
+    await tester.tap(find.byKey(const Key('plan-planovac')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nupaky').last);
+    await tester.pumpAndSettle();
+    await tester.tap(ulozit);
+    await tester.pumpAndSettle();
+
+    expect(zdroj.posledniUkon?.pobocka, '2');
+  });
+
   testWidgets('bez práv: hláška místo prázdného seznamu', (tester) async {
     await spust(
       tester,
