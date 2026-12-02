@@ -35,7 +35,7 @@ class KartaPrubehu extends ConsumerWidget {
     final b = BarvyNovehoDetailu.of(context);
     final plan = order.planKlempirny;
     final sPlanem = order.lzePlanovatKlempirnu || plan != null;
-    final smiPlan = ref.watch(smiPlanovatProvider(order.branch?.code));
+    final smiPlan = ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code));
     final smiStav =
         smiPlan || ref.watch(smiZapisovatProvider(order.poradac?.kod));
     final dnes = ref.watch(dnesProvider);
@@ -51,15 +51,9 @@ class KartaPrubehu extends ConsumerWidget {
       dokonceni: order.dueAt,
       sPlanem: sPlanem,
     );
-    final zaplanovat = sPlanem && smiPlan && order.jeAktivni
-        ? () => naplanovatKlempirnu(
-            context,
-            ref,
-            zakazkaId: order.id,
-            spz: order.licensePlate,
-            plan: plan,
-            barva: order.barvaVozu,
-          )
+    final zaplanovat =
+        sPlanem && smiZaplanovatZakazku(ref, order) && order.jeAktivni
+        ? () => naplanovatZDetailu(context, ref, order)
         : null;
 
     final odkazy = [

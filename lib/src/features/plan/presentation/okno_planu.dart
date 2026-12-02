@@ -8,18 +8,61 @@ import '../../../core/theme/dimens.dart';
 import 'plan_karta.dart' show obdobiPlanu;
 import '../../akce/presentation/akce_providers.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
+import '../../orders/domain/entities/branch.dart';
 import '../../orders/domain/entities/plan_klempirny.dart';
 import '../../orders/domain/entities/service_order.dart';
 import '../../orders/presentation/controllers/order_actions_controller.dart';
+import '../../orders/presentation/controllers/orders_providers.dart';
 import '../../orders/presentation/widgets/okno_zapisu.dart';
 import '../../orders/presentation/widgets/pridat_stav_sheet.dart';
 import '../domain/kapacita.dart';
 import '../domain/prehled_planu.dart';
 import 'plan_providers.dart';
 
+/// Plánovač zakázky teď a ty, do kterých smí přihlášený zakázku dát.
+typedef VyberPlanovace = ({Branch? aktualni, List<Branch> moznosti});
+
+/// Plánovače, ve kterých smí přihlášený plánovat. `null` = práva se ještě
+/// načítají (nebo je služba nemá - pak se nic nevybírá).
+final planovaceKZapisuProvider = Provider<List<Branch>?>(
+  (ref) => ref.watch(mojePravaProvider).valueOrNull?.planovaceKZapisu,
+);
+
+/// Smí přihlášený zakázku z detailu zaplánovat? V plánovači zakázky
+/// plánuje - nebo zakázka ještě plán nemá a on plánuje jinde, pak si ji
+/// vezme do svého (služba to hlídá stejně).
+bool smiZaplanovatZakazku(WidgetRef ref, ServiceOrder order) {
+  if (ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code))) return true;
+  return order.planKlempirny == null &&
+      (ref.watch(planovaceKZapisuProvider)?.isNotEmpty ?? false);
+}
+
+/// Okno úkonu z detailu zakázky - s výběrem plánovače. Bez [ukon] přidává.
+Future<void> naplanovatZDetailu(
+  BuildContext context,
+  WidgetRef ref,
+  ServiceOrder order, {
+  UkonPlanu? ukon,
+}) {
+  final aktualni = order.pobockaPlanu;
+  final moje = ref.read(planovaceKZapisuProvider) ?? const <Branch>[];
+  return naplanovatKlempirnu(
+    context,
+    ref,
+    zakazkaId: order.id,
+    spz: order.licensePlate,
+    plan: order.planKlempirny,
+    ukon: ukon,
+    barva: order.barvaVozu,
+    zakazka: ukon == null ? null : order,
+    planovac: (aktualni: aktualni, moznosti: moje.isEmpty ? [?aktualni] : moje),
+  );
+}
+
 /// Okno úkonu zakázky na klempírně/lakovně - z detailu zakázky i z plánovače.
 /// Bez [ukon] se přidává nový. [plan] je celý plán zakázky: kód laku je
-/// společný a nový úkon z něj bere výchozí typ a den.
+/// společný a nový úkon z něj bere výchozí typ a den. S [planovac] (z detailu
+/// zakázky) jde vybrat plánovač - zakázka se do něj přesune i s úkony.
 Future<void> naplanovatKlempirnu(
   BuildContext context,
   WidgetRef ref, {
@@ -36,6 +79,9 @@ Future<void> naplanovatKlempirnu(
 
   /// Zakázka úkonu - z jejích stavů je vidět průběh, jde zahájit a dokončit.
   ServiceOrder? zakazka,
+
+  /// Výběr plánovače - jen z detailu zakázky.
+  VyberPlanovace? planovac,
 }) {
   return showDialog<void>(
     context: context,
@@ -47,6 +93,7 @@ Future<void> naplanovatKlempirnu(
       barva: barva,
       den: den,
       zakazka: zakazka,
+      planovac: planovac,
       onZahajit: zakazka == null
           ? null
           : (typ) => pridatStavZakazce(context, ref, zakazka, ukon: typ),
@@ -64,6 +111,7 @@ class _OknoPlanu extends ConsumerStatefulWidget {
     required this.barva,
     required this.den,
     required this.zakazka,
+    required this.planovac,
     required this.onZahajit,
     required this.autor,
   });
@@ -75,6 +123,7 @@ class _OknoPlanu extends ConsumerStatefulWidget {
   final BarvaVozu? barva;
   final DateTime? den;
   final ServiceOrder? zakazka;
+  final VyberPlanovace? planovac;
   final void Function(TypUkonu typ)? onZahajit;
   final String autor;
 
@@ -94,6 +143,14 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
   // Dílna se řídí úkonem, dokud ji někdo nevybere ručně.
   late Dilna? _vybranaDilna = widget.ukon?.dilna;
   JednotkaKapacity _jednotka = JednotkaKapacity.hodiny;
+  // Výchozí je plánovač, kde zakázka je; kdo tam plánovat nesmí, první svůj.
+  late String? _vybranaPobocka = switch (widget.planovac) {
+    null => null,
+    (:final aktualni, :final moznosti)
+        when moznosti.any((p) => p.code == aktualni?.code) =>
+      aktualni!.code,
+    (:final moznosti, aktualni: _) => moznosti.firstOrNull?.code,
+  };
   late final _delka = TextEditingController(
     text: switch (widget.ukon?.aw) {
       final aw? => hodnotaKapacity(aw, _jednotka),
@@ -126,6 +183,16 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
   /// Vybraný typ, jinak výchozí pro nový úkon. `null`, dokud se typy načítají.
   String? _typ(List<TypUkonu> typy) =>
       _vybranyTyp ?? vychoziTypUkonu(typy, widget.plan)?.kod;
+
+  /// Vybraný jiný plánovač, než kde zakázka je; `null` = zůstává.
+  Branch? get _presun {
+    final planovac = widget.planovac;
+    final kod = _vybranaPobocka;
+    if (planovac == null || kod == null || kod == planovac.aktualni?.code) {
+      return null;
+    }
+    return planovac.moznosti.where((p) => p.code == kod).firstOrNull;
+  }
 
   /// Zadaná délka v AW; `null` = prázdné nebo neplatné.
   int? get _pocetAw {
@@ -195,6 +262,8 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
               hotovo: widget.ukon?.hotovo ?? false,
               dilna: _vybranaDilna ?? Dilna.vychoziProTyp(typ),
               aw: _pocetAw,
+              // Jen při změně - jinak zakázka zůstane, kde je.
+              pobocka: _presun?.code,
             ),
             ukonId: widget.ukon?.id,
           ),
@@ -303,6 +372,40 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
     );
   }
 
+  /// Pole Plánovač - jen z detailu, a jen když je z čeho vybírat, nebo
+  /// když zakázka půjde jinam, než je.
+  List<Widget> _vyberPlanovace(AppPalette palette) {
+    final planovac = widget.planovac;
+    final presun = _presun;
+    if (planovac == null || (planovac.moznosti.length < 2 && presun == null)) {
+      return const [];
+    }
+    return [
+      const PopisekPole('PLÁNOVAČ'),
+      DropdownButtonFormField<String>(
+        key: const Key('plan-planovac'),
+        initialValue: _vybranaPobocka,
+        isExpanded: true,
+        items: [
+          for (final p in planovac.moznosti)
+            DropdownMenuItem(value: p.code, child: Text(p.label)),
+        ],
+        onChanged: (v) => setState(() => _vybranaPobocka = v),
+      ),
+      const SizedBox(height: Insets.xs),
+      Text(
+        presun == null
+            ? 'Pobočka, kde se zakázka opravuje.'
+            : widget.plan != null
+            ? 'Zakázka se i se všemi úkony přesune do plánovače ${presun.label}.'
+            : 'Zakázka se zaplánuje do plánovače ${presun.label}.',
+        key: const Key('plan-planovac-popis'),
+        style: AppTextStyles.meta.copyWith(color: palette.muted),
+      ),
+      const SizedBox(height: Insets.base),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -363,6 +466,7 @@ class _OknoPlanuState extends ConsumerState<_OknoPlanu> {
           : const [],
       obsah: [
         if (prubeh != null) _prubeh(prubeh),
+        ..._vyberPlanovace(palette),
         const PopisekPole('ÚKON'),
         // Pole si pamatuje jen první hodnotu - proto až s načtenými typy.
         if (typ == null)

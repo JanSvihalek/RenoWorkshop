@@ -43,23 +43,14 @@ AkceKroku akceKroku(
   void Function(DilenskyStav stav)? onUpravit,
   void Function(DilenskyStav stav)? onZrusit,
 }) {
-  final smiPlan = ref.watch(smiPlanovatProvider(order.branch?.code));
+  final smiPlan = ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code));
   final smiStav =
       smiPlan || ref.watch(smiZapisovatProvider(order.poradac?.kod));
   final zaneprazdneno = ref.watch(orderActionsProvider).isLoading;
   return (
     // Krok z plánovače se upravuje formulářem plánovače.
     upravitUkon: p.ukon != null && smiPlan
-        ? () => naplanovatKlempirnu(
-            context,
-            ref,
-            zakazkaId: order.id,
-            spz: order.licensePlate,
-            plan: order.planKlempirny,
-            ukon: p.ukon,
-            barva: order.barvaVozu,
-            zakazka: order,
-          )
+        ? () => naplanovatZDetailu(context, ref, order, ukon: p.ukon)
         : null,
     zahajit: p.ukon != null && smiStav
         ? () => pridatStavZakazce(context, ref, order, ukon: p.ukon!.typ)
@@ -88,7 +79,7 @@ AkceKroku akceKroku(
 }
 
 /// Otevře plánovač s touhle zakázkou: SPZ (bez ní číslo zakázky)
-/// v hledání, pobočka zakázky a týden, kdy se na voze dělá - dnešní, je-li
+/// v hledání, plánovač zakázky a týden, kdy se na voze dělá - dnešní, je-li
 /// plán právě teď, jinak začátek plánu. Hledaný text se na účet neukládá;
 /// smazáním je zpět celý plán.
 void otevritPlanovacZakazky(
@@ -104,7 +95,7 @@ void otevritPlanovacZakazky(
         : dnes;
     ref.read(planZacatekProvider.notifier).state = pondeli(den);
   }
-  if (order.branch?.code case final kod?) {
+  if (order.pobockaPlanu?.code case final kod?) {
     ref.read(planPobockaProvider.notifier).state = kod;
   }
   final hledat = order.licensePlate.trim().isNotEmpty

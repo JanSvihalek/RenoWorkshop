@@ -76,6 +76,7 @@ class ServiceOrder {
     this.planKlempirny,
     this.zruseneUkonyPlanu = const [],
     this.lzePlanovatKlempirnu = false,
+    this.pobockaPlanu,
     this.novaZmena,
   });
 
@@ -224,6 +225,12 @@ class ServiceOrder {
   /// vede server.
   final bool lzePlanovatKlempirnu;
 
+  /// Plánovač, do kterého zakázka patří - pobočka útvaru, nebo vybraná
+  /// jiná, když vznikla jinde, než se opravuje. Podle něj jsou práva
+  /// k plánu i dílenský stav s plánovačem; [branch] zůstává pro pořadač
+  /// a filtr. `null` = neznámá pobočka.
+  final Branch? pobockaPlanu;
+
   /// Změna stavu nebo poznámka od někoho jiného, kterou přihlášený ještě
   /// neviděl - štítek v seznamu. `null` = nic nového (nebo starší služba).
   final NovaZmena? novaZmena;
@@ -355,6 +362,7 @@ class ServiceOrder {
       planKlempirny: planKlempirny,
       zruseneUkonyPlanu: zruseneUkonyPlanu,
       lzePlanovatKlempirnu: lzePlanovatKlempirnu,
+      pobockaPlanu: pobockaPlanu,
       novaZmena: bezNoveZmeny ? null : novaZmena,
     );
   }

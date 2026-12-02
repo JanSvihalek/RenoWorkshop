@@ -177,6 +177,9 @@ class FakeServiceOrderDataSource
   /// Práva přihlášeného - test si je nastaví.
   MojePrava prava = MojePrava.vse;
 
+  /// Poslední úkon poslaný přes [pridejUkonPlanu] - co appka odeslala.
+  VstupUkonu? posledniUkon;
+
   /// Správa uživatelů - pořadače a uživatelé v paměti.
   List<PoradacSpravy> poradaceSpravy = const [
     PoradacSpravy(kod: '10026', nazev: 'BMW BSL', pobockaNazev: 'Brno'),
@@ -871,6 +874,7 @@ class FakeServiceOrderDataSource
     String orderId,
     VstupUkonu ukon,
   ) async {
+    posledniUkon = ukon;
     final index = _indexOf(orderId);
     if (index == -1) return null;
     if (!_orders[index].canPlanBodyshop) {
@@ -884,6 +888,10 @@ class FakeServiceOrderDataSource
         ukon,
         autor: 'Jan Dvořák',
       ),
+      // Jiný plánovač - zakázka se do něj přesune (jako služba).
+      bodyshopBranch: ukon.pobocka == null
+          ? null
+          : {'code': ukon.pobocka, 'label': 'Plánovač ${ukon.pobocka}'},
     );
   }
 

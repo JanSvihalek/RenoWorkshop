@@ -192,10 +192,15 @@ class VstupUkonu {
     this.hotovo = false,
     this.dilna,
     this.aw,
+    this.pobocka,
   });
 
   final Dilna? dilna;
   final int? aw;
+
+  /// Plánovač (kód pobočky), kam zakázku i se všemi úkony přesunout.
+  /// `null` = zůstane, kde je.
+  final String? pobocka;
   final String typKod;
   final DateTime od;
   final DateTime do_;
@@ -212,6 +217,7 @@ class VstupUkonu {
     'status': hotovo ? 'hotovo' : 'naplanovano',
     if (dilna != null) 'workshop': dilna!.kod,
     if (aw != null) 'aw': aw,
+    if (pobocka != null) 'branch': pobocka,
   };
 }
 

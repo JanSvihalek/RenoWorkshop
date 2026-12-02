@@ -298,13 +298,14 @@ class _DetailBody extends ConsumerWidget {
     // Jen čtení (právo R k pořadači) - bez akcí, které zapisují.
     final smi = ref.watch(smiZapisovatProvider(order.poradac?.kod));
     // Stav jde zapsat i z plánovače - plánovač má práva zvlášť od pořadačů.
-    final smiStav = smi || ref.watch(smiPlanovatProvider(order.branch?.code));
+    final smiStav =
+        smi || ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code));
     final uzJeMoje =
         order.zpracovatel?.jeEmail(ref.watch(currentEmployeeProvider)?.email) ??
         false;
     // Klempířská zakázka má průběh s plánem, ostatní jen postup stavů.
     final sPlanem = order.lzePlanovatKlempirnu || order.planKlempirny != null;
-    final smiPlan = ref.watch(smiPlanovatProvider(order.branch?.code));
+    final smiPlan = smiZaplanovatZakazku(ref, order);
     final onZrusitStav = smi
         ? (DilenskyStav stav) => _zrusStav(context, ref, stav)
         : null;
@@ -353,14 +354,7 @@ class _DetailBody extends ConsumerWidget {
                     _OdkazKarty(
                       key: const Key('plan-pridat-ukon'),
                       text: 'Zaplánovat',
-                      onTap: () => naplanovatKlempirnu(
-                        context,
-                        ref,
-                        zakazkaId: order.id,
-                        spz: order.licensePlate,
-                        plan: order.planKlempirny,
-                        barva: order.barvaVozu,
-                      ),
+                      onTap: () => naplanovatZDetailu(context, ref, order),
                     ),
                 ],
               ),

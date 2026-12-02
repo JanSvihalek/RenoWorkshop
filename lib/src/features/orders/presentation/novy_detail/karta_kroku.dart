@@ -469,18 +469,12 @@ class _Nic extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final b = BarvyNovehoDetailu.of(context);
     final sPlanem = order.lzePlanovatKlempirnu || order.planKlempirny != null;
-    final smiPlan = ref.watch(smiPlanovatProvider(order.branch?.code));
+    final smiPlan = ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code));
     final smiStav =
         smiPlan || ref.watch(smiZapisovatProvider(order.poradac?.kod));
-    final zaplanovat = sPlanem && smiPlan && order.jeAktivni
-        ? () => naplanovatKlempirnu(
-            context,
-            ref,
-            zakazkaId: order.id,
-            spz: order.licensePlate,
-            plan: order.planKlempirny,
-            barva: order.barvaVozu,
-          )
+    final zaplanovat =
+        sPlanem && smiZaplanovatZakazku(ref, order) && order.jeAktivni
+        ? () => naplanovatZDetailu(context, ref, order)
         : null;
     final pridatStav = smiStav && order.jeAktivni
         ? () => pridatStavZakazce(context, ref, order)

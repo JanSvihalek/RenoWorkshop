@@ -22,7 +22,7 @@ void main() {
 
   const bsl = {'code': '10026', 'label': 'BMW BSL'};
 
-  Future<void> spust(
+  Future<FakeServiceOrderDataSource> spust(
     WidgetTester tester, {
     required List<ServiceOrderDto> zakazky,
     required MojePrava prava,
@@ -52,6 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Přihlásit se přes Microsoft'));
     await tester.pumpAndSettle();
+    return zdroj;
   }
 
   test('pravidla: W zápis, R jen čtení, admin vše', () {
@@ -187,6 +188,80 @@ void main() {
     expect(find.byKey(const Key('jen-cteni')), findsOneWidget);
     expect(find.byKey(const Key('pridat-stav')), findsOneWidget);
     expect(find.byKey(const Key('plan-pridat-ukon')), findsOneWidget);
+  });
+
+  test('plánovače k zápisu s názvy z /me, admin všechny', () {
+    final json = {
+      'role': 'user',
+      'planner': [
+        {'code': '1', 'label': 'Brno', 'access': 'R'},
+        {'code': '2', 'label': 'Nupaky', 'access': 'W'},
+      ],
+    };
+    expect(MojePrava.fromJson(json).planovaceKZapisu.map((p) => p.label), [
+      'Nupaky',
+    ]);
+    expect(
+      MojePrava.fromJson({
+        ...json,
+        'role': 'admin',
+      }).planovaceKZapisu.map((p) => p.code),
+      ['1', '2'],
+    );
+  });
+
+  test('plánovač zakázky ze služby, u starší služby pobočka zakázky', () {
+    final dto = buildOrderDto(utvar: '15215', canPlanBodyshop: true);
+    expect(dto.toDomain().pobockaPlanu?.code, '5');
+    final presunuta = ServiceOrderDto.fromJson({
+      ...dto.toJson(),
+      'bodyshopBranch': {'code': '2', 'label': 'Nupaky'},
+    });
+    expect(presunuta.toDomain().pobockaPlanu?.label, 'Nupaky');
+    expect(presunuta.toDomain().branch?.code, '5');
+  });
+
+  testWidgets('zakázku jiné pobočky zaplánuje do svého plánovače', (
+    tester,
+  ) async {
+    // Zakázka z Bubenče, opravuje se v Nupakách - tam plánuje.
+    final zdroj = await spust(
+      tester,
+      zakazky: [
+        buildOrderDto(utvar: '15215', canPlanBodyshop: true, folder: bsl),
+      ],
+      prava: const MojePrava(
+        role: 'user',
+        poradace: {'10026': 'R'},
+        planovac: {'2': 'W', '5': 'R'},
+        nazvyPlanovacu: {'2': 'Nupaky', '5': 'Bubeneč'},
+      ),
+    );
+    await tester.tap(find.text('1AA 1111'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('plan-pridat-ukon')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('plan-planovac')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('plan-planovac-popis'))).data,
+      'Zakázka se zaplánuje do plánovače Nupaky.',
+    );
+
+    await tester.tap(find.byKey(const Key('plan-obdobi')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('14').first);
+    await tester.pump();
+    await tester.tap(find.text('16').first);
+    await tester.pump();
+    await tester.tap(find.text('Použít'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('plan-aw')), '4');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('plan-ulozit')));
+    await tester.pumpAndSettle();
+
+    expect(zdroj.posledniUkon?.pobocka, '2');
   });
 
   testWidgets('bez práv: hláška místo prázdného seznamu', (tester) async {

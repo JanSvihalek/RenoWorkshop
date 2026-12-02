@@ -1,3 +1,5 @@
+import 'branch.dart';
+
 /// Práva přihlášeného - role, pořadače a pobočky plánovače (`GET /me`).
 ///
 /// Jen aby appka neukazovala, co uživatel nesmí; hlídá to služba (zápis
@@ -15,6 +17,7 @@ class MojePrava {
     required this.poradace,
     this.planovac = const {},
     this.kapacita = const {},
+    this.nazvyPlanovacu = const {},
   });
 
   /// Bez omezení - ukázková data a starší služba bez `/me`.
@@ -32,6 +35,16 @@ class MojePrava {
 
   /// Pobočky, u kterých smí upravovat kapacitu dílen.
   final Set<String> kapacita;
+
+  /// Názvy poboček plánovače, které vidí (`2` -> `Nupaky`) - pro výběr
+  /// plánovače u zakázky.
+  final Map<String, String> nazvyPlanovacu;
+
+  /// Plánovače, do kterých smí zakázku zaplánovat (W), v pořadí z `/me`.
+  List<Branch> get planovaceKZapisu => [
+    for (final MapEntry(:key, :value) in nazvyPlanovacu.entries)
+      if (smiPlanovat(key)) Branch(code: key, label: value),
+  ];
 
   bool get jeAdmin => role == 'admin';
 
@@ -68,6 +81,12 @@ class MojePrava {
               p['code'] is String &&
               p['capacity'] == true)
             p['code'] as String,
+    },
+    nazvyPlanovacu: {
+      if (json['planner'] case final List<dynamic> pobocky)
+        for (final p in pobocky)
+          if (p case {'code': final String kod, 'label': final String nazev})
+            kod: nazev,
     },
   );
 

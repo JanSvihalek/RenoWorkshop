@@ -63,6 +63,7 @@ class ServiceOrderDto {
     this.bodyshopPlan,
     this.cancelledPlanBlocks = const [],
     this.canPlanBodyshop = false,
+    this.bodyshopBranch,
     this.unseenChange,
   });
 
@@ -186,6 +187,10 @@ class ServiceOrderDto {
   /// Jde zakázku zaplánovat na klempírnu (klempířský útvar)?
   final bool canPlanBodyshop;
 
+  /// Plánovač, do kterého zakázka patří `{code, label}` - pobočka útvaru,
+  /// nebo vybraná jiná. Starší API neposílá (pak platí `branch`).
+  final Map<String, dynamic>? bodyshopBranch;
+
   /// Nová změna od ostatních `{kind, label, by, at, count}`, kterou
   /// přihlášený ještě neviděl. `null` = nic nového; starší API neposílá.
   final Map<String, dynamic>? unseenChange;
@@ -256,6 +261,7 @@ class ServiceOrderDto {
           (json['cancelledPlanBlocks'] as List<dynamic>? ?? const [])
               .cast<Map<String, dynamic>>(),
       canPlanBodyshop: json['canPlanBodyshop'] as bool? ?? false,
+      bodyshopBranch: json['bodyshopBranch'] as Map<String, dynamic>?,
       unseenChange: json['unseenChange'] as Map<String, dynamic>?,
     );
   }
@@ -305,6 +311,7 @@ class ServiceOrderDto {
     'bodyshopPlan': bodyshopPlan,
     'cancelledPlanBlocks': cancelledPlanBlocks,
     'canPlanBodyshop': canPlanBodyshop,
+    'bodyshopBranch': bodyshopBranch,
     'unseenChange': unseenChange,
   };
 
@@ -370,6 +377,9 @@ class ServiceOrderDto {
         : PlanKlempirny.fromJson(bodyshopPlan!),
     zruseneUkonyPlanu: cancelledPlanBlocks.map(UkonPlanu.fromJson).toList(),
     lzePlanovatKlempirnu: canPlanBodyshop,
+    pobockaPlanu: bodyshopBranch == null
+        ? (branch == null ? null : Branch.fromJson(branch!))
+        : Branch.fromJson(bodyshopBranch!),
     novaZmena: NovaZmena.zJson(unseenChange),
   );
 
@@ -413,6 +423,7 @@ class ServiceOrderDto {
     /// Zrušený plán - `??` by jinak nechalo původní.
     bool vymazatPlan = false,
     bool? canPlanBodyshop,
+    Map<String, dynamic>? bodyshopBranch,
 
     /// Po smazání posledního záznamu zakázka žádný stav nemá - bez tohohle
     /// by `??` nechalo ten původní.
@@ -470,6 +481,7 @@ class ServiceOrderDto {
       bodyshopPlan: vymazatPlan ? null : (bodyshopPlan ?? this.bodyshopPlan),
       cancelledPlanBlocks: cancelledPlanBlocks ?? this.cancelledPlanBlocks,
       canPlanBodyshop: canPlanBodyshop ?? this.canPlanBodyshop,
+      bodyshopBranch: bodyshopBranch ?? this.bodyshopBranch,
       unseenChange: vymazatZmenu ? null : (unseenChange ?? this.unseenChange),
     );
   }

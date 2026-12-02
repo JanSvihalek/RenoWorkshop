@@ -91,7 +91,7 @@ class ZavadyCard extends ConsumerWidget {
     final rucni = order.rucniUkony;
     // Stejná práva jako průběh opravy, do kterého se úkon zapisuje.
     final smi =
-        ref.watch(smiPlanovatProvider(order.branch?.code)) ||
+        ref.watch(smiPlanovatProvider(order.pobockaPlanu?.code)) ||
         ref.watch(smiZapisovatProvider(order.poradac?.kod));
     final souhrn = [
       if (zavady.isNotEmpty) '${zavady.length} z Heliosu',
