@@ -37,6 +37,8 @@ import 'package:renoworkshop/src/features/monitoring/data/ukazkovy_monitoring.da
 import 'package:renoworkshop/src/features/monitoring/domain/logy.dart';
 import 'package:renoworkshop/src/features/monitoring/domain/monitoring.dart';
 import 'package:renoworkshop/src/features/novinky/novinky.dart';
+import 'package:renoworkshop/src/features/reporty/data/ukazkove_reporty.dart';
+import 'package:renoworkshop/src/features/reporty/domain/reporty.dart';
 import 'package:renoworkshop/src/features/zakaznik/odkaz_zakaznika.dart';
 import 'package:renoworkshop/src/features/vozidla/data/vozidla_data_source.dart';
 import 'package:renoworkshop/src/features/vozidla/domain/entities/vozidlo.dart';
@@ -57,6 +59,7 @@ class FakeServiceOrderDataSource
         PlanDataSource,
         UzivateleDataSource,
         MonitoringDataSource,
+        ReportyDataSource,
         LogyDataSource,
         NovinkyDataSource,
         OdkazZakaznikaDataSource {
@@ -194,6 +197,19 @@ class FakeServiceOrderDataSource
   /// Plánovač u uložení (`null` = beze změny) - kontrola v testu.
   final ulozeniPlanovace = <Map<String, String?>?>[];
   final ulozeniKapacity = <Set<String>?>[];
+  final ulozeniReportu = <Set<String>?>[];
+
+  /// Dotazy na report Doby stavů (s kódem stavu u rozkliknutí).
+  final List<(DotazReportu, String?)> dotazyReportu = [];
+
+  @override
+  Future<ReportDobStavu> nactiDobyStavu(
+    DotazReportu dotaz, {
+    String? stav,
+  }) async {
+    dotazyReportu.add((dotaz, stav));
+    return ukazkovyReport(dotaz, stav: stav);
+  }
 
   /// Kolikrát a za kolik dní se monitoring načetl.
   final List<int> nacteniMonitoringu = [];
@@ -235,14 +251,17 @@ class FakeServiceOrderDataSource
     required Map<String, String?> prava,
     Map<String, String?>? planovac,
     Set<String>? kapacita,
+    Set<String>? reporty,
   }) async {
     ulozeniUzivatelu.add((email, role, prava));
     ulozeniPlanovace.add(planovac);
     ulozeniKapacity.add(kapacita);
+    ulozeniReportu.add(reporty);
     final novy = UzivatelSpravy(
       email: email,
       role: role,
       kapacita: kapacita ?? const {},
+      reporty: reporty ?? const {},
       planovac: {
         for (final MapEntry(:key, :value) in (planovac ?? const {}).entries)
           key: ?value,

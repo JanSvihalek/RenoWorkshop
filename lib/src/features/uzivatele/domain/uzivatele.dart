@@ -44,6 +44,7 @@ class UzivatelSpravy {
     this.prava = const {},
     this.planovac = const {},
     this.kapacita = const {},
+    this.reporty = const {},
   });
 
   final String email;
@@ -63,6 +64,10 @@ class UzivatelSpravy {
   /// Pobočky, u kterých smí upravovat kapacitu dílen.
   final Set<String> kapacita;
 
+  /// Pořadače, jejichž reporty vidí (vedoucí). Platí jen spolu s právem
+  /// k pořadači.
+  final Set<String> reporty;
+
   bool get jeAdmin => role == 'admin';
 
   /// Jméno, nebo aspoň e-mail.
@@ -73,6 +78,7 @@ class UzivatelSpravy {
     Map<String, String>? prava,
     Map<String, String>? planovac,
     Set<String>? kapacita,
+    Set<String>? reporty,
   }) => UzivatelSpravy(
     email: email,
     jmeno: jmeno,
@@ -81,6 +87,7 @@ class UzivatelSpravy {
     prava: prava ?? this.prava,
     planovac: planovac ?? this.planovac,
     kapacita: kapacita ?? this.kapacita,
+    reporty: reporty ?? this.reporty,
   );
 
   factory UzivatelSpravy.fromJson(Map<String, dynamic> json) => UzivatelSpravy(
@@ -92,6 +99,11 @@ class UzivatelSpravy {
     kapacita: {
       if (json['capacity'] case final Map<String, dynamic> pobocky)
         for (final MapEntry(:key, :value) in pobocky.entries)
+          if (value == true) key,
+    },
+    reporty: {
+      if (json['reports'] case final Map<String, dynamic> poradace)
+        for (final MapEntry(:key, :value) in poradace.entries)
           if (value == true) key,
     },
     prava: _prava(json['access']),

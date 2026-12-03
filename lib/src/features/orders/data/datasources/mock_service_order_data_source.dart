@@ -36,6 +36,8 @@ import '../../domain/entities/zavada.dart';
 import '../../../monitoring/data/ukazkovy_monitoring.dart';
 import '../../../monitoring/domain/logy.dart';
 import '../../../monitoring/domain/monitoring.dart';
+import '../../../reporty/data/ukazkove_reporty.dart';
+import '../../../reporty/domain/reporty.dart';
 import '../dtos/service_order_dto.dart';
 import 'service_order_data_source.dart';
 
@@ -55,6 +57,7 @@ class MockServiceOrderDataSource
         PlanDataSource,
         UzivateleDataSource,
         MonitoringDataSource,
+        ReportyDataSource,
         LogyDataSource,
         UlozenkyDataSource {
   MockServiceOrderDataSource({
@@ -1179,6 +1182,15 @@ class MockServiceOrderDataSource
   }
 
   @override
+  Future<ReportDobStavu> nactiDobyStavu(
+    DotazReportu dotaz, {
+    String? stav,
+  }) async {
+    await _simulateLatency();
+    return ukazkovyReport(dotaz, stav: stav);
+  }
+
+  @override
   Future<StrankaLogu> nactiLog(DruhLogu druh, Map<String, String> dotaz) async {
     await _simulateLatency();
     return ukazkovyLog(druh, dotaz);
@@ -1204,6 +1216,7 @@ class MockServiceOrderDataSource
     required Map<String, String?> prava,
     Map<String, String?>? planovac,
     Set<String>? kapacita,
+    Set<String>? reporty,
   }) async {
     await _simulateLatency();
     final i = _uzivatele.indexWhere((u) => u.email == email);
@@ -1211,6 +1224,11 @@ class MockServiceOrderDataSource
       email: email,
       role: role,
       kapacita: kapacita ?? (i == -1 ? const {} : _uzivatele[i].kapacita),
+      // Jako služba: reporty jen u pořadače s přístupem.
+      reporty: {
+        for (final p in reporty ?? (i == -1 ? const {} : _uzivatele[i].reporty))
+          if (prava[p] != null) p,
+      },
       planovac: planovac == null
           ? (i == -1 ? const {} : _uzivatele[i].planovac)
           : {
@@ -1229,6 +1247,7 @@ class MockServiceOrderDataSource
         role: role,
         planovac: novy.planovac,
         kapacita: novy.kapacita,
+        reporty: novy.reporty,
         prava: novy.prava,
       );
     }

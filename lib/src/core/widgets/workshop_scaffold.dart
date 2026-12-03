@@ -39,8 +39,10 @@ class WorkshopScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final aktivni = WorkshopTab.values[navigationShell.currentIndex];
-    // Záložka Admin jen pro admina (práva z /me).
-    final admin = ref.watch(mojePravaProvider).valueOrNull?.jeAdmin ?? false;
+    // Záložka Admin jen pro admina, Reporty i pro vedoucí (práva z /me).
+    final prava = ref.watch(mojePravaProvider).valueOrNull;
+    final admin = prava?.jeAdmin ?? false;
+    final reporty = prava?.vidiReporty ?? false;
     // Zakázky s novou změnou od kolegů ve výchozím filtru - číslo u Zakázek.
     final pocetZmen = ref.watch(pocetZmenProvider);
 
@@ -56,6 +58,7 @@ class WorkshopScaffold extends ConsumerWidget {
               onVyhledat: onVyhledat,
               onAplikace: () => zobrazPrepinacAplikaci(context, ref),
               zobrazitAdmin: admin,
+              zobrazitReporty: reporty,
               pocetZmen: pocetZmen,
             ),
             Expanded(
@@ -83,6 +86,7 @@ class WorkshopScaffold extends ConsumerWidget {
             onSelect: (tab) => _prepni(tab.index),
             onVyhledat: onVyhledat,
             zobrazitAdmin: admin,
+            zobrazitReporty: reporty,
             pocetZmen: pocetZmen,
           ),
         ],

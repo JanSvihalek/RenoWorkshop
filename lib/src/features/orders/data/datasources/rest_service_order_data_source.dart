@@ -32,6 +32,7 @@ import '../../../diagnostika/data/diagnostika_data_source.dart';
 import '../../../diagnostika/domain/diagnostika.dart';
 import '../../../monitoring/domain/logy.dart';
 import '../../../monitoring/domain/monitoring.dart';
+import '../../../reporty/domain/reporty.dart';
 import '../../../novinky/novinky.dart';
 import '../../../zakaznik/odkaz_zakaznika.dart';
 import '../../../uzivatele/data/uzivatele_data_source.dart';
@@ -61,6 +62,7 @@ class RestServiceOrderDataSource
         PlanDataSource,
         UzivateleDataSource,
         MonitoringDataSource,
+        ReportyDataSource,
         LogyDataSource,
         NovinkyDataSource,
         OdkazZakaznikaDataSource,
@@ -650,6 +652,7 @@ class RestServiceOrderDataSource
     required Map<String, String?> prava,
     Map<String, String?>? planovac,
     Set<String>? kapacita,
+    Set<String>? reporty,
   }) async {
     await _send(
       'PUT',
@@ -658,6 +661,7 @@ class RestServiceOrderDataSource
         'role': role,
         'planner': ?planovac,
         if (kapacita != null) 'capacity': {for (final k in kapacita) k: true},
+        if (reporty != null) 'reports': {for (final k in reporty) k: true},
         'access': prava,
       },
     );
@@ -769,6 +773,20 @@ class RestServiceOrderDataSource
       throw const ServiceOrderException('Časová osa se nenačetla.');
     }
     return OsaMonitoringu.fromJson(_asMap(data));
+  }
+
+  @override
+  Future<ReportDobStavu> nactiDobyStavu(
+    DotazReportu dotaz, {
+    String? stav,
+  }) async {
+    final data = await _send(
+      'GET',
+      'reports/status-durations?'
+          '${Uri(queryParameters: dotaz.parametry(stav: stav)).query}',
+    );
+    if (data == null) throw const ServiceOrderException('Report se nenačetl.');
+    return ReportDobStavu.fromJson(_asMap(data));
   }
 
   @override

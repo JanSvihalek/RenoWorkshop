@@ -24,6 +24,7 @@ class WorkshopSideNav extends StatelessWidget {
     required this.onVyhledat,
     this.onAplikace,
     this.zobrazitAdmin = false,
+    this.zobrazitReporty = false,
     this.pocetZmen = 0,
   });
 
@@ -40,6 +41,9 @@ class WorkshopSideNav extends StatelessWidget {
   /// Záložka Admin - jen pro admina.
   final bool zobrazitAdmin;
 
+  /// Záložka Reporty - admin a vedoucí s právem u pořadače.
+  final bool zobrazitReporty;
+
   /// Zakázky s novou změnou od kolegů - číslo u Zakázek; 0 = bez čísla.
   final int pocetZmen;
 
@@ -49,6 +53,12 @@ class WorkshopSideNav extends StatelessWidget {
       'Zakázky',
       Icons.assignment_outlined,
       Icons.assignment,
+    ),
+    (
+      WorkshopTab.reporty,
+      'Reporty',
+      Icons.insert_chart_outlined,
+      Icons.insert_chart,
     ),
     (
       WorkshopTab.settings,
@@ -104,7 +114,8 @@ class WorkshopSideNav extends StatelessWidget {
             ),
             const SizedBox(height: Insets.xxl),
             for (final (tab, popisek, ikona, ikonaAktivni) in _polozky)
-              if (tab != WorkshopTab.admin || zobrazitAdmin) ...[
+              if ((tab != WorkshopTab.admin || zobrazitAdmin) &&
+                  (tab != WorkshopTab.reporty || zobrazitReporty)) ...[
                 _Polozka(
                   popisek: popisek,
                   ikona: tab == active ? ikonaAktivni : ikona,

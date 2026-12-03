@@ -11,7 +11,7 @@ import 'odznak_poctu.dart';
 /// Záložky spodní navigace.
 ///
 /// Pořadí je zároveň pořadí větví v routeru (`StatefulShellRoute`).
-enum WorkshopTab { orders, settings, admin }
+enum WorkshopTab { orders, reporty, settings, admin }
 
 /// Spodní navigace dílny.
 class WorkshopBottomNav extends StatelessWidget {
@@ -21,6 +21,7 @@ class WorkshopBottomNav extends StatelessWidget {
     required this.onSelect,
     required this.onVyhledat,
     this.zobrazitAdmin = false,
+    this.zobrazitReporty = false,
     this.pocetZmen = 0,
   });
 
@@ -33,6 +34,9 @@ class WorkshopBottomNav extends StatelessWidget {
   /// Záložka Admin - jen pro admina.
   final bool zobrazitAdmin;
 
+  /// Záložka Reporty - admin a vedoucí s právem u pořadače.
+  final bool zobrazitReporty;
+
   /// Zakázky s novou změnou od kolegů - číslo u Zakázek; 0 = bez čísla.
   final int pocetZmen;
 
@@ -42,6 +46,12 @@ class WorkshopBottomNav extends StatelessWidget {
       'Zakázky',
       Icons.assignment_outlined,
       Icons.assignment,
+    ),
+    _NavItem(
+      WorkshopTab.reporty,
+      'Reporty',
+      Icons.insert_chart_outlined,
+      Icons.insert_chart,
     ),
     _NavItem(
       WorkshopTab.settings,
@@ -89,7 +99,8 @@ class WorkshopBottomNav extends StatelessWidget {
           child: Row(
             children: [
               for (final item in _items) ...[
-                if (item.tab != WorkshopTab.admin || zobrazitAdmin)
+                if ((item.tab != WorkshopTab.admin || zobrazitAdmin) &&
+                    (item.tab != WorkshopTab.reporty || zobrazitReporty))
                   Expanded(
                     child: _NavButton(
                       item: item,

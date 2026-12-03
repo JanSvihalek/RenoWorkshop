@@ -18,6 +18,7 @@ import '../features/fotodokumentace/presentation/screens/fotodokumentace_screen.
 import '../features/plan/presentation/plan_screen.dart';
 import '../features/uzivatele/presentation/admin_screen.dart';
 import '../features/prijem/presentation/screens/prijem_zakazky_screen.dart';
+import '../features/reporty/presentation/reporty_screen.dart';
 import '../features/novinky/novinky.dart';
 import '../features/settings/domain/entities/nastaveni.dart';
 import '../features/settings/presentation/controllers/nastaveni_controller.dart';
@@ -34,6 +35,9 @@ abstract final class AppRoutes {
 
   /// Záložka Admin - jen pro admina (uživatelé a práva…).
   static const String admin = '/admin';
+
+  /// Záložka Reporty - admin a vedoucí s právem u pořadače.
+  static const String reporty = '/reporty';
 
   static const String skener = '/skener';
 
@@ -166,7 +170,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          // Pořadí větví musí sedět s WorkshopTab: zakázky, nastavení, admin.
+          // Pořadí větví musí sedět s WorkshopTab: zakázky, reporty,
+          // nastavení, admin.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.reporty,
+                builder: (context, state) => const ReportyScreen(),
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(

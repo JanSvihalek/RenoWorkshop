@@ -10,7 +10,8 @@ import 'branch.dart';
 /// Plánovač klempírny má práva úplně zvlášť, po pobočkách ([planovac]):
 /// `W` plánovat (plán i dílenský stav v plánovači), `R` prohlížet, nebo
 /// nic. Pořadače do plánovače nemluví. Kapacitu dílen smí upravovat jen ten,
-/// komu to u pobočky povolil admin ([kapacita]).
+/// komu to u pobočky povolil admin ([kapacita]). Reporty vidí vedoucí,
+/// kterým je admin povolil u pořadače ([reporty]).
 class MojePrava {
   const MojePrava({
     required this.role,
@@ -18,6 +19,7 @@ class MojePrava {
     this.planovac = const {},
     this.kapacita = const {},
     this.nazvyPlanovacu = const {},
+    this.reporty = const {},
   });
 
   /// Bez omezení - ukázková data a starší služba bez `/me`.
@@ -36,6 +38,9 @@ class MojePrava {
   /// Pobočky, u kterých smí upravovat kapacitu dílen.
   final Set<String> kapacita;
 
+  /// Pořadače, jejichž reporty vidí.
+  final Set<String> reporty;
+
   /// Názvy poboček plánovače, které vidí (`2` -> `Nupaky`) - pro výběr
   /// plánovače u zakázky.
   final Map<String, String> nazvyPlanovacu;
@@ -50,6 +55,9 @@ class MojePrava {
 
   /// Vidí plánovač vůbec - má v něm aspoň jednu pobočku?
   bool get vidiPlanovac => jeAdmin || planovac.isNotEmpty;
+
+  /// Vidí Reporty - admin, nebo vedoucí s právem aspoň u jednoho pořadače.
+  bool get vidiReporty => jeAdmin || reporty.isNotEmpty;
 
   /// Uživatel zatím nemá žádný pořadač - nemá co vidět.
   bool get bezPristupu => !jeAdmin && poradace.isEmpty;
@@ -87,6 +95,11 @@ class MojePrava {
         for (final p in pobocky)
           if (p case {'code': final String kod, 'label': final String nazev})
             kod: nazev,
+    },
+    reporty: {
+      if (json['folders'] case final List<dynamic> poradace)
+        for (final p in poradace)
+          if (p case {'code': final String kod, 'reports': true}) kod,
     },
   );
 

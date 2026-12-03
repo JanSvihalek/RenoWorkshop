@@ -212,6 +212,36 @@ void main() {
     expect(zdroj.ulozeniKapacity.last, isEmpty);
   });
 
+  testWidgets('reporty jen s přístupem k pořadači, bez něj zase zmizí', (
+    tester,
+  ) async {
+    await spust(tester, MojePrava.vse);
+    await otevriAdmin(tester);
+
+    // Pořadač, ke kterému nemá přístup - spínač Reporty nic neuloží.
+    final bezPristupu = zdroj.poradaceSpravy
+        .map((p) => p.kod)
+        .firstWhere((k) => zdroj.uzivatele.first.prava[k] == null);
+    final sPristupem = zdroj.uzivatele.first.prava.keys.first;
+    await tester.ensureVisible(find.byKey(Key('reporty-$bezPristupu')));
+    await tester.tap(find.byKey(Key('reporty-$bezPristupu')));
+    await tester.pumpAndSettle();
+    expect(zdroj.ulozeniReportu, isEmpty);
+
+    await tester.tap(find.byKey(Key('reporty-$sPristupem')));
+    await tester.pumpAndSettle();
+    expect(zdroj.ulozeniReportu.last, {sPristupem});
+
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(Key('pravo-$sPristupem')),
+        matching: find.text('–'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(zdroj.ulozeniReportu.last, isEmpty);
+  });
+
   testWidgets('admin přidá uživatele e-mailem a rovnou ho vidí', (
     tester,
   ) async {

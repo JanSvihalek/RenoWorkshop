@@ -9,11 +9,14 @@ abstract interface class UzivateleDataSource {
   /// nebo `null` (žádný přístup). [planovac]: pobočka plánovače -> `W`
   /// plánovat, `R` prohlížet, `null` nic; `null` celé = beze změny.
   /// [kapacita]: pobočky, kde smí upravovat kapacitu; `null` = beze změny.
+  /// [reporty]: pořadače, jejichž reporty vidí; `null` = beze změny
+  /// (pořadač bez přístupu je služba vezme sama).
   Future<void> ulozUzivatele(
     String email, {
     required String role,
     required Map<String, String?> prava,
     Map<String, String?>? planovac,
     Set<String>? kapacita,
+    Set<String>? reporty,
   });
 }

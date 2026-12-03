@@ -781,7 +781,8 @@ class _DetailUzivateleState extends ConsumerState<DetailUzivatele> {
                       const SizedBox(height: 4),
                       Text(
                         'Zápis u všech pořadačů, plánuje ve všech pobočkách '
-                        'klempírny a spravuje uživatele. Jednotlivá práva se '
+                        'klempírny, vidí reporty a spravuje uživatele. '
+                        'Jednotlivá práva se '
                         'u admina nenastavují.',
                         style: AppTextStyles.metaSmall.copyWith(
                           color: palette.muted2,
@@ -847,38 +848,68 @@ class _DetailUzivateleState extends ConsumerState<DetailUzivatele> {
                     Insets.sm,
                     Insets.sm,
                   ),
-                  child: Row(
+                  // Na úzkém displeji volby pod názvem pořadače.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: Insets.md,
+                    runSpacing: Insets.xs,
                     children: [
-                      Expanded(
-                        child: Text(
-                          p.nazev,
-                          style: AppTextStyles.cardBody.copyWith(
-                            color: palette.text,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      Text(
+                        p.nazev,
+                        style: AppTextStyles.cardBody.copyWith(
+                          color: palette.text,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      _Prepinac(
-                        key: Key('pravo-${p.kod}'),
-                        volby: const [
-                          ('', '–', null),
-                          ('R', 'Čtení', _BarvaVolby.cteni),
-                          ('W', 'Zápis', _BarvaVolby.zapis),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: Insets.sm,
+                        children: [
+                          _SpinacKapacity(
+                            key: Key('reporty-${p.kod}'),
+                            popisek: 'Reporty',
+                            zapnuto:
+                                u.prava[p.kod] != null &&
+                                u.reporty.contains(p.kod),
+                            povoleno: u.prava[p.kod] != null && !_uklada,
+                            onZmena: (ano) => _zmen(
+                              u.copyWith(
+                                reporty: ano
+                                    ? {...u.reporty, p.kod}
+                                    : ({...u.reporty}..remove(p.kod)),
+                              ),
+                              'reporty ${p.nazev} '
+                              '${ano ? 'zapnuty' : 'vypnuty'}',
+                            ),
+                          ),
+                          _Prepinac(
+                            key: Key('pravo-${p.kod}'),
+                            volby: const [
+                              ('', '–', null),
+                              ('R', 'Čtení', _BarvaVolby.cteni),
+                              ('W', 'Zápis', _BarvaVolby.zapis),
+                            ],
+                            hodnota: u.prava[p.kod] ?? '',
+                            povoleno: !_uklada,
+                            onZmena: (pravo) {
+                              final prava = {...u.prava};
+                              // Bez přístupu k pořadači reporty nemá - po
+                              // vrácení by se samy neobnovily.
+                              final reporty = {...u.reporty};
+                              if (pravo.isEmpty) {
+                                prava.remove(p.kod);
+                                reporty.remove(p.kod);
+                              } else {
+                                prava[p.kod] = pravo;
+                              }
+                              _zmen(
+                                u.copyWith(prava: prava, reporty: reporty),
+                                '${p.nazev} → ${_pravoText(pravo)}',
+                              );
+                            },
+                          ),
                         ],
-                        hodnota: u.prava[p.kod] ?? '',
-                        povoleno: !_uklada,
-                        onZmena: (pravo) {
-                          final prava = {...u.prava};
-                          if (pravo.isEmpty) {
-                            prava.remove(p.kod);
-                          } else {
-                            prava[p.kod] = pravo;
-                          }
-                          _zmen(
-                            u.copyWith(prava: prava),
-                            '${p.nazev} → ${_pravoText(pravo)}',
-                          );
-                        },
                       ),
                     ],
                   ),
@@ -887,7 +918,8 @@ class _DetailUzivateleState extends ConsumerState<DetailUzivatele> {
             legenda: [
               ('Zápis', barvy.zapisText, ' čtení i změny · '),
               ('Čtení', barvy.cteniText, ' jen prohlíží · '),
-              ('–', palette.text, ' zakázky pořadače nevidí'),
+              ('–', palette.text, ' zakázky pořadače nevidí · '),
+              ('Reporty', palette.text, ' vidí doby stavů zakázek pořadače'),
             ],
           ),
           if (prehled.pobockyPlanu.isNotEmpty)
@@ -1187,15 +1219,18 @@ class _Prepinac extends StatelessWidget {
   }
 }
 
-/// „Upravuje kapacitu" - bez práva k pobočce v plánovači zašedlý.
+/// „Upravuje kapacitu" (bez práva k pobočce v plánovači zašedlý), stejně
+/// „Reporty" u pořadače (bez práva k pořadači zašedlý).
 class _SpinacKapacity extends StatelessWidget {
   const _SpinacKapacity({
     super.key,
     required this.zapnuto,
     required this.povoleno,
     required this.onZmena,
+    this.popisek = 'Upravuje kapacitu',
   });
 
+  final String popisek;
   final bool zapnuto;
   final bool povoleno;
   final ValueChanged<bool> onZmena;
@@ -1244,7 +1279,7 @@ class _SpinacKapacity extends StatelessWidget {
             ),
             const SizedBox(width: Insets.sm),
             Text(
-              'Upravuje kapacitu',
+              popisek,
               style: AppTextStyles.metaSmall.copyWith(
                 fontSize: 13,
                 color: povoleno

@@ -27,6 +27,7 @@ Future<void> ulozUzivatele(WidgetRef ref, UzivatelSpravy uzivatel) async {
         prava: uzivatel.prava,
         planovac: uzivatel.planovac,
         kapacita: uzivatel.kapacita,
+        reporty: uzivatel.reporty,
       );
   ref.invalidate(prehledUzivateluProvider);
   ref.invalidate(mojePravaProvider);
