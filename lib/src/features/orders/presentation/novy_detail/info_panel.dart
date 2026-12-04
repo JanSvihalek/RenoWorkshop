@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -258,34 +260,26 @@ class InfoPanel extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: TlacitkoPanelu(
+              child: _KontaktTlacitko(
                 key: const Key('nd-volat'),
-                text: 'Volat',
-                vysoke: true,
-                onTap: telefonKontaktu == null
-                    ? null
-                    : () => otevriKontakt(
-                        context,
-                        ref,
-                        telefonKontaktu,
-                        kontakt!.telefon!,
-                      ),
+                text: 'Telefon',
+                akce: 'Volat',
+                zkopirovano: 'Telefon zkopírován',
+                odkaz: telefonKontaktu,
+                hodnota: kontakt?.telefon,
+                telefon: telefon,
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: TlacitkoPanelu(
+              child: _KontaktTlacitko(
                 key: const Key('nd-email'),
                 text: 'E-mail',
-                vysoke: true,
-                onTap: emailKontaktu == null
-                    ? null
-                    : () => otevriKontakt(
-                        context,
-                        ref,
-                        emailKontaktu,
-                        kontakt!.email!,
-                      ),
+                akce: 'Napsat',
+                zkopirovano: 'E-mail zkopírován',
+                odkaz: emailKontaktu,
+                hodnota: kontakt?.email,
+                telefon: telefon,
               ),
             ),
             const SizedBox(width: 8),
@@ -621,6 +615,103 @@ class _Stitek extends StatelessWidget {
   }
 }
 
+/// Telefon / E-mail. Na telefonu klepnutí rovnou volá nebo píše, nabídku
+/// s hodnotou otevře dlouhé podržení. Na tabletu (panel) otevře nabídku
+/// hned klepnutí: celé číslo / e-mail, Volat / Napsat a Kopírovat. Bez
+/// kontaktu zašedlé. Na webu `KontaktTlacitka` v InfoPanel.tsx.
+class _KontaktTlacitko extends ConsumerWidget {
+  const _KontaktTlacitko({
+    super.key,
+    required this.text,
+    required this.akce,
+    required this.zkopirovano,
+    required this.odkaz,
+    required this.hodnota,
+    required this.telefon,
+  });
+
+  final String text;
+
+  /// Akce v nabídce - Volat / Napsat.
+  final String akce;
+  final String zkopirovano;
+  final Uri? odkaz;
+  final String? hodnota;
+  final bool telefon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final odkaz = this.odkaz;
+    final hodnota = this.hodnota;
+    if (odkaz == null || hodnota == null) {
+      return TlacitkoPanelu(text: text, vysoke: true, onTap: null);
+    }
+    void otevri() => otevriKontakt(context, ref, odkaz, hodnota);
+    return Builder(
+      builder: (tlacitko) => TlacitkoPanelu(
+        text: text,
+        vysoke: true,
+        onTap: telefon ? otevri : () => _nabidka(tlacitko, otevri, hodnota),
+        onLongPress: () => _nabidka(tlacitko, otevri, hodnota),
+      ),
+    );
+  }
+
+  Future<void> _nabidka(
+    BuildContext tlacitko,
+    VoidCallback otevri,
+    String hodnota,
+  ) async {
+    final b = BarvyNovehoDetailu.of(tlacitko);
+    final box = tlacitko.findRenderObject()! as RenderBox;
+    final prekryv =
+        Overlay.of(tlacitko).context.findRenderObject()! as RenderBox;
+    final misto = RelativeRect.fromRect(
+      Rect.fromPoints(
+        box.localToGlobal(box.size.bottomLeft(Offset.zero), ancestor: prekryv),
+        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: prekryv),
+      ),
+      Offset.zero & prekryv.size,
+    );
+    final styl = AppTextStyles.cardBody.copyWith(color: b.panelText);
+    final zpravy = ScaffoldMessenger.of(tlacitko);
+    final volba = await showMenu<String>(
+      context: tlacitko,
+      position: misto,
+      color: b.panel,
+      items: [
+        PopupMenuItem<String>(
+          key: const Key('nd-kontakt-hodnota'),
+          enabled: false,
+          child: Text(
+            hodnota,
+            style: styl.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+        PopupMenuItem<String>(
+          key: const Key('nd-kontakt-akce'),
+          value: 'akce',
+          child: Text(akce, style: styl),
+        ),
+        PopupMenuItem<String>(
+          key: const Key('nd-kontakt-kopirovat'),
+          value: 'kopirovat',
+          child: Text('Kopírovat', style: styl),
+        ),
+      ],
+    );
+    switch (volba) {
+      case 'akce':
+        otevri();
+      case 'kopirovat':
+        unawaited(Clipboard.setData(ClipboardData(text: hodnota)));
+        zpravy
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(zkopirovano)));
+    }
+  }
+}
+
 /// Tlačítko v tmavém panelu - nikdy plné modré (to má jen Dokončit).
 /// Dotykový cíl aspoň 44 px.
 class TlacitkoPanelu extends StatelessWidget {
@@ -628,6 +719,7 @@ class TlacitkoPanelu extends StatelessWidget {
     super.key,
     required this.text,
     required this.onTap,
+    this.onLongPress,
     this.ikona,
     this.jenIkona = false,
     this.vysoke = false,
@@ -639,6 +731,9 @@ class TlacitkoPanelu extends StatelessWidget {
 
   /// `null` = nejde (chybí kontakt) - tlačítko je vidět, jen zašedlé.
   final VoidCallback? onTap;
+
+  /// Dlouhé podržení - nabídka s hodnotou u Telefon / E-mail.
+  final VoidCallback? onLongPress;
   final IconData? ikona;
   final bool jenIkona;
 
@@ -672,11 +767,13 @@ class TlacitkoPanelu extends StatelessWidget {
     final tlacitko = jenIkona && ikona != null
         ? TextButton(
             onPressed: onTap,
+            onLongPress: onLongPress,
             style: styl,
             child: Icon(ikona, size: 18, semanticLabel: text),
           )
         : TextButton(
             onPressed: onTap,
+            onLongPress: onLongPress,
             style: styl,
             child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
           );

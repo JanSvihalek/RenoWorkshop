@@ -232,18 +232,61 @@ void main() {
       expect(find.byKey(const Key('nd-obalka-priradit')), findsOneWidget);
       expect(find.text('Nepřiřazena'), findsOneWidget);
 
+      // Panel (tablet): Telefon otevře nabídku s celým číslem, Volat volá.
+      expect(find.text('Telefon'), findsOneWidget);
       await tester.tap(find.byKey(const Key('nd-volat')));
       await tester.pumpAndSettle();
+      expect(otevrene, isEmpty);
+      expect(find.text('+420 603 118 442'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('nd-kontakt-akce')));
+      await tester.pumpAndSettle();
+      // E-mail: Napsat a Kopírovat.
       await tester.tap(find.byKey(const Key('nd-email')));
+      await tester.pumpAndSettle();
+      expect(find.text('z.kozak@example.cz'), findsOneWidget);
+      expect(find.text('Napsat'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('nd-kontakt-akce')));
       await tester.pumpAndSettle();
       expect(otevrene.map((o) => '$o'), [
         'tel:+420603118442',
         'mailto:z.kozak@example.cz',
       ]);
+      await tester.tap(find.byKey(const Key('nd-email')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('nd-kontakt-kopirovat')));
+      await tester.pumpAndSettle();
+      expect(find.text('E-mail zkopírován'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('bez kontaktu Volat a E-mail nejdou, Skrýt údaje z menu', (
+    testWidgets('telefon: Telefon rovnou volá, podržení ukáže číslo', (
+      tester,
+    ) async {
+      await otevri(
+        tester,
+        velikost: const Size(390, 844),
+        kontakt: const {
+          'id': 7,
+          'name': 'Zdeněk Kozák',
+          'phone': '+420 603 118 442',
+          'email': 'z.kozak@example.cz',
+        },
+      );
+      await tester.tap(find.byKey(const Key('nd-volat')));
+      await tester.pumpAndSettle();
+      expect(otevrene.map((o) => '$o'), ['tel:+420603118442']);
+      expect(find.byKey(const Key('nd-kontakt-hodnota')), findsNothing);
+
+      await tester.longPress(find.byKey(const Key('nd-volat')));
+      await tester.pumpAndSettle();
+      expect(find.text('+420 603 118 442'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('nd-kontakt-kopirovat')));
+      await tester.pumpAndSettle();
+      expect(find.text('Telefon zkopírován'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('bez kontaktu Telefon a E-mail nejdou, Skrýt údaje z menu', (
       tester,
     ) async {
       await otevri(tester);
