@@ -249,7 +249,8 @@ class _KartaDobStavu extends StatelessWidget {
           Text(
             'Od zahájení stavu do zahájení dalšího stavu na zakázce (bez '
             'dalšího do Dokončit). Kalendářní čas včetně nocí a víkendů, '
-            'zrušené stavy se nepočítají. Stavy zahájené v období. '
+            'zrušené stavy se nepočítají. Stavy zahájené v období, jen ty, '
+            'které má pořadač zakázky teď v nabídce. '
             'Klepnutím na stav uvidíte zakázky.',
             style: male,
           ),
