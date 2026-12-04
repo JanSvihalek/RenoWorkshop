@@ -53,7 +53,10 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
   static const _klicSkrytUdaje = 'nastaveni.skrytUdaje';
   static const _klicRazeni = 'nastaveni.razeniTabulky';
   static const _klicRozsahZmen = 'nastaveni.rozsahZmen';
-  static const _klicNovyDetail = 'nastaveni.novyDetail';
+  // Dřív `nastaveni.novyDetail` - ukládalo se false i bez volby, takže se
+  // od 4. 12. 2026 (nový detail výchozí) nečte; drží se jen volba původního.
+  static const _klicStaryNovyDetail = 'nastaveni.novyDetail';
+  static const _klicPuvodniDetail = 'nastaveni.puvodniDetail';
 
   @override
   Nastaveni nacti() {
@@ -77,7 +80,7 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
       ukladatFotkyDoZarizeni: _prefs.getBool(_klicUkladatDoZarizeni) ?? false,
       samoRozpoznatSpz: _prefs.getBool(_klicSamoRozpoznatSpz) ?? false,
       rozsahZmen: RozsahZmen.z(_prefs.getString(_klicRozsahZmen)),
-      novyDetail: _prefs.getBool(_klicNovyDetail) ?? false,
+      novyDetail: !(_prefs.getBool(_klicPuvodniDetail) ?? false),
       zobrazeniZakazek: ZobrazeniZakazek.zNazvu(
         _prefs.getString(_klicZobrazeni),
       ),
@@ -137,7 +140,8 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
     );
     await _prefs.setString(_klicZobrazeni, nastaveni.zobrazeniZakazek.name);
     await _prefs.setString(_klicRozsahZmen, nastaveni.rozsahZmen.naUctu);
-    await _prefs.setBool(_klicNovyDetail, nastaveni.novyDetail);
+    await _prefs.setBool(_klicPuvodniDetail, !nastaveni.novyDetail);
+    await _prefs.remove(_klicStaryNovyDetail);
     await _prefs.setBool(_klicSamoRozpoznatSpz, nastaveni.samoRozpoznatSpz);
     await _prefs.setBool(_klicSkrytUdaje, nastaveni.skrytUdaje);
     await _prefs.setBool(_klicUkazkovaData, nastaveni.ukazkovaData);

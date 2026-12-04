@@ -7,6 +7,7 @@ import 'package:renoworkshop/src/features/orders/domain/entities/zpracovatel.dar
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/order_detail_screen.dart';
 
+import '../helpers/puvodni_detail.dart';
 import '../helpers/fake_service_order_data_source.dart';
 
 /// Zpracovatel zakázky - kdo má vůz právě na starosti. Převzít, přiřadit
@@ -30,7 +31,10 @@ void main() {
     ]);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [serviceOrderDataSourceProvider.overrideWithValue(zdroj)],
+        overrides: [
+          puvodniDetail,
+          serviceOrderDataSourceProvider.overrideWithValue(zdroj),
+        ],
         child: MaterialApp(
           theme: AppTheme.light(),
           home: OrderDetailScreen(orderId: 'ZK-26-0001', onBack: () {}),

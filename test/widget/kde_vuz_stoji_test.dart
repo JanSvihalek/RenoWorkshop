@@ -13,6 +13,7 @@ import 'package:renoworkshop/src/features/fotodokumentace/presentation/controlle
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/ziskani_fotek.dart';
 import 'package:image/image.dart' as img;
 
+import '../helpers/puvodni_detail.dart';
 import '../helpers/fake_service_order_data_source.dart';
 
 /// Fotoaparát bez zařízení: vrátí připravený JPEG.
@@ -51,6 +52,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          puvodniDetail,
           serviceOrderDataSourceProvider.overrideWithValue(zdroj),
           ziskaniFotekProvider.overrideWithValue(_FalesnyFotoaparat()),
           // Bez izolátu - v testu se fotka jen propustí dál.

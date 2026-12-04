@@ -47,7 +47,7 @@ void main() {
       ProviderScope(
         overrides: [
           nastaveniUlozisteProvider.overrideWithValue(
-            PametoveNastaveni(const Nastaveni()),
+            PametoveNastaveni(const Nastaveni(novyDetail: false)),
           ),
           authRepositoryProvider.overrideWithValue(
             PlaceholderAuthRepository(

@@ -212,7 +212,7 @@ class Nastaveni {
     this.ukazkovaData = false,
     this.razeniTabulky,
     this.rozsahZmen = RozsahZmen.vsechny,
-    this.novyDetail = false,
+    this.novyDetail = true,
   });
 
   final RezimVzhledu vzhled;
@@ -298,8 +298,8 @@ class Nastaveni {
   /// U kterých zakázek se zvýrazňují změny od kolegů - nese se s účtem.
   final RozsahZmen rozsahZmen;
 
-  /// Nový vzhled detailu zakázky (přechod od 1. 12. 2026) - nese se
-  /// s účtem, přepíná se zaškrtávátkem přímo v detailu.
+  /// Nový vzhled detailu zakázky (přechod od 1. 12. 2026, výchozí od
+  /// 4. 12.) - nese se s účtem, přepíná se v Nastavení.
   final bool novyDetail;
 
   /// Kolik výběrů výchozího filtru je nastavených.

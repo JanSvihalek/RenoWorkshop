@@ -59,6 +59,20 @@ void main() {
       expect(uloziste.nacti().vzhled, RezimVzhledu.podleSystemu);
     });
 
+    test('staré novyDetail: false se nebere, volba původního ano', () async {
+      // Dřívější verze ukládaly false i bez volby.
+      SharedPreferences.setMockInitialValues({'nastaveni.novyDetail': false});
+      final prefs = await SharedPreferences.getInstance();
+      final uloziste = SharedPreferencesNastaveni(prefs);
+      expect(uloziste.nacti().novyDetail, isTrue);
+
+      await uloziste.uloz(const Nastaveni(novyDetail: false));
+      expect(SharedPreferencesNastaveni(prefs).nacti().novyDetail, isFalse);
+      expect(prefs.containsKey('nastaveni.novyDetail'), isFalse);
+      await uloziste.uloz(const Nastaveni());
+      expect(SharedPreferencesNastaveni(prefs).nacti().novyDetail, isTrue);
+    });
+
     test(
       'výchozí zodpovědná osoba přežije restart a po zrušení zmizí',
       () async {

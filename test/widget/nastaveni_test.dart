@@ -133,7 +133,9 @@ void main() {
     expect(uloziste.nacti().samoRozpoznatSpz, isTrue);
   });
 
-  testWidgets('nový vzhled detailu se zapíná v Nastavení', (tester) async {
+  testWidgets('nový vzhled detailu je výchozí, vypíná se v Nastavení', (
+    tester,
+  ) async {
     await spust(tester);
     await tester.tap(find.text('Nastavení'));
     await tester.pumpAndSettle();
@@ -146,13 +148,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Nový vzhled detailu zakázky'), findsOneWidget);
-    expect(uloziste.nacti().novyDetail, isFalse);
+    expect(uloziste.nacti().novyDetail, isTrue);
 
     await tester.tap(prepinac);
     await tester.pumpAndSettle();
-    expect(uloziste.nacti().novyDetail, isTrue);
+    expect(uloziste.nacti().novyDetail, isFalse);
     await tester.tap(prepinac);
     await tester.pumpAndSettle();
-    expect(uloziste.nacti().novyDetail, isFalse);
+    expect(uloziste.nacti().novyDetail, isTrue);
   });
 }

@@ -8,6 +8,7 @@ import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_con
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/orders/presentation/widgets/order_card.dart';
 
+import '../helpers/puvodni_detail.dart';
 import '../helpers/fake_service_order_data_source.dart';
 
 void main() {
@@ -28,6 +29,7 @@ void main() {
     );
     return ProviderScope(
       overrides: [
+        puvodniDetail,
         authRepositoryProvider.overrideWithValue(
           PlaceholderAuthRepository(
             ssoDelay: Duration.zero,

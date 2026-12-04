@@ -83,7 +83,7 @@ void main() {
   late _FalesneUlozeni ulozeni;
   late _FalesneZiskani ziskani;
 
-  Widget buildApp({Nastaveni nastaveni = const Nastaveni()}) {
+  Widget buildApp({Nastaveni nastaveni = const Nastaveni(novyDetail: false)}) {
     ulozeni = _FalesneUlozeni();
     ziskani = _FalesneZiskani();
     zdroj = FakeServiceOrderDataSource([
@@ -112,7 +112,7 @@ void main() {
 
   Future<void> naZakazky(
     WidgetTester tester, {
-    Nastaveni nastaveni = const Nastaveni(),
+    Nastaveni nastaveni = const Nastaveni(novyDetail: false),
   }) async {
     await tester.pumpWidget(buildApp(nastaveni: nastaveni));
     await tester.pumpAndSettle();
@@ -166,7 +166,7 @@ void main() {
 
   Future<void> otevriDetail(
     WidgetTester tester, {
-    Nastaveni nastaveni = const Nastaveni(),
+    Nastaveni nastaveni = const Nastaveni(novyDetail: false),
   }) async {
     await naZakazky(tester, nastaveni: nastaveni);
     await napis(tester, '2BK 9485');
@@ -176,7 +176,7 @@ void main() {
 
   Future<void> otevriZakazku(
     WidgetTester tester, {
-    Nastaveni nastaveni = const Nastaveni(),
+    Nastaveni nastaveni = const Nastaveni(novyDetail: false),
   }) async {
     await otevriDetail(tester, nastaveni: nastaveni);
     await klepni(tester, await naKartuFotek(tester));
@@ -392,7 +392,10 @@ void main() {
   ) async {
     await otevriZakazku(
       tester,
-      nastaveni: const Nastaveni(ukladatFotkyDoZarizeni: true),
+      nastaveni: const Nastaveni(
+        ukladatFotkyDoZarizeni: true,
+        novyDetail: false,
+      ),
     );
 
     await klepni(tester, vKarte('poskozeni', find.byTooltip('Vyfotit')));
@@ -414,7 +417,10 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await otevriZakazku(
       tester,
-      nastaveni: const Nastaveni(ukladatFotkyDoZarizeni: true),
+      nastaveni: const Nastaveni(
+        ukladatFotkyDoZarizeni: true,
+        novyDetail: false,
+      ),
     );
     await klepni(tester, vKarte('kola', find.byTooltip('Přidat z galerie')));
     expect(ulozeni.ulozene, isEmpty);
@@ -426,7 +432,10 @@ void main() {
   ) async {
     await otevriZakazku(
       tester,
-      nastaveni: const Nastaveni(ukladatFotkyDoZarizeni: true),
+      nastaveni: const Nastaveni(
+        ukladatFotkyDoZarizeni: true,
+        novyDetail: false,
+      ),
     );
     ulozeni.ulozeniSelze = true;
 

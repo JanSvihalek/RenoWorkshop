@@ -7,6 +7,7 @@ import 'package:renoworkshop/src/core/utils/kontakt_odkazy.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/order_detail_screen.dart';
 
+import '../helpers/puvodni_detail.dart';
 import '../helpers/fake_service_order_data_source.dart';
 
 /// Chlívek Kontakt (přebírající z Heliosu): klepnutím se volá nebo píše e-mail.
@@ -30,6 +31,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          puvodniDetail,
           serviceOrderDataSourceProvider.overrideWithValue(
             FakeServiceOrderDataSource([
               buildOrderDto(id: 'ZK-26-0001', handoverContact: kontakt),

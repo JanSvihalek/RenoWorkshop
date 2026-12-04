@@ -12,6 +12,7 @@ import 'package:renoworkshop/src/features/orders/presentation/controllers/orders
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/zavada.dart';
 import 'package:renoworkshop/src/features/orders/presentation/novy_detail/barvy_noveho_detailu.dart';
+import 'package:renoworkshop/src/features/orders/presentation/novy_detail/info_panel.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/domain/nastaveni_uctu.dart';
@@ -99,21 +100,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('volba na účtu: původní se neposílá, dokud tam nic není', () {
+  test('volba na účtu: výchozí nový se neposílá, dokud tam nic není', () {
     Map<String, Object?> casti(bool novy, [Map<String, Object?>? z]) =>
         castiAplikace(
           Nastaveni(novyDetail: novy),
           const PohledPlanu(),
           z ?? {},
         );
-    expect(casti(false).containsKey('newDetail'), isFalse);
-    expect(casti(true)['newDetail'], isTrue);
-    expect(casti(false, {'newDetail': true})['newDetail'], isFalse);
+    expect(casti(true).containsKey('newDetail'), isFalse);
+    expect(casti(false)['newDetail'], isFalse);
+    expect(casti(true, {'newDetail': false})['newDetail'], isTrue);
     expect(
-      nastaveniZUctu(const Nastaveni(), {'newDetail': true}).novyDetail,
-      isTrue,
+      nastaveniZUctu(const Nastaveni(), {'newDetail': false}).novyDetail,
+      isFalse,
     );
-    expect(nastaveniZUctu(const Nastaveni(), {}).novyDetail, isFalse);
+    // Kdo nikdy nevolil, má nový.
+    expect(nastaveniZUctu(const Nastaveni(), {}).novyDetail, isTrue);
+  });
+
+  test('barva v panelu: stejný kód laku jako v Průběhu opravy', () {
+    const plan = {
+      'from': '2026-08-20',
+      'to': '2026-08-22',
+      'paintCode': '416',
+      'note': '',
+      'status': 'naplanovano',
+      'blocks': <Object>[],
+    };
+    const helios = {'code': '475', 'name': 'Black Sapphire'};
+    String? barva({Map<String, dynamic>? plan, Map<String, dynamic>? color}) =>
+        popisBarvy(
+          buildOrderDto(bodyshopPlan: plan, vehicleColor: color).toDomain(),
+        );
+    expect(barva(), isNull);
+    expect(barva(color: helios), '475 · Black Sapphire');
+    // Kód z plánovače, i když Helios barvu nemá.
+    expect(barva(plan: plan), '416');
+    expect(barva(plan: plan, color: helios), '416');
+    expect(
+      barva(plan: {...plan, 'paintCode': '475'}, color: helios),
+      '475 · Black Sapphire',
+    );
   });
 
   test('barvy: tmavý vzhled odvozený, panel zůstává tmavý', () {
@@ -270,6 +297,12 @@ void main() {
             )
             .opacity,
         0,
+      );
+
+      // Nad zákazníkem číslo zakázky a model.
+      expect(
+        tester.widget<Text>(find.byKey(const Key('nd-sbalena-zakazka'))).data,
+        'ZK-26-0001 · BMW 320d',
       );
 
       await tester.drag(find.byType(NestedScrollView), const Offset(0, -900));

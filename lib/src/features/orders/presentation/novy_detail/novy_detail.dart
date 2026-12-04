@@ -402,8 +402,8 @@ class _TelefonState extends State<_Telefon> {
                 ),
               ),
             ),
-            // Sbalená hlavička - jen SPZ a zákazník, ať je pořád vidět,
-            // o jaký vůz jde.
+            // Sbalená hlavička - SPZ, číslo zakázky, model a zákazník, ať
+            // je pořád vidět, o jaký vůz jde.
             Positioned(
               top: 0,
               left: 0,
@@ -429,7 +429,8 @@ class _TelefonState extends State<_Telefon> {
   }
 }
 
-/// Proužek po odrolování hlavičky telefonu: zpět, SPZ, zákazník, menu ⋯.
+/// Proužek po odrolování hlavičky telefonu: zpět, SPZ, číslo zakázky
+/// a model nad zákazníkem, menu ⋯.
 class _SbalenaHlavicka extends StatelessWidget {
   const _SbalenaHlavicka({required this.order, required this.akce});
 
@@ -455,14 +456,32 @@ class _SbalenaHlavicka extends StatelessWidget {
           SpzStitek(spz: order.licensePlate, velky: false),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              order.customerName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.cardBody.copyWith(
-                color: b.panelText,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  [
+                    order.id,
+                    if (order.model.isNotEmpty) order.model,
+                  ].join(' · '),
+                  key: const Key('nd-sbalena-zakazka'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.metaSmall.copyWith(
+                    color: b.panelTextTlumeny,
+                  ),
+                ),
+                Text(
+                  order.customerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.cardBody.copyWith(
+                    color: b.panelText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
           MenuDetailu(order: order, akce: akce, barva: b.panelText),

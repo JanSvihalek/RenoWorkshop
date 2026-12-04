@@ -249,8 +249,8 @@ Map<String, Object?> castiAplikace(
   // Výchozí „všechny“ se na účet neposílá, dokud tam nic není.
   if (n.rozsahZmen != RozsahZmen.vsechny || zaklad['changes'] != null)
     'changes': n.rozsahZmen.naUctu,
-  // Původní detail se na účet neposílá, dokud tam nic není.
-  if (n.novyDetail || zaklad['newDetail'] != null) 'newDetail': n.novyDetail,
+  // Výchozí nový detail se na účet neposílá, dokud tam nic není.
+  if (!n.novyDetail || zaklad['newDetail'] != null) 'newDetail': n.novyDetail,
 };
 
 /// Nastavení z účtu do nastavení telefonu.
@@ -261,7 +261,7 @@ Nastaveni nastaveniZUctu(Nastaveni n, Map<String, Object?> ucet) {
     zrusSlozkuFotek: _text(ucet, 'photoFolder') == null,
     sloupce: sloupceZUctu(ucet['ordersTable']),
     rozsahZmen: RozsahZmen.z(ucet['changes']),
-    novyDetail: ucet['newDetail'] == true,
+    novyDetail: ucet['newDetail'] != false,
   );
 }
 

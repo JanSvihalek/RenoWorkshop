@@ -9,6 +9,7 @@ import '../../../../core/utils/stari_vozu.dart';
 import '../../../akce/presentation/akce_providers.dart';
 import '../../../akce/presentation/stitek_kampane.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
+import '../../domain/entities/plan_klempirny.dart';
 import '../../domain/entities/service_order.dart';
 import '../widgets/fotka_mista.dart';
 import '../widgets/obalka_klice.dart';
@@ -151,7 +152,7 @@ class InfoPanel extends ConsumerWidget {
           style: tlumene,
         ),
       Text(
-        'Barva ${order.barvaVozu?.popis ?? '—'}',
+        'Barva ${popisBarvy(order) ?? '—'}',
         key: const Key('nd-barva'),
         style: tlumene,
       ),
@@ -746,4 +747,14 @@ class _RadekZpracovani extends StatelessWidget {
       if (tlacitko case final t?) ...[const SizedBox(width: 6), t],
     ],
   );
+}
+
+/// Barva v panelu - stejný kód laku jako v Průběhu opravy: ručně zadaný
+/// v plánovači, jinak barva vozu z Heliosu (s názvem, když kód sedí).
+@visibleForTesting
+String? popisBarvy(ServiceOrder order) {
+  final barva = order.barvaVozu;
+  final kod = kodLakuZakazky(order.planKlempirny, barva);
+  if (kod == null) return null;
+  return barva != null && barva.kod == kod ? barva.popis : kod;
 }

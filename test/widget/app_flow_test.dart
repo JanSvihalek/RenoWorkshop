@@ -11,6 +11,7 @@ import 'package:renoworkshop/src/core/widgets/workshop_bottom_nav.dart';
 import 'package:renoworkshop/src/features/orders/presentation/widgets/filtr_lista.dart';
 import 'package:renoworkshop/src/features/orders/presentation/widgets/order_card.dart';
 
+import '../helpers/puvodni_detail.dart';
 import '../helpers/fake_service_order_data_source.dart';
 
 /// Vybere v liště filtrů nad seznamem jediný útvar, „Vše" výběr zruší.
@@ -44,6 +45,7 @@ void main() {
   Widget buildApp() {
     return ProviderScope(
       overrides: [
+        puvodniDetail,
         authRepositoryProvider.overrideWithValue(
           PlaceholderAuthRepository(
             ssoDelay: Duration.zero,
@@ -237,6 +239,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          puvodniDetail,
           authRepositoryProvider.overrideWithValue(
             PlaceholderAuthRepository(
               ssoDelay: Duration.zero,

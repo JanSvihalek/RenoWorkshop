@@ -8,6 +8,7 @@ import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_con
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/orders/presentation/widgets/notes_card.dart';
 
+import '../helpers/puvodni_detail.dart';
 import '../helpers/fake_service_order_data_source.dart';
 
 /// Přidání poznámky do pracovního listu a stavu do postupu - obě okna
@@ -18,6 +19,7 @@ void main() {
   Widget buildApp() {
     return ProviderScope(
       overrides: [
+        puvodniDetail,
         authRepositoryProvider.overrideWithValue(
           PlaceholderAuthRepository(
             ssoDelay: Duration.zero,

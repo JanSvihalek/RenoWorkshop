@@ -8,6 +8,7 @@ import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_con
 import 'package:renoworkshop/src/features/orders/domain/entities/zavada.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 
+import '../helpers/puvodni_detail.dart';
 import '../helpers/fake_service_order_data_source.dart';
 
 void main() {
@@ -16,6 +17,7 @@ void main() {
   Widget buildApp() {
     return ProviderScope(
       overrides: [
+        puvodniDetail,
         authRepositoryProvider.overrideWithValue(
           PlaceholderAuthRepository(
             ssoDelay: Duration.zero,

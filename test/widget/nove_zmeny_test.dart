@@ -101,7 +101,7 @@ void main() {
         ),
         serviceOrderDataSourceProvider.overrideWithValue(zdroj),
         nastaveniUlozisteProvider.overrideWithValue(
-          PametoveNastaveni(Nastaveni(rozsahZmen: rozsah)),
+          PametoveNastaveni(Nastaveni(rozsahZmen: rozsah, novyDetail: false)),
         ),
       ],
       child: const RenoWorkshopApp(),
