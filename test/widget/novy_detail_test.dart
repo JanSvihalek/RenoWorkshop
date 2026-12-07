@@ -216,6 +216,9 @@ void main() {
       );
       // Detail 900 px (bez seznamu vedle) - panel, ne telefon.
       expect(find.byKey(const Key('novy-detail-panel')), findsOneWidget);
+      // Stav Helios jen v horní liště, ne v panelu.
+      expect(find.text('Helios: Zpracováváno'), findsOneWidget);
+      expect(find.byKey(const Key('nd-helios-hlavicka')), findsNothing);
       expect(find.text('Bonton a.s.'), findsOneWidget);
       expect(find.text('Zdeněk Kozák'), findsOneWidget);
       expect(find.text('UNIQA · PU 5405939226'), findsOneWidget);
@@ -329,6 +332,9 @@ void main() {
       expect(find.byKey(const Key('nd-karta-vozu')), findsOneWidget);
       // Na telefonu VIN mezi řádky s Kopírovat.
       expect(find.byKey(const Key('nd-vin')), findsOneWidget);
+      // Stav Helios v hlavičce (horní lišta na telefonu není).
+      expect(find.byKey(const Key('nd-helios-hlavicka')), findsOneWidget);
+      expect(find.text('Helios: Zpracováváno'), findsOneWidget);
       final sbalena = find.byKey(const Key('nd-sbalena-hlavicka'));
       expect(
         tester
@@ -620,10 +626,16 @@ void main() {
       await otevri(tester, const Size(390, 844));
       expect(find.byKey(const Key('nd-dvojice')), findsNothing);
       expect(find.byKey(const Key('nd-bocni-list')), findsNothing);
+      // Posouvá se celá stránka (hlavička odjede, pak obsah) - jako prstem.
       await tester.scrollUntilVisible(
         find.byKey(const Key('zavady-karta')),
         300,
-        scrollable: find.byType(Scrollable).last,
+        scrollable: find
+            .descendant(
+              of: find.byType(NestedScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(tester.takeException(), isNull);
     });

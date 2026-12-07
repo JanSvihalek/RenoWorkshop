@@ -341,6 +341,9 @@ class _Telefon extends StatefulWidget {
   State<_Telefon> createState() => _TelefonState();
 }
 
+/// Nejmenší výška těla pod hlavičkou telefonu - lišta záložek a kousek obsahu.
+const _minimumTela = 160.0;
+
 class _TelefonState extends State<_Telefon> {
   final _hlavicka = GlobalKey();
   bool _sbaleno = false;
@@ -385,19 +388,36 @@ class _TelefonState extends State<_Telefon> {
                 ],
                 body: ColoredBox(
                   color: barvy.pozadi,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        color: barvy.karta,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
+                  child: LayoutBuilder(
+                    builder: (context, rozmery) {
+                      final telo = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            color: barvy.karta,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: widget.zalozky,
+                          ),
+                          Expanded(child: widget.obsah),
+                        ],
+                      );
+                      // Než se hlavička odroluje, dostane tělo jen zbytek
+                      // obrazovky - na nízkém telefonu s dlouhou hlavičkou
+                      // míň než lišta záložek. Pak se kreslí v minimální
+                      // výšce a ořízne, místo aby přeteklo.
+                      if (rozmery.maxHeight >= _minimumTela) return telo;
+                      return ClipRect(
+                        child: OverflowBox(
+                          alignment: Alignment.topCenter,
+                          minHeight: _minimumTela,
+                          maxHeight: _minimumTela,
+                          child: telo,
                         ),
-                        child: widget.zalozky,
-                      ),
-                      Expanded(child: widget.obsah),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ),

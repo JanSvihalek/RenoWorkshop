@@ -109,6 +109,33 @@ class InfoPanel extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: mono.copyWith(fontSize: 15),
               ),
+              // Stav Helios - na telefonu tady, na tabletu v horní liště.
+              if (telefon && order.heliosStatus != null)
+                Padding(
+                  key: const Key('nd-helios-hlavicka'),
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: b.zelena,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Helios: ${order.heliosStatus}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tlumene,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (akce.onOdkazZakaznika case final odkaz?)
                 InkWell(
                   key: const Key('nd-odkaz-zakaznika'),
