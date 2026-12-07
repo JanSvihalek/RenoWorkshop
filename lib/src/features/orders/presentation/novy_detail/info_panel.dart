@@ -136,21 +136,9 @@ class InfoPanel extends ConsumerWidget {
                     ],
                   ),
                 ),
-              if (akce.onOdkazZakaznika case final odkaz?)
-                InkWell(
-                  key: const Key('nd-odkaz-zakaznika'),
-                  onTap: odkaz,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text(
-                      'Odkaz pro zákazníka',
-                      style: AppTextStyles.metaSmall.copyWith(
-                        color: b.panelAkcent,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
+              // Odkaz pro zákazníka je v menu ⋯ (Jan 7. 12. 2026); odkaz
+              // do Heliosu, který je na jeho místě na webu, v appce nemá
+              // smysl.
               if (!order.jeAktivni || akce.jenCteni)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

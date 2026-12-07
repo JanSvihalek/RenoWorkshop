@@ -229,7 +229,13 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('nd-odkaz-zakaznika')), findsOneWidget);
+      // Odkaz pro zákazníka jen v menu ⋯, pod číslem zakázky ne.
+      expect(find.byKey(const Key('nd-odkaz-zakaznika')), findsNothing);
+      await tester.tap(find.byKey(const Key('novy-detail-menu')).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nd-menu-odkaz')), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('nd-kopirovat-vin')), findsOneWidget);
       expect(find.byKey(const Key('nd-prevzit')), findsOneWidget);
       expect(find.byKey(const Key('nd-obalka-priradit')), findsOneWidget);
