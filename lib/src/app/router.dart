@@ -137,13 +137,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                 // Na tabletu je seznam levým sloupcem vedle detailu, na
                 // telefonu zůstává detail samostatnou obrazovkou nad ním.
                 // V tabulce je detail vždy přes celou obrazovku - vedle
-                // deseti sloupců by se nevešel.
+                // deseti sloupců by se nevešel. Stejně s novým detailem
+                // (hlavička do strany se vedle seznamu nevejde, Jan 8. 12.
+                // 2026) - karty jsou pak v mřížce přes celou šířku.
                 builder: (context, state) => Consumer(
                   builder: (context, ref, _) {
+                    final nastaveni = ref.watch(nastaveniProvider);
                     final vTabulce =
-                        ref.watch(nastaveniProvider).zobrazeniZakazek ==
-                        ZobrazeniZakazek.tabulka;
-                    return context.jeTablet && !vTabulce
+                        nastaveni.zobrazeniZakazek == ZobrazeniZakazek.tabulka;
+                    return context.jeTablet &&
+                            !vTabulce &&
+                            !nastaveni.novyDetail
                         ? RozdeleneZakazkyScreen(
                             onScanCode: () => context.push(AppRoutes.skener),
                             onFotodokumentace: (id) =>

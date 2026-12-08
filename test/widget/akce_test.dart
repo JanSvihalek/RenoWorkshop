@@ -64,7 +64,9 @@ void main() {
       ProviderScope(
         overrides: [
           nastaveniUlozisteProvider.overrideWithValue(
-            PametoveNastaveni(const Nastaveni()),
+            // Akce vedle seznamu jsou v rozděleném zobrazení - to má
+            // na tabletu jen původní detail.
+            PametoveNastaveni(const Nastaveni(novyDetail: false)),
           ),
           authRepositoryProvider.overrideWithValue(
             PlaceholderAuthRepository(

@@ -53,8 +53,9 @@ class InfoPanel extends ConsumerWidget {
       fontWeight: FontWeight.w600,
       color: b.panelText,
     );
+    // Údaje blíž k sobě (Jan 8. 12. 2026) - mezery jako na webu.
     Widget cara() => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Divider(height: 1, thickness: 1, color: b.panelLinka),
     );
 
@@ -239,11 +240,11 @@ class InfoPanel extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SpzStitek(spz: order.licensePlate),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               model,
               const SizedBox(height: 2),
               ...vuzRadky,
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               vin,
             ],
           );
@@ -494,7 +495,7 @@ class InfoPanel extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         zakazka,
-        SizedBox(height: telefon ? 12 : 18),
+        SizedBox(height: telefon ? 10 : 12),
         vuz,
         // Skrýt / Zobrazit údaje - jako v původním detailu (volba na
         // účtu), schová řádky pod vozem.
@@ -528,7 +529,7 @@ class InfoPanel extends ConsumerWidget {
           zakaznik,
           cara(),
           for (final (i, r) in radky.indexed) ...[
-            if (i > 0) SizedBox(height: telefon ? 4 : 12),
+            if (i > 0) SizedBox(height: telefon ? 4 : 6),
             r,
           ],
         ],
@@ -768,7 +769,11 @@ class TlacitkoPanelu extends StatelessWidget {
       backgroundColor: obrysove ? Colors.transparent : b.panelTlacitko,
       minimumSize: Size(vysoke ? 0 : 44, vysoke ? 44 : 36),
       padding: EdgeInsets.symmetric(horizontal: jenIkona ? 8 : 12),
-      tapTargetSize: MaterialTapTargetSize.padded,
+      // Malé tlačítko v řádku údaje bez neviditelného okraje na 48 px -
+      // jinak by každý řádek s tlačítkem zbytečně narostl.
+      tapTargetSize: vysoke
+          ? MaterialTapTargetSize.padded
+          : MaterialTapTargetSize.shrinkWrap,
       textStyle: AppTextStyles.metaSmall.copyWith(fontWeight: FontWeight.w600),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(

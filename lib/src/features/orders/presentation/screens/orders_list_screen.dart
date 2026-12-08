@@ -299,22 +299,48 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
                   : RefreshIndicator.adaptive(
                       onRefresh: () async =>
                           ref.invalidate(ordersStreamProvider),
-                      child: ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(
-                          Insets.xl,
-                          Insets.lg,
-                          Insets.xl,
-                          Insets.huge,
-                        ),
-                        itemCount: data.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: Insets.md),
-                        itemBuilder: (_, index) => OrderCard(
-                          order: data[index],
-                          onTap: () => widget.onOpenOrder(data[index]),
-                          jeVybrana: widget.vybranaId == data[index].id,
-                        ),
+                      // Na široké obrazovce karty vedle sebe - s novým
+                      // detailem je seznam na tabletu přes celou šířku
+                      // (detail se otevírá přes celou obrazovku). Na
+                      // telefonu a ve sloupci vedle detailu jeden sloupec.
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final sloupcu = sloupcuKaret(constraints.maxWidth);
+                          final radku = (data.length / sloupcu).ceil();
+                          return ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(
+                              Insets.xl,
+                              Insets.lg,
+                              Insets.xl,
+                              Insets.huge,
+                            ),
+                            itemCount: radku,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: Insets.md),
+                            itemBuilder: (_, radek) {
+                              Widget karta(int index) => OrderCard(
+                                order: data[index],
+                                onTap: () => widget.onOpenOrder(data[index]),
+                                jeVybrana: widget.vybranaId == data[index].id,
+                              );
+                              if (sloupcu == 1) return karta(radek);
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var s = 0; s < sloupcu; s++) ...[
+                                    if (s > 0) const SizedBox(width: Insets.md),
+                                    Expanded(
+                                      child: radek * sloupcu + s < data.length
+                                          ? karta(radek * sloupcu + s)
+                                          : const SizedBox.shrink(),
+                                    ),
+                                  ],
+                                ],
+                              );
+                            },
+                          );
+                        },
                       ),
                     ),
             ),
@@ -324,6 +350,15 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
     );
   }
 }
+
+/// Nejužší karta zakázky v mřížce - užší by se jí lámaly řádky.
+const nejuzsiKartaZakazky = 360.0;
+
+/// Kolik karet zakázek se vejde vedle sebe (vždy aspoň jedna).
+int sloupcuKaret(double sirka) =>
+    ((sirka - 2 * Insets.xl + Insets.md) / (nejuzsiKartaZakazky + Insets.md))
+        .floor()
+        .clamp(1, 6);
 
 /// Lišta změněných zakázek nad seznamem i tabulkou ([ListaZmen]) - ve
 /// stejném filtru jako seznam. Bez změněných se schová a filtr vypne.

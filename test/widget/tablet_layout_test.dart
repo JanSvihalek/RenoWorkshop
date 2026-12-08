@@ -20,11 +20,16 @@ import '../helpers/fake_service_order_data_source.dart';
 void main() {
   setUpAll(() => initializeDateFormatting('cs_CZ'));
 
-  Widget buildApp({RezimVzhledu vzhled = RezimVzhledu.podleSystemu}) {
+  Widget buildApp({
+    RezimVzhledu vzhled = RezimVzhledu.podleSystemu,
+    bool novyDetail = false,
+  }) {
     return ProviderScope(
       overrides: [
         nastaveniUlozisteProvider.overrideWithValue(
-          PametoveNastaveni(Nastaveni(vzhled: vzhled)),
+          // Detail vedle seznamu má na tabletu jen původní detail; nový
+          // je přes celou obrazovku (test na konci souboru).
+          PametoveNastaveni(Nastaveni(vzhled: vzhled, novyDetail: novyDetail)),
         ),
         authRepositoryProvider.overrideWithValue(
           PlaceholderAuthRepository(
@@ -58,8 +63,9 @@ void main() {
   Future<void> prihlas(
     WidgetTester tester, {
     RezimVzhledu vzhled = RezimVzhledu.podleSystemu,
+    bool novyDetail = false,
   }) async {
-    await tester.pumpWidget(buildApp(vzhled: vzhled));
+    await tester.pumpWidget(buildApp(vzhled: vzhled, novyDetail: novyDetail));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Přihlásit se přes Microsoft'));
     await tester.pumpAndSettle();
@@ -117,6 +123,25 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('s novým detailem karty v mřížce, detail přes celou obrazovku', (
+    tester,
+  ) async {
+    await tabletovaObrazovka(tester);
+    await prihlas(tester, novyDetail: true);
+
+    // Žádný prázdný sloupec pro detail - karty vedle sebe přes celou šířku.
+    expect(find.text('Vyberte zakázku ze seznamu'), findsNothing);
+    final prvni = tester.getTopLeft(find.byType(OrderCard).at(0));
+    final druha = tester.getTopLeft(find.byType(OrderCard).at(1));
+    expect(druha.dy, prvni.dy);
+    expect(druha.dx, greaterThan(prvni.dx));
+
+    await tester.tap(find.byType(OrderCard).first);
+    await tester.pumpAndSettle();
+    // Detail překryl seznam - druhá zakázka už vidět není.
+    expect(find.text('2SC 9014'), findsNothing);
   });
 
   testWidgets('vybraná zakázka je v seznamu poznat', (tester) async {

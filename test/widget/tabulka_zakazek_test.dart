@@ -268,7 +268,12 @@ void main() {
   testWidgets('na tabletu je tabulka místo rozděleného zobrazení', (
     tester,
   ) async {
-    await spust(tester, velikost: const Size(1280, 800));
+    // Rozdělené zobrazení má na tabletu jen původní detail.
+    await spust(
+      tester,
+      velikost: const Size(1280, 800),
+      nastaveni: const Nastaveni(novyDetail: false),
+    );
     expect(find.byType(RozdeleneZakazkyScreen), findsOneWidget);
 
     await naTabulku(tester);
