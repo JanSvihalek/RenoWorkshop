@@ -936,19 +936,16 @@ void main() {
     // Montáž úterý až pátek (4 dny, mezera 4 px z každé strany).
     final den = (montaz.width + 8) / 4;
     const doTed = 10 / 24;
-    // Lakovna přes plán: červená šrafa od středy do teď (10:00).
-    expect(find.byKey(const Key('plan-sraf-presPlan-1')), findsOneWidget);
-    expect(find.byKey(const Key('plan-sraf-posunutyZacatek-1')), findsNothing);
+    // Lakovna běží přes plán: plný pruh až do teď (10:00), bez šrafy,
+    // červený čip.
+    expect(find.byKey(const Key('plan-pres-plan-1')), findsOneWidget);
     expect(find.text('přes plán +10 h'), findsOneWidget);
+    expect(find.byKey(const Key('plan-sraf-posunutyZacatek-1')), findsNothing);
+    expect(find.byKey(const Key('plan-sraf-nezahajeno-1')), findsNothing);
     final lakovna = tester.getRect(
       find.byKey(const Key('plan-pruh-ZK-26-0001-1')),
     );
     expect(lakovna.width, closeTo(den * (2 + doTed) - 4, 2));
-    final presPlan = tester.getRect(
-      find.byKey(const Key('plan-sraf-presPlan-1')),
-    );
-    expect(presPlan.width, closeTo(den * doTed, 2));
-    expect(presPlan.right, closeTo(lakovna.right, 1));
     // Montáž měla začít v úterý: šrafa od úterka do teď s čipem.
     expect(find.byKey(const Key('plan-nezahajeno-2')), findsOneWidget);
     expect(find.text('nezahájeno · 1 den po plánu'), findsOneWidget);

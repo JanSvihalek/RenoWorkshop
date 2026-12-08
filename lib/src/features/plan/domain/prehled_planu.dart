@@ -581,9 +581,10 @@ ZmenaKroku? posledniZmena(PolozkaOsy p) {
 }
 
 /// Co šrafa na pruhu plánovače znamená - podle toho má barvu: jantarová
-/// posunutý začátek (varování), červená přes plán / nezahájeno včas
-/// (řešit teď), šedá zpoždění hotového úkonu (historie).
-enum DruhSrafy { posunutyZacatek, presPlan, nezahajeno, zpozdeni }
+/// posunutý začátek (varování), červená nezahájeno včas (řešit teď),
+/// šedá u hotového úkonu (historie). Probíhající úkon přes plán šrafu
+/// nemá - plný pruh až do teď, červený okraj a čip (Jan 8. 12. 2026).
+enum DruhSrafy { posunutyZacatek, nezahajeno, zpozdeni }
 
 /// Šrafovaný úsek pruhu - čas mimo plán, přesně na úseku, kterého se týká.
 class SrafaUkonu {
@@ -623,6 +624,7 @@ class SkutecnostUkonu {
     required this.konec,
     this.srafy = const [],
     this.stitek,
+    this.presPlan,
   });
 
   /// Začátek pruhu - půlnoc prvního dne plánu.
@@ -635,6 +637,10 @@ class SkutecnostUkonu {
 
   /// Štítek jako v průběhu opravy ([stitekKroku]) - čip a bublina.
   final StitekKroku? stitek;
+
+  /// Probíhá po konci plánu - čip „přes plán +5 h“, pruh plný až do teď
+  /// s červeným okrajem.
+  final String? presPlan;
 
   /// Poslední den, do kterého pruh zasahuje - pro linky.
   DateTime get posledniDen {
@@ -723,21 +729,14 @@ SkutecnostUkonu skutecnostUkonu(
         }
       }
       final presah = ted.isAfter(konecPlanu);
-      if (presah) {
-        srafy.add(
-          SrafaUkonu(
-            DruhSrafy.presPlan,
-            konecPlanu,
-            ted,
-            popisek: 'přes plán ${casNavic(ted.difference(konecPlanu))}',
-          ),
-        );
-      }
       return SkutecnostUkonu(
         zacatek: zacatek,
         konec: presah ? ted : konecPlanu,
         srafy: srafy,
         stitek: stitek,
+        presPlan: presah
+            ? 'přes plán ${casNavic(ted.difference(konecPlanu))}'
+            : null,
       );
     case StavPolozky.ceka || StavPolozky.dalsi:
       // V den začátku ještě ne, až od dalšího (jako štítek v detailu).

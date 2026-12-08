@@ -1348,7 +1348,7 @@ class _Legenda extends StatelessWidget {
           ),
         for (final (druh, nazev) in const [
           (DruhSrafy.posunutyZacatek, 'Posunutý začátek'),
-          (DruhSrafy.presPlan, 'Přes plán / nezahájeno včas'),
+          (DruhSrafy.nezahajeno, 'Nezahájeno včas'),
         ])
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -1370,6 +1370,28 @@ class _Legenda extends StatelessWidget {
               ),
             ],
           ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 20,
+              height: 11,
+              decoration: BoxDecoration(
+                color: _barvyPruhu(context, StavPruhu.probiha).pozadi,
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(
+                  color: _barvySrafy(context, DruhSrafy.nezahajeno).cara,
+                  width: 1.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: Insets.xs),
+            Text(
+              'Přes plán',
+              style: AppTextStyles.metaSmall.copyWith(color: palette.text),
+            ),
+          ],
+        ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1706,6 +1728,7 @@ class _Radek extends ConsumerWidget {
                           ukon: p.ukon,
                           stav: stavPruhu(polozka, p.ukon),
                           stitek: s.stitek,
+                          presPlan: s.presPlan,
                           sirka: sirka,
                           srafy: [
                             for (final sraf in s.srafy)
@@ -1778,6 +1801,7 @@ class _Pruh extends ConsumerWidget {
     required this.useknutyZprava,
     required this.sirka,
     this.stitek,
+    this.presPlan,
     this.srafy = const [],
     this.smi = true,
     this.podrobna = true,
@@ -1793,6 +1817,9 @@ class _Pruh extends ConsumerWidget {
   /// Štítek kroku z průběhu opravy - čip (nezahájeno, začalo později)
   /// a bublina.
   final StitekKroku? stitek;
+
+  /// Probíhá po konci plánu: „přes plán +5 h“ - červený čip a okraj.
+  final String? presPlan;
   final List<SrafaVPruhu> srafy;
 
   /// Šířka celého pruhu včetně šraf.
@@ -1887,7 +1914,20 @@ class _Pruh extends ConsumerWidget {
             ),
           ),
         ],
-        if (stitek case final s? when nezahajeno || zacaloPozde) ...[
+        if (presPlan case final text?) ...[
+          const SizedBox(width: Insets.xs),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: _CipPruhu(
+                key: Key('plan-pres-plan-${ukon.id}'),
+                text: text,
+                cervena: true,
+              ),
+            ),
+          ),
+        ] else if (stitek case final s? when nezahajeno || zacaloPozde) ...[
           const SizedBox(width: Insets.xs),
           Flexible(
             child: FittedBox(
@@ -1936,7 +1976,12 @@ class _Pruh extends ConsumerWidget {
             child: Container(
               decoration: BoxDecoration(
                 color: barvy.pozadi,
-                border: Border.all(color: barvy.okraj),
+                border: presPlan == null
+                    ? Border.all(color: barvy.okraj)
+                    : Border.all(
+                        color: _barvySrafy(context, DruhSrafy.nezahajeno).cara,
+                        width: 1.5,
+                      ),
                 borderRadius: BorderRadius.horizontal(
                   left: levy > 0 || useknutyZleva ? Radius.zero : r,
                   right: pravy < sirka || useknutyZprava ? Radius.zero : r,
@@ -2024,7 +2069,7 @@ class _Pruh extends ConsumerWidget {
       pozadi: tmavy ? const Color(0xFF3A2E14) : const Color(0xFFFFF7E8),
       text: tmavy ? const Color(0xFFF5C26B) : const Color(0xFF8A5300),
     ),
-    DruhSrafy.presPlan || DruhSrafy.nezahajeno => (
+    DruhSrafy.nezahajeno => (
       cara: tmavy ? const Color(0xFFFF7A7A) : const Color(0xFFE0443A),
       pozadi: tmavy ? const Color(0xFF3A1A1A) : const Color(0xFFFFF1F0),
       text: tmavy ? const Color(0xFFFFB4AB) : const Color(0xFFB42318),
