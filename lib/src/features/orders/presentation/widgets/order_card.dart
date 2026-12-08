@@ -7,6 +7,7 @@ import '../../../../core/theme/barvy_zmen.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/utils/date_formats.dart';
 import '../../../plan/presentation/plan_karta.dart' show obdobiPlanu;
+import '../novy_detail/animace_osy.dart' show PulzBodu;
 import '../../domain/entities/service_order.dart';
 import 'nova_zmena.dart';
 import 'plate_chip.dart';
@@ -375,6 +376,20 @@ class _RamecekStavu extends StatelessWidget {
     final zahajeni = order.historieStavu.firstOrNull;
     final plan = order.planKlempirny;
     final barvaNazvu = stav == null ? palette.muted : palette.text;
+    // Probíhající stav (bez Dokončit) má modrou pulzující tečku jako
+    // probíhající krok v detailu; dokončený zelenou, bez stavu šedou.
+    final probiha = stav != null && zahajeni?.dokonceno == null;
+    final barvaTecky = stav == null
+        ? palette.muted
+        : probiha
+        ? AppColors.accent
+        : AppColors.readyGreen;
+    final tecka = Container(
+      key: Key(probiha ? 'karta-stav-probiha' : 'karta-stav-tecka'),
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: barvaTecky, shape: BoxShape.circle),
+    );
     final kdy = zahajeni?.zadano;
     final kdyAKdo = [
       if (kdy != null)
@@ -397,14 +412,10 @@ class _RamecekStavu extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: barvaNazvu,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                    if (probiha)
+                      PulzBodu(barva: AppColors.accent, child: tecka)
+                    else
+                      tecka,
                     const SizedBox(width: Insets.sm),
                     // Změna stavu od kolegy - kroužek kolem a tooltip.
                     Flexible(

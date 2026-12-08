@@ -164,6 +164,8 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('karta-stav-kdo'))).data,
       'zahájeno 5. 3. 9:30 · Petr Kříž',
     );
+    // Probíhající stav (bez Dokončit) - tečka pulzuje jako v detailu.
+    expect(find.byKey(const Key('karta-stav-probiha')), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const Key('karta-helios')),

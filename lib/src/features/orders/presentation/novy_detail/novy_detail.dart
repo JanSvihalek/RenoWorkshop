@@ -539,25 +539,8 @@ class _HorniLista extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: zalozky),
-            if (order.heliosStatus case final stav?) ...[
-              const SizedBox(width: 12),
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: barvy.zelena,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'Helios: $stav',
-                style: AppTextStyles.metaSmall.copyWith(
-                  color: barvy.textSekundarni,
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
+            // Stav Helios je všude pod číslem zakázky (InfoPanel).
+            const SizedBox(width: 8),
             MenuDetailu(order: order, akce: akce, barva: barvy.text),
           ],
         ),

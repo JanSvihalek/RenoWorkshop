@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -217,8 +218,9 @@ void main() {
       // Detail 900 px (bez seznamu vedle) - panel, ne telefon.
       expect(find.byKey(const Key('novy-detail-panel')), findsOneWidget);
       // Stav Helios jen v horní liště, ne v panelu.
+      // Stav Helios pod číslem zakázky i na tabletu, ne v liště.
       expect(find.text('Helios: Zpracováváno'), findsOneWidget);
-      expect(find.byKey(const Key('nd-helios-hlavicka')), findsNothing);
+      expect(find.byKey(const Key('nd-helios-hlavicka')), findsOneWidget);
       expect(find.text('Bonton a.s.'), findsOneWidget);
       expect(find.text('Zdeněk Kozák'), findsOneWidget);
       expect(find.text('UNIQA · PU 5405939226'), findsOneWidget);
@@ -236,7 +238,29 @@ void main() {
       expect(find.byKey(const Key('nd-menu-odkaz')), findsOneWidget);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('nd-kopirovat-vin')), findsOneWidget);
+      // Kopíruje se klepnutím přímo na VIN / SPZ, tlačítko Kopírovat není.
+      expect(find.byKey(const Key('nd-kopirovat-vin')), findsNothing);
+      String? schranka;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (volani) async {
+          if (volani.method == 'Clipboard.setData') {
+            schranka = (volani.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      await tester.tap(find.byKey(const Key('nd-vin')));
+      await tester.pump();
+      expect(find.text('VIN zkopírován'), findsOneWidget);
+      expect(schranka, isNotEmpty);
+      await tester.tap(find.byType(SpzStitek));
+      await tester.pump();
+      expect(find.text('SPZ zkopírována'), findsOneWidget);
+      ScaffoldMessenger.of(
+        tester.element(find.byType(SpzStitek)),
+      ).hideCurrentSnackBar();
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('nd-prevzit')), findsOneWidget);
       expect(find.byKey(const Key('nd-obalka-priradit')), findsOneWidget);
       expect(find.text('Nepřiřazena'), findsOneWidget);
@@ -268,7 +292,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('telefon: Telefon rovnou volá, podržení ukáže číslo', (
+    testWidgets('telefon: Telefon ukáže nabídku s číslem jako na tabletu', (
       tester,
     ) async {
       await otevri(
@@ -281,14 +305,17 @@ void main() {
           'email': 'z.kozak@example.cz',
         },
       );
+      // Klepnutí nevolá rovnou - nabídka s číslem, Volat a Kopírovat.
       await tester.tap(find.byKey(const Key('nd-volat')));
       await tester.pumpAndSettle();
-      expect(otevrene.map((o) => '$o'), ['tel:+420603118442']);
-      expect(find.byKey(const Key('nd-kontakt-hodnota')), findsNothing);
-
-      await tester.longPress(find.byKey(const Key('nd-volat')));
-      await tester.pumpAndSettle();
+      expect(otevrene, isEmpty);
       expect(find.text('+420 603 118 442'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('nd-kontakt-akce')));
+      await tester.pumpAndSettle();
+      expect(otevrene.map((o) => '$o'), ['tel:+420603118442']);
+
+      await tester.tap(find.byKey(const Key('nd-volat')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('nd-kontakt-kopirovat')));
       await tester.pumpAndSettle();
       expect(find.text('Telefon zkopírován'), findsOneWidget);

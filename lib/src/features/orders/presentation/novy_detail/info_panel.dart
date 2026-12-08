@@ -59,21 +59,24 @@ class InfoPanel extends ConsumerWidget {
       child: Divider(height: 1, thickness: 1, color: b.panelLinka),
     );
 
-    final kopirovatVin = order.vin.isEmpty
-        ? null
-        : TlacitkoPanelu(
-            key: const Key('nd-kopirovat-vin'),
-            text: 'Kopírovat',
-            ikona: Icons.copy_rounded,
-            // VIN je pod modelem i na telefonu - úzký sloupec vedle SPZ.
-            jenIkona: true,
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: order.vin));
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(const SnackBar(content: Text('VIN zkopírován')));
-            },
-          );
+    // Klepnutí na SPZ nebo VIN hodnotu zkopíruje (Jan 8. 12. 2026) - bez
+    // zvláštního tlačítka Kopírovat. Stejně na webu.
+    Widget kopirovatelne(String hodnota, String hlaska, Widget dite) {
+      if (hodnota.isEmpty) return dite;
+      return Tooltip(
+        message: 'Klepnutím zkopírujete',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () {
+            Clipboard.setData(ClipboardData(text: hodnota));
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(hlaska)));
+          },
+          child: dite,
+        ),
+      );
+    }
 
     // --- Zakázka: číslo, odkaz pro zákazníka, štítky ------------------------
     final zakazka = Row(
@@ -111,8 +114,9 @@ class InfoPanel extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
                 style: mono.copyWith(fontSize: 15),
               ),
-              // Stav Helios - na telefonu tady, na tabletu v horní liště.
-              if (telefon && order.heliosStatus != null)
+              // Stav Helios pod číslem - na telefonu i tabletu, stejně
+              // na webu (Jan 8. 12. 2026; dřív na tabletu v horní liště).
+              if (order.heliosStatus != null)
                 Padding(
                   key: const Key('nd-helios-hlavicka'),
                   padding: const EdgeInsets.only(top: 2),
@@ -207,9 +211,13 @@ class InfoPanel extends ConsumerWidget {
         fontSize: 16,
       ),
     );
-    final vin = Row(
-      children: [
-        Expanded(
+    final vin = Align(
+      alignment: Alignment.centerLeft,
+      child: kopirovatelne(
+        order.vin,
+        'VIN zkopírován',
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -220,14 +228,18 @@ class InfoPanel extends ConsumerWidget {
             ),
           ),
         ),
-        ?kopirovatVin,
-      ],
+      ),
     );
+    final spz = order.licensePlate.trim();
     final vuz = telefon
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SpzStitek(spz: order.licensePlate, velky: false),
+              kopirovatelne(
+                spz,
+                'SPZ zkopírována',
+                SpzStitek(spz: order.licensePlate, velky: false),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 // VIN hned pod modelem - všude stejně (Jan 8. 12. 2026).
@@ -241,7 +253,11 @@ class InfoPanel extends ConsumerWidget {
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SpzStitek(spz: order.licensePlate),
+              kopirovatelne(
+                spz,
+                'SPZ zkopírována',
+                SpzStitek(spz: order.licensePlate),
+              ),
               const SizedBox(height: 8),
               model,
               vin,
@@ -283,7 +299,6 @@ class InfoPanel extends ConsumerWidget {
                 zkopirovano: 'Telefon zkopírován',
                 odkaz: telefonKontaktu,
                 hodnota: kontakt?.telefon,
-                telefon: telefon,
               ),
             ),
             const SizedBox(width: 8),
@@ -295,7 +310,6 @@ class InfoPanel extends ConsumerWidget {
                 zkopirovano: 'E-mail zkopírován',
                 odkaz: emailKontaktu,
                 hodnota: kontakt?.email,
-                telefon: telefon,
               ),
             ),
             const SizedBox(width: 8),
@@ -642,7 +656,6 @@ class _KontaktTlacitko extends ConsumerWidget {
     required this.zkopirovano,
     required this.odkaz,
     required this.hodnota,
-    required this.telefon,
   });
 
   final String text;
@@ -652,7 +665,6 @@ class _KontaktTlacitko extends ConsumerWidget {
   final String zkopirovano;
   final Uri? odkaz;
   final String? hodnota;
-  final bool telefon;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -666,7 +678,9 @@ class _KontaktTlacitko extends ConsumerWidget {
       builder: (tlacitko) => TlacitkoPanelu(
         text: text,
         vysoke: true,
-        onTap: telefon ? otevri : () => _nabidka(tlacitko, otevri, hodnota),
+        // Nabídka s číslem, Volat / Napsat a Kopírovat všude - i na
+        // telefonu (Jan 8. 12. 2026; dřív tam klepnutí rovnou volalo).
+        onTap: () => _nabidka(tlacitko, otevri, hodnota),
         onLongPress: () => _nabidka(tlacitko, otevri, hodnota),
       ),
     );
