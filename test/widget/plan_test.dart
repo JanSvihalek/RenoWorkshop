@@ -936,34 +936,26 @@ void main() {
     // Montáž úterý až pátek (4 dny, mezera 4 px z každé strany).
     final den = (montaz.width + 8) / 4;
     const doTed = 10 / 24;
-    // Lakovna běží přes plán: plný pruh až do teď (10:00), bez šrafy,
-    // červený čip.
+    // Žádné šrafy, jen štítky.
+    expect(find.byKey(const Key('plan-sraf-nezahajeno-2')), findsNothing);
+    // Lakovna běží přes plán: pruh až do teď (10:00), červený čip.
     expect(find.byKey(const Key('plan-pres-plan-1')), findsOneWidget);
     expect(find.text('přes plán +10 h'), findsOneWidget);
-    expect(find.byKey(const Key('plan-sraf-posunutyZacatek-1')), findsNothing);
-    expect(find.byKey(const Key('plan-sraf-nezahajeno-1')), findsNothing);
     final lakovna = tester.getRect(
       find.byKey(const Key('plan-pruh-ZK-26-0001-1')),
     );
     expect(lakovna.width, closeTo(den * (2 + doTed) - 4, 2));
-    // Montáž měla začít v úterý: šrafa od úterka do teď s čipem.
+    // Montáž měla začít v úterý: jen čip, pruh podle plánu.
     expect(find.byKey(const Key('plan-nezahajeno-2')), findsOneWidget);
     expect(find.text('nezahájeno · 1 den po plánu'), findsOneWidget);
-    final nezahajeno = tester.getRect(
-      find.byKey(const Key('plan-sraf-nezahajeno-2')),
-    );
-    expect(nezahajeno.left, closeTo(montaz.left, 1));
-    expect(nezahajeno.width, closeTo(den * (1 + doTed) - 4, 2));
     // Čára teď v hlavičce i v řádku.
     expect(find.byKey(const Key('plan-ted')), findsOneWidget);
     final ted = tester.getRect(find.byKey(const Key('plan-ted-ZK-26-0001')));
-    expect(ted.center.dx, closeTo(nezahajeno.right, 1));
+    expect(ted.center.dx, closeTo(lakovna.right, 1));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('hotový úkon: zelený, pozdní začátek a čas navíc šedě', (
-    tester,
-  ) async {
+  testWidgets('hotový úkon: zelený, čas navíc šedým štítkem', (tester) async {
     await spust(
       tester,
       zakazky: [
@@ -1005,12 +997,9 @@ void main() {
       ],
     );
     await otevriPlanovac(tester);
-    final zleva = find.byKey(const Key('plan-sraf-posunutyZacatek-1'));
-    final zprava = find.byKey(const Key('plan-sraf-zpozdeni-1'));
-    expect(zleva, findsOneWidget);
-    expect(zprava, findsOneWidget);
-    expect(find.text('plán od Po'), findsOneWidget);
-    expect(find.text('+4 h'), findsOneWidget);
+    // Skončila 4 h po plánu - šedý čip, pruh podle plánu.
+    expect(find.byKey(const Key('plan-cip-1')), findsOneWidget);
+    expect(find.text('+4 h po plánu'), findsOneWidget);
     // Bez červených a jantarových štítků - je to historie.
     expect(find.byKey(const Key('plan-pozde-1')), findsNothing);
     expect(find.byKey(const Key('plan-nezahajeno-1')), findsNothing);
