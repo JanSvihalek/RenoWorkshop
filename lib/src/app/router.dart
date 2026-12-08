@@ -9,6 +9,7 @@ import '../features/auth/presentation/controllers/auth_controller.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../core/layout/rozlozeni.dart';
 import '../core/widgets/workshop_scaffold.dart';
+import '../features/orders/domain/entities/kod_vozidla.dart';
 import '../features/orders/presentation/controllers/orders_providers.dart';
 import '../features/orders/presentation/screens/order_detail_screen.dart';
 import '../features/orders/presentation/screens/orders_list_screen.dart';
@@ -109,6 +110,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               // detail zakázky).
               if (state.uri.queryParameters['cil'] == 'obalka') {
                 context.pop(kod.hodnota);
+                return;
+              }
+              // QR zakázky od kolegy otevře rovnou její detail.
+              if (kod.druh == DruhKodu.zakazka) {
+                context.go(AppRoutes.orderDetail(kod.hodnota));
                 return;
               }
               // Cokoli jiného jen hledá v seznamu zakázek (SPZ, VIN i kód

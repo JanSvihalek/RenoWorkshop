@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/service_order.dart';
 import 'akce_detailu.dart';
 import 'barvy_noveho_detailu.dart';
+import 'qr_kolegovi.dart';
 
-/// Menu ⋯ nového detailu: Odkaz pro zákazníka. Skrýt / Zobrazit údaje je
+/// Menu ⋯ nového detailu: Odkaz pro zákazníka, QR pro kolegu. Skrýt / Zobrazit údaje je
 /// tlačítko pod vozem v panelu, přepínač vzhledu v Nastavení. Otevřít
 /// plánovač je v kartě Průběh opravy. Na webu `MenuDetailu` v NovyDetail.tsx.
 class MenuDetailu extends StatelessWidget {
@@ -28,13 +29,19 @@ class MenuDetailu extends StatelessWidget {
         tooltip: 'Další akce',
         icon: Icon(Icons.more_horiz_rounded, color: barva),
         onSelected: (akce) => akce(),
-        itemBuilder: (context) => [
+        // Kontext detailu, ne nabídky - ta se po výběru zavře.
+        itemBuilder: (_) => [
           if (akce.onOdkazZakaznika case final odkaz?)
             PopupMenuItem<VoidCallback>(
               key: const Key('nd-menu-odkaz'),
               value: odkaz,
               child: const Text('Odkaz pro zákazníka'),
             ),
+          PopupMenuItem<VoidCallback>(
+            key: const Key('nd-menu-qr'),
+            value: () => zobrazQrKolegovi(context, order),
+            child: const Text('QR pro kolegu'),
+          ),
         ],
       ),
     );

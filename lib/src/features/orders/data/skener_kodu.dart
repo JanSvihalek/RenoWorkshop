@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 
 import '../domain/entities/kod_vozidla.dart';
 import '../domain/entities/obalka_klice.dart';
+import '../domain/entities/qr_zakazky.dart';
 import '../domain/entities/vyrez_snimku.dart';
 import 'prubezne_cteni.dart';
 
@@ -27,11 +28,11 @@ class SkenerKodu {
 
   final TextRecognizer _rozpoznavac;
 
-  /// QR kódy obálek s klíči. Jen QR - jiné čárové kódy (na dílech,
-  /// štítcích pneumatik) by se pletly.
+  /// QR kódy obálek s klíči a zakázek (QR pro kolegu). Jen QR - jiné
+  /// čárové kódy (na dílech, štítcích pneumatik) by se pletly.
   final BarcodeScanner _ctecka;
 
-  /// Obálky z QR kódů. Jiné QR kódy (web, kontakt) se zahodí.
+  /// Zakázky a obálky z QR kódů. Jiné QR kódy (web, kontakt) se zahodí.
   ///
   /// S [oblast] jen kódy, jejichž střed leží v ní - stejně jako text.
   Future<List<KodVozidla>> _obalkyZQr(InputImage obraz, {Rect? oblast}) async {
@@ -39,8 +40,8 @@ class SkenerKodu {
     return {
       for (final kod in kody)
         if (oblast == null || oblast.contains(kod.boundingBox.center))
-          ?kodObalky(kod.rawValue ?? ''),
-    }.map((k) => KodVozidla(druh: DruhKodu.obalka, hodnota: k)).toList();
+          ?kodZQr(kod.rawValue ?? ''),
+    }.toList();
   }
 
   /// Přečte snímek a vrátí, co v něm vypadá jako VIN nebo SPZ.
@@ -179,4 +180,16 @@ Uint8List? _oriznBajty({
   );
 
   return img.encodeJpg(oriznuty, quality: 92);
+}
+
+/// Kód z textu QR: zakázka (QR pro kolegu), nebo obálka s klíčem; jiný
+/// QR `null`.
+KodVozidla? kodZQr(String text) {
+  if (zakazkaZQr(text) case final cislo?) {
+    return KodVozidla(druh: DruhKodu.zakazka, hodnota: cislo);
+  }
+  if (kodObalky(text) case final obalka?) {
+    return KodVozidla(druh: DruhKodu.obalka, hodnota: obalka);
+  }
+  return null;
 }

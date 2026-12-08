@@ -224,7 +224,12 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
     }
     if (!mounted || _pracuje || _nalezeno) return;
 
-    final spz = _potvrzeni.pridej(kody);
+    // Skener obálky bere jen obálky - QR zakázky by se vrátil jako obálka.
+    final spz = _potvrzeni.pridej(
+      widget.jenObalky
+          ? kody.where((k) => k.druh == DruhKodu.obalka).toList()
+          : kody,
+    );
     if (spz == null) return;
     _nalezeno = true;
     await _zastavCteni();

@@ -236,8 +236,14 @@ void main() {
       await tester.tap(find.byKey(const Key('novy-detail-menu')).first);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('nd-menu-odkaz')), findsOneWidget);
-      await tester.tapAt(const Offset(5, 5));
+      // QR pro kolegu: okno s kódem zakázky.
+      await tester.tap(find.byKey(const Key('nd-menu-qr')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('qr-kolegovi')), findsOneWidget);
+      expect(find.byKey(const Key('qr-kolegovi-kod')), findsOneWidget);
+      await tester.tap(find.text('Zavřít'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('qr-kolegovi')), findsNothing);
       // Kopíruje se klepnutím přímo na VIN / SPZ, tlačítko Kopírovat není.
       expect(find.byKey(const Key('nd-kopirovat-vin')), findsNothing);
       String? schranka;

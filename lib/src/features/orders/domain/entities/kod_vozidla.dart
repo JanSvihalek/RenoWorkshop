@@ -6,7 +6,10 @@ enum DruhKodu {
   spz('SPZ'),
 
   /// Obálka s klíčem (`KBSL-023`) - z QR kódu nebo z čísla na štítku.
-  obalka('Obálka');
+  obalka('Obálka'),
+
+  /// Zakázka z QR kódu pro kolegu (`qr_zakazky.dart`) - otevře detail.
+  zakazka('Zakázka');
 
   const DruhKodu(this.label);
 
