@@ -116,7 +116,7 @@ void main() {
       expect(stitek(p, DateTime(2026, 12, 1, 18)), isNull);
       expect(stitek(p, DateTime(2026, 12, 8)), (
         text: 'běží 7 dní',
-        uroven: UrovenStitku.jantarova,
+        uroven: UrovenStitku.seda,
       ));
     });
 

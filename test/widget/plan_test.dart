@@ -115,6 +115,31 @@ void main() {
   }
 
   group('doména plánu', () {
+    test('pruhy: prodloužení po plánu posune další úkon o linku níž', () {
+      final dny = [for (var d = 12; d <= 16; d++) DateTime(2026, 10, d)];
+      const typ = TypUkonu(kod: 'x', nazev: 'X', barva: '#000');
+      final a = UkonPlanu(
+        id: 1,
+        typ: typ,
+        od: DateTime(2026, 10, 12),
+        do_: DateTime(2026, 10, 13),
+      );
+      final b = UkonPlanu(
+        id: 2,
+        typ: typ,
+        od: DateTime(2026, 10, 14),
+        do_: DateTime(2026, 10, 16),
+      );
+      expect(pruhyVOse([a, b], dny).linek, 1);
+      final s = pruhyVOse(
+        [a, b],
+        dny,
+        konec: (u) => u.id == 1 ? DateTime(2026, 10, 14) : u.do_,
+      );
+      expect(s.linek, 2);
+      expect(s.pruhy.first.posledni, 2);
+    });
+
     test('pondělí a pracovní dny', () {
       expect(pondeli(dnes), DateTime(2026, 10, 12));
       expect(pondeli(DateTime(2026, 10, 18)), DateTime(2026, 10, 12));
@@ -875,6 +900,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('PRŮBĚH OPRAVY'), findsOneWidget);
     expect(find.byKey(const Key('osa-nezahajen')), findsOneWidget);
+  });
+
+  testWidgets('skutečnost proti plánu: přes plán a nezahájeno šrafovaně', (
+    tester,
+  ) async {
+    await spust(
+      tester,
+      zakazky: [
+        buildOrderDto(
+          utvar: '11215',
+          canPlanBodyshop: true,
+          // Lakovna běží od srpna, plán skončil v úterý 13. 10.
+          statusCode: 'lakovna',
+          status: 'LAKOVNA',
+          bodyshopPlan: plan(
+            '2026-10-12',
+            '2026-10-16',
+            ukony: [
+              ukon(1, '2026-10-12', '2026-10-13'),
+              ukon(2, '2026-10-13', '2026-10-16', typ: 'montaz'),
+            ],
+          ),
+        ),
+      ],
+    );
+    await otevriPlanovac(tester);
+    // Lakovna přes plán: prodloužená do středy, šrafa jen zprava.
+    expect(find.byKey(const Key('plan-pres-plan-1')), findsOneWidget);
+    expect(find.byKey(const Key('plan-sraf-zprava-1')), findsOneWidget);
+    expect(find.byKey(const Key('plan-sraf-zleva-1')), findsNothing);
+    final lakovna = tester.getRect(
+      find.byKey(const Key('plan-pruh-ZK-26-0001-1')),
+    );
+    final montaz = tester.getRect(
+      find.byKey(const Key('plan-pruh-ZK-26-0001-2')),
+    );
+    // Pondělí až středa (3 dny) proti montáži úterý až pátek (4 dny).
+    expect(lakovna.width, closeTo(montaz.width * 3 / 4, 4));
+    // Montáž měla začít v úterý: úterý šrafovaně, od dneška plně.
+    expect(find.byKey(const Key('plan-nezahajeno-2')), findsOneWidget);
+    expect(find.byKey(const Key('plan-sraf-zleva-2')), findsOneWidget);
+    expect(find.byKey(const Key('plan-sraf-zprava-2')), findsNothing);
+    final sraf = tester.getRect(find.byKey(const Key('plan-sraf-zleva-2')));
+    expect(sraf.width, closeTo(montaz.width / 4, 4));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('hustota řádků a řazení v hlavičce Zakázka', (tester) async {
