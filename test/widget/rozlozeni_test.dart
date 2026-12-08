@@ -103,7 +103,9 @@ void main() {
     );
   });
 
-  testWidgets('karta ukazuje datum přijetí, ne termín', (tester) async {
+  testWidgets('karta podle návrhu: stav v rámečku, Helios, termín, příjem', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(750, 1334);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -114,6 +116,14 @@ void main() {
       model: 'BMW - 320d',
       customerName: 'RENOCAR, a.s.',
       stav: const DilenskyStav(kod: 'klempirna', nazev: 'Klempířské práce'),
+      historieStavu: [
+        DilenskyStav(
+          kod: 'klempirna',
+          nazev: 'Klempířské práce',
+          autor: 'Petr Kříž',
+          zadano: DateTime(2026, 3, 5, 9, 30),
+        ),
+      ],
       heliosStatus: 'Zpracováváno',
       receivedAt: DateTime(2026, 3, 4),
       dueAt: DateTime(2026, 8, 26),
@@ -142,17 +152,39 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Popisek u data, ať se nepletou dvě různá.
-    expect(find.text('PŘIJATO'), findsOneWidget);
-    // Oba stavy popsané, ať je poznat, který je z ERP a který z dílny.
-    expect(find.text('HELIOS'), findsOneWidget);
-    expect(find.text('DÍLNA'), findsOneWidget);
-    expect(find.text('Klempířské práce'), findsOneWidget);
+    // Dílenský stav v rámečku, pod ním kdy a kdo ho zahájil.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('karta-stav')),
+        matching: find.text('Klempířské práce'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('karta-stav-kdo'))).data,
+      'zahájeno 5. 3. 9:30 · Petr Kříž',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('karta-helios')),
+        matching: find.text('Zpracováváno'),
+      ),
+      findsOneWidget,
+    );
     // Jméno i útvar zároveň - podle útvaru se filtruje, tak musí být vidět.
-    expect(find.text('Jan Dvořák'), findsOneWidget);
-    expect(find.text('11211'), findsOneWidget);
-    expect(find.text('4. 3.'), findsOneWidget);
-    // Termín dokončení na kartě není - mátl.
-    expect(find.text('26. 8.'), findsNothing);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const Key('karta-zodpovida')),
+              matching: find.byType(Text),
+            ),
+          )
+          .data,
+      contains('Jan Dvořák'),
+    );
+    // Termín dokončení i datum příjmu (Jan 8. 12. 2026).
+    expect(find.byKey(const Key('karta-termin')), findsOneWidget);
+    expect(find.text('přij. 4. 3.'), findsOneWidget);
   });
 }

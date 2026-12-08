@@ -1413,10 +1413,7 @@ class _PruhUdaju extends ConsumerWidget {
             ),
           ]),
         ),
-      bunka(ServiceOrder.rolePopisek.toUpperCase(), [
-        text(order.mechanicName),
-        Text('Servisní poradce', style: pod),
-      ]),
+      bunka(ServiceOrder.rolePopisek.toUpperCase(), [text(order.mechanicName)]),
       // Zpracovává: skupina (Příjem, Dílna) a člověk v jednom chlívku -
       // každá část se mění zvlášť, vlastním odkazem. Na rozdíl od
       // zodpovědné osoby se obojí vede v aplikaci.

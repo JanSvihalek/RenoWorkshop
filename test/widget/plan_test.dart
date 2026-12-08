@@ -2467,13 +2467,15 @@ void main() {
         ),
       ],
     );
+    // Na kartě plánované dokončení, celé období v tooltipu.
     expect(
       find.descendant(
         of: find.byKey(const Key('karta-plan')),
-        matching: find.text('Klempírna 14. 10. – 16. 10. 2026'),
+        matching: find.text('16. 10.'),
       ),
       findsWidgets,
     );
+    expect(find.byTooltip('Klempírna 14. 10. – 16. 10. 2026'), findsWidgets);
     await tester.tap(find.text('1AA 1111'));
     await tester.pumpAndSettle();
     expect(

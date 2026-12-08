@@ -336,8 +336,12 @@ void main() {
       expect(find.byKey(const Key('novy-detail-hlavicka')), findsOneWidget);
       expect(find.byKey(const Key('novy-detail-panel')), findsNothing);
       expect(find.byKey(const Key('nd-karta-vozu')), findsOneWidget);
-      // Na telefonu VIN mezi řádky s Kopírovat.
+      // VIN hned pod modelem, nad barvou - jako na tabletu a webu.
       expect(find.byKey(const Key('nd-vin')), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('nd-vin'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('nd-barva'))).dy),
+      );
       // Stav Helios v hlavičce (horní lišta na telefonu není).
       expect(find.byKey(const Key('nd-helios-hlavicka')), findsOneWidget);
       expect(find.text('Helios: Zpracováváno'), findsOneWidget);

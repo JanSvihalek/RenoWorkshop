@@ -65,7 +65,8 @@ class InfoPanel extends ConsumerWidget {
             key: const Key('nd-kopirovat-vin'),
             text: 'Kopírovat',
             ikona: Icons.copy_rounded,
-            jenIkona: !telefon,
+            // VIN je pod modelem i na telefonu - úzký sloupec vedle SPZ.
+            jenIkona: true,
             onTap: () {
               Clipboard.setData(ClipboardData(text: order.vin));
               ScaffoldMessenger.of(context)
@@ -229,9 +230,10 @@ class InfoPanel extends ConsumerWidget {
               SpzStitek(spz: order.licensePlate, velky: false),
               const SizedBox(width: 12),
               Expanded(
+                // VIN hned pod modelem - všude stejně (Jan 8. 12. 2026).
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [model, ...vuzRadky],
+                  children: [model, vin, ...vuzRadky],
                 ),
               ),
             ],
@@ -242,10 +244,8 @@ class InfoPanel extends ConsumerWidget {
               SpzStitek(spz: order.licensePlate),
               const SizedBox(height: 8),
               model,
-              const SizedBox(height: 2),
-              ...vuzRadky,
-              const SizedBox(height: 6),
               vin,
+              ...vuzRadky,
             ],
           );
 
@@ -339,7 +339,8 @@ class InfoPanel extends ConsumerWidget {
         ),
       _Udaj(
         key: const Key('nd-poradce'),
-        popisek: telefon ? 'Poradce' : 'Servisní poradce',
+        // Všude „Zodpovídá“ jako v Heliosu (Jan 8. 12. 2026).
+        popisek: ServiceOrder.rolePopisek,
         hodnota: order.mechanicName ?? 'Neuvedeno',
         telefon: telefon,
       ),
@@ -441,9 +442,7 @@ class InfoPanel extends ConsumerWidget {
           hodnota: zarazeni,
           telefon: telefon,
         ),
-      if (telefon)
-        _Udaj(popisek: 'VIN', hodnota: '', hodnotaWidget: vin, telefon: true)
-      else if (dokonceni != null)
+      if (!telefon && dokonceni != null)
         _Udaj(
           key: const Key('nd-dokonceni'),
           popisek: 'Dokončení',

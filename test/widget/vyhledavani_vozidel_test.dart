@@ -126,6 +126,24 @@ void main() {
 
   final radekVozu = find.byKey(const Key('vozidlo-51234'));
 
+  /// Vozidla jsou ve výsledcích pod kartami zakázek - seznam se staví
+  /// líně, takže se k nim musí dojet (ensureVisible nestačí).
+  Future<void> dojedKVozu(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      radekVozu,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(OrdersListScreen),
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   /// Posuvník karty vozidla - ne ten uvnitř označitelných textů.
   Finder seznamKarty() => find
       .descendant(
@@ -186,8 +204,7 @@ void main() {
     await spust(tester);
 
     await napis(tester, '2bk9485');
-    await tester.ensureVisible(radekVozu);
-    await tester.pumpAndSettle();
+    await dojedKVozu(tester);
 
     expect(find.byKey(const Key('sekce-vozidla')), findsOneWidget);
     expect(find.text('Stavby Novák s.r.o.'), findsOneWidget);
@@ -210,6 +227,7 @@ void main() {
     (tester) async {
       await spust(tester);
       await napis(tester, '2BK');
+      await dojedKVozu(tester);
       await klepni(tester, radekVozu);
 
       expect(find.byType(KartaVozidlaScreen), findsOneWidget);
@@ -256,6 +274,7 @@ void main() {
   testWidgets('ukončená zakázka z karty vozidla se otevře', (tester) async {
     await spust(tester);
     await napis(tester, '2BK');
+    await dojedKVozu(tester);
     await klepni(tester, radekVozu);
 
     final ukoncenaKarta = find.widgetWithText(OrderCard, 'Ukončeno');
@@ -324,6 +343,7 @@ void main() {
   ) async {
     await spust(tester, velikost: const Size(1280, 800));
     await napis(tester, '2BK');
+    await dojedKVozu(tester);
     await klepni(tester, radekVozu);
 
     expect(find.byType(IdentifikaceVozidlaKarta), findsOneWidget);
