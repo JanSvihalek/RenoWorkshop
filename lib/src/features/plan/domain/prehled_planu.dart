@@ -462,6 +462,123 @@ bool jeNezahajeny(DateTime od, DateTime dnes, {required bool aktivni}) =>
       od.day,
     ).isBefore(DateTime(dnes.year, dnes.month, dnes.day));
 
+/// Jak naléhavý je štítek kroku: červená = řešit teď, jantarová = varování,
+/// šedá = historie (jen text, ne štítek).
+enum UrovenStitku { cervena, jantarova, seda }
+
+typedef StitekKroku = ({String text, UrovenStitku uroven});
+
+/// Rozdíl kalendářních dnů (ne 24h intervalů) - kolik dní je [do_] po [od].
+/// Přes UTC, ať přechod na letní čas neubere hodinu.
+int dnuMezi(DateTime od, DateTime do_) => DateTime.utc(
+  do_.year,
+  do_.month,
+  do_.day,
+).difference(DateTime.utc(od.year, od.month, od.day)).inDays;
+
+/// „1 den“, „2 dny“, „5 dní“.
+String pocetDni(int n) =>
+    '$n ${n == 1
+        ? 'den'
+        : n >= 2 && n <= 4
+        ? 'dny'
+        : 'dní'}';
+
+/// Štítek kroku průběhu v novém detailu (návrh Claude Design 8. 12. 2026):
+/// co nezačalo nebo je po plánu. Platí první pravidlo, které sedí:
+///
+/// - čeká a první den plánu minul → červené „nezahájeno · N dní po plánu“
+/// - probíhá po posledním dni plánu → červené „přes plán o N dní“
+/// - probíhá, zahájeno po prvním dni plánu → jantarové „začalo o N dní později“
+/// - probíhá mimo plán aspoň den → jantarové „běží N dní“
+/// - dokončeno po posledním dni plánu → šedé „o N dní později než plán“
+///
+/// Počítá se proti aktuálnímu plánu, kalendářní dny včetně víkendů. Zpoždění
+/// po vyřešení nezmizí, jen přejde do jantarové / šedé. U ukončené zakázky
+/// jen šedá historie. Stejně jako na webu (`stitekKroku` v plan/logika.ts).
+StitekKroku? stitekKroku(PolozkaOsy p, DateTime dnes, {required bool aktivni}) {
+  final ukon = p.ukon;
+  switch (p.stav) {
+    case StavPolozky.ceka || StavPolozky.dalsi:
+      if (!aktivni || ukon == null) return null;
+      final n = dnuMezi(ukon.od, dnes);
+      return n > 0
+          ? (
+              text: 'nezahájeno · ${pocetDni(n)} po plánu',
+              uroven: UrovenStitku.cervena,
+            )
+          : null;
+    case StavPolozky.probiha:
+      if (!aktivni) return null;
+      if (ukon != null) {
+        final pres = dnuMezi(ukon.do_, dnes);
+        if (pres > 0) {
+          return (
+            text: 'přes plán o ${pocetDni(pres)}',
+            uroven: UrovenStitku.cervena,
+          );
+        }
+        final pozde = p.kdy == null ? 0 : dnuMezi(ukon.od, p.kdy!);
+        return pozde > 0
+            ? (
+                text: 'začalo o ${pocetDni(pozde)} později',
+                uroven: UrovenStitku.jantarova,
+              )
+            : null;
+      }
+      if (!p.mimoPlan || p.kdy == null) return null;
+      final bezi = dnuMezi(p.kdy!, dnes);
+      return bezi > 0
+          ? (text: 'běží ${pocetDni(bezi)}', uroven: UrovenStitku.jantarova)
+          : null;
+    case StavPolozky.hotovo:
+      // Jen skutečně dokončený stav - hotový úkon bez stavu nemá kdy.
+      if (ukon == null || p.zaznam == null || p.kdy == null) return null;
+      final n = dnuMezi(ukon.do_, p.kdy!);
+      return n > 0
+          ? (
+              text: 'o ${pocetDni(n)} později než plán',
+              uroven: UrovenStitku.seda,
+            )
+          : null;
+    case StavPolozky.zruseno:
+      return null;
+  }
+}
+
+typedef ZmenaKroku = ({String co, DateTime kdy, String? kdo});
+
+/// Poslední změna kroku - co, kdy a kdo (jako řádek pod krokem v původním
+/// průběhu): naplánováno / upraveno (úkon plánu), zahájeno / dokončeno /
+/// upraveno (stav), zrušeno. Krok skládá úkon a stav, platí novější
+/// událost. Hotový úkon bez stavu (Hotovo v plánovači) je „dokončeno“.
+/// Stejně jako na webu (`posledniZmena` v plan/logika.ts).
+ZmenaKroku? posledniZmena(PolozkaOsy p) {
+  if (p.stav == StavPolozky.zruseno) {
+    return p.kdy == null ? null : (co: 'zrušeno', kdy: p.kdy!, kdo: p.kdo);
+  }
+  final u = p.ukon;
+  final z = p.zaznam;
+  final hotovyUkon = u != null && z == null && p.stav == StavPolozky.hotovo;
+  final udalosti = <(String, DateTime?, String?)>[
+    if (u != null) ('naplánováno', u.zaplanovano, u.zaplanoval),
+    if (u != null)
+      (hotovyUkon ? 'dokončeno' : 'upraveno', u.upraveno, u.upravil),
+    if (z != null) ('zahájeno', z.zadano, z.autor),
+    // Konec tlačítkem Dokončit, nebo začátkem dalšího stavu (osaPrubehu).
+    if (z != null && p.stav == StavPolozky.hotovo) ('dokončeno', p.kdy, p.kdo),
+    if (z != null) ('upraveno', z.upraveno, z.upravil),
+  ];
+  ZmenaKroku? posledni;
+  for (final (co, kdy, kdo) in udalosti) {
+    // Při shodě času vyhraje pozdější v seznamu (zahájeno po naplánování).
+    if (kdy != null && (posledni == null || !kdy.isBefore(posledni.kdy))) {
+      posledni = (co: co, kdy: kdy, kdo: kdo);
+    }
+  }
+  return posledni;
+}
+
 /// Úkon na ose: které zobrazené dny zabírá a v které lince pod sebou jede.
 class PruhUkonu {
   const PruhUkonu({

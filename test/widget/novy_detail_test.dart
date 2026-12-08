@@ -451,6 +451,16 @@ void main() {
         find.descendant(of: karta, matching: find.text('Klempířské práce')),
         findsOneWidget,
       );
+      // Kdo a kdy krok naposledy změnil - pod krokem v kartě i v ose.
+      final zmena = find.descendant(
+        of: karta,
+        matching: find.byKey(const Key('nd-zmena-kroku')),
+      );
+      expect(zmena, findsOneWidget);
+      expect(
+        tester.widget<Text>(zmena).textSpan!.toPlainText(),
+        matches(RegExp(r'^\S* ?zahájeno · .+ · .+\d:\d\d$')),
+      );
       // V kartě jediné plné tlačítko - Dokončit. (Pod kartou je zatím
       // původní osa průběhu s vlastním Dokončit - nahradí ji část 4.)
       expect(
@@ -548,6 +558,23 @@ void main() {
       }
       expect(find.byKey(const Key('nd-bod-zaplanovat')), findsOneWidget);
       expect(find.byKey(const Key('nd-otevrit-planovac')), findsOneWidget);
+      // Plán v srpnu: klempírna běží přes plán, lakovna nezačala (červený
+      // okraj bodu); v kartě probíhajícího kroku stejný štítek jako v ose.
+      expect(find.byKey(const Key('nd-bod-po-planu')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: prubeh,
+          matching: find.byKey(const Key('nd-stitek-cervena')),
+        ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('nd-karta-kroku')),
+          matching: find.textContaining('přes plán o '),
+        ),
+        findsOneWidget,
+      );
       // Starou osu nový detail nemá.
       expect(find.byKey(const Key('osa-prubehu')), findsNothing);
 

@@ -16,6 +16,7 @@ import '../widgets/zmena_zablesk.dart';
 import 'akce_detailu.dart';
 import 'animace_osy.dart';
 import 'barvy_noveho_detailu.dart';
+import 'osa_opravy.dart' show RadekZmeny, ZnackaKroku;
 
 /// Karta probíhajícího kroku - nejdůležitější prvek nového detailu: co se
 /// na voze právě děje a hned u toho jediné plné tlačítko (Dokončit). Krok
@@ -331,12 +332,21 @@ class _Bezi extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          [
-            if (krok.kdy != null) 'od ${_kdy(krok.kdy!, dnes)}',
-            ?krok.kdo,
-          ].join(' · '),
-          style: AppTextStyles.metaSmall.copyWith(color: b.textSekundarni),
+        if (krok.kdy != null)
+          Text(
+            'od ${_kdy(krok.kdy!, dnes)}',
+            style: AppTextStyles.metaSmall.copyWith(color: b.textSekundarni),
+          ),
+        if (stitekKroku(krok, dnes, aktivni: order.jeAktivni)
+            case final stitek?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ZnackaKroku(stitek),
+          ),
+        // Kdo a kdy krok naposledy změnil - jako v ose.
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: RadekZmeny(krok),
         ),
         if (krok.poznamka case final poznamka? when poznamka.isNotEmpty)
           Padding(
@@ -411,6 +421,7 @@ class _NaRade extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final b = BarvyNovehoDetailu.of(context);
+    final dnes = ref.watch(dnesProvider);
     final akceK = akceKroku(
       context,
       ref,
@@ -442,6 +453,17 @@ class _NaRade extends ConsumerWidget {
             kratkeObdobiPlanu(dalsi.od, konec),
             style: AppTextStyles.metaSmall.copyWith(color: b.textSekundarni),
           ),
+        // Typicky červené „nezahájeno · N dní po plánu“.
+        if (stitekKroku(dalsi, dnes, aktivni: order.jeAktivni)
+            case final stitek?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: ZnackaKroku(stitek),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: RadekZmeny(dalsi),
+        ),
       ],
       tlacitka: (
         _MenuVRamecku(akce: akceK),

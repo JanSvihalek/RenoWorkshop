@@ -261,15 +261,9 @@ class _Odkaz extends StatelessWidget {
   );
 }
 
-/// Název bodu a řádek pod ním (datum, u kroku i kdo).
-({String nazev, String? pod}) _texty(BodOsy bod) {
-  final (:nazev, :pod) = _zakladTextu(bod);
-  final kdo = bod.krok == null ? null : evidenceKroku(bod.krok!).kdo;
-  final spojeno = [?pod, ?kdo].join(' · ');
-  return (nazev: nazev, pod: spojeno.isEmpty ? null : spojeno);
-}
-
-({String nazev, String? pod}) _zakladTextu(BodOsy bod) => switch (bod.druh) {
+/// Název bodu a řádek pod ním (datum nebo plán). Kdo a kdy krok naposledy
+/// změnil, je v řádku pod tím ([RadekZmeny]).
+({String nazev, String? pod}) _texty(BodOsy bod) => switch (bod.druh) {
   DruhBodu.prijato => (
     nazev: 'Přijato',
     pod: bod.od == null ? null : AppDateFormat.dayMonth(bod.od!),
@@ -281,8 +275,14 @@ class _Odkaz extends StatelessWidget {
         : kratkeObdobiPlanu(bod.od!, bod.do_!),
   ),
   DruhBodu.krok => switch (bod.krok!.stav) {
-    StavPolozky.probiha => (nazev: bod.krok!.nazev, pod: 'probíhá'),
-    StavPolozky.zruseno => (nazev: bod.krok!.nazev, pod: 'zrušeno'),
+    StavPolozky.probiha => (
+      nazev: bod.krok!.nazev,
+      pod: bod.krok!.kdy == null
+          ? 'probíhá'
+          : 'probíhá od ${AppDateFormat.dayMonth(bod.krok!.kdy!)}',
+    ),
+    // „zrušeno · kdo · kdy“ je v řádku změny.
+    StavPolozky.zruseno => (nazev: bod.krok!.nazev, pod: null),
     StavPolozky.hotovo => (
       nazev: bod.krok!.nazev,
       pod: bod.krok!.kdy == null
@@ -316,13 +316,110 @@ AkceKroku? _akce(
         onZrusit: akce.onZrusitStav,
       );
 
-/// Úkon, který měl začít a nezačal - štítek jako v plánovači.
-bool _nezahajeny(BodOsy bod, ServiceOrder order, DateTime dnes) {
-  final k = bod.krok;
-  return k != null &&
-      k.ukon != null &&
-      (k.stav == StavPolozky.ceka || k.stav == StavPolozky.dalsi) &&
-      jeNezahajeny(k.od, dnes, aktivni: order.jeAktivni);
+/// Štítek kroku - nezahájeno, přes plán, začalo později, běží ([stitekKroku]).
+StitekKroku? _stitek(BodOsy bod, ServiceOrder order, DateTime dnes) =>
+    bod.krok == null
+    ? null
+    : stitekKroku(bod.krok!, dnes, aktivni: order.jeAktivni);
+
+/// Řádek poslední změny pod krokem - ikona osoby a „zahájeno · Petr Kříž ·
+/// dnes 8:59“ ([posledniZmena]). Jako v původním průběhu, kde byl u kroku
+/// kdo a kdy. Celá evidence zůstává v bublině.
+class RadekZmeny extends ConsumerWidget {
+  const RadekZmeny(this.krok, {super.key, this.naStred = false});
+
+  final PolozkaOsy krok;
+
+  /// Ve vodorovné ose na střed pod bodem.
+  final bool naStred;
+
+  /// „dnes 8:59“, „včera 7:33“, jinak „1. 12. 8:59“ (rok jen když není letošní).
+  static String kdy(DateTime d, DateTime dnes) {
+    final cas = AppDateFormat.time(d);
+    return switch (dnuMezi(d, dnes)) {
+      0 => 'dnes $cas',
+      1 => 'včera $cas',
+      _ => '${AppDateFormat.dayMonthSmart(d, now: dnes)} $cas',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zmena = posledniZmena(krok);
+    if (zmena == null) return const SizedBox.shrink();
+    final b = BarvyNovehoDetailu.of(context);
+    final dnes = ref.watch(dnesProvider);
+    return Text.rich(
+      key: const Key('nd-zmena-kroku'),
+      TextSpan(
+        children: [
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 3),
+              child: Icon(
+                Icons.person_outline_rounded,
+                size: 13,
+                color: b.textSekundarni,
+              ),
+            ),
+          ),
+          TextSpan(
+            text: [zmena.co, ?zmena.kdo, kdy(zmena.kdy, dnes)].join(' · '),
+          ),
+        ],
+      ),
+      textAlign: naStred ? TextAlign.center : TextAlign.start,
+      style: AppTextStyles.metaSmall.copyWith(
+        fontSize: 11.5,
+        color: b.textSekundarni,
+      ),
+    );
+  }
+}
+
+/// Štítek kroku: červený (řešit teď) nebo jantarový (varování) rámeček,
+/// šedé zpoždění dokončeného kroku jen textem. V ose i v kartě kroku.
+class ZnackaKroku extends StatelessWidget {
+  const ZnackaKroku(this.stitek, {super.key, this.zarovnani = TextAlign.start});
+
+  final StitekKroku stitek;
+  final TextAlign zarovnani;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = BarvyNovehoDetailu.of(context);
+    final klic = Key('nd-stitek-${stitek.uroven.name}');
+    if (stitek.uroven == UrovenStitku.seda) {
+      return Text(
+        stitek.text,
+        key: klic,
+        textAlign: zarovnani,
+        style: AppTextStyles.metaSmall.copyWith(
+          fontSize: 12,
+          color: b.textSekundarni,
+        ),
+      );
+    }
+    final cervena = stitek.uroven == UrovenStitku.cervena;
+    return Container(
+      key: klic,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+      decoration: BoxDecoration(
+        color: cervena ? b.cervenaPozadi : b.mimoPlanPozadi,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        stitek.text,
+        textAlign: zarovnani,
+        style: AppTextStyles.metaSmall.copyWith(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: cervena ? b.cervenaText : b.mimoPlanText,
+        ),
+      ),
+    );
+  }
 }
 
 /// Místo nad vodorovnou osou pro pulz probíhajícího bodu (místo mezery
@@ -394,7 +491,12 @@ class _Vodorovne extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          _AnimovanyBod(bod: bod),
+                          _AnimovanyBod(
+                            bod: bod,
+                            poPlanu:
+                                _stitek(bod, order, dnes)?.uroven ==
+                                UrovenStitku.cervena,
+                          ),
                         ],
                       ),
                     ),
@@ -443,22 +545,15 @@ class _Vodorovne extends ConsumerWidget {
                           color: b.mimoPlanText,
                         ),
                       ),
+                    if (_stitek(bod, order, dnes) case final stitek?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: ZnackaKroku(stitek, zarovnani: TextAlign.center),
+                      ),
                     if (bod.krok case final krok?)
-                      if (evidenceKroku(krok).upravil case final upravil?)
-                        Text(
-                          upravil,
-                          key: const Key('nd-osa-upraveno'),
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.metaSmall.copyWith(
-                            fontSize: 11,
-                            fontStyle: FontStyle.italic,
-                            color: b.textSekundarni,
-                          ),
-                        ),
-                    if (_nezahajeny(bod, order, dnes))
-                      const Padding(
-                        padding: EdgeInsets.only(top: 4),
-                        child: StitekNezahajen(key: Key('osa-nezahajen')),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: RadekZmeny(krok, naStred: true),
                       ),
                     if (menu != null && !menu.prazdne)
                       Padding(
@@ -620,7 +715,12 @@ class _Svisle extends ConsumerWidget {
                                 modra: i + 1 <= modraDo,
                               ),
                             ),
-                            _AnimovanyBod(bod: bod),
+                            _AnimovanyBod(
+                              bod: bod,
+                              poPlanu:
+                                  _stitek(bod, order, dnes)?.uroven ==
+                                  UrovenStitku.cervena,
+                            ),
                             // Čára dolů k dřívějšímu bodu.
                             Expanded(
                               child: CaraOsy(
@@ -676,24 +776,15 @@ class _Svisle extends ConsumerWidget {
                                     color: b.mimoPlanText,
                                   ),
                                 ),
+                              if (_stitek(bod, order, dnes) case final stitek?)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: ZnackaKroku(stitek),
+                                ),
                               if (bod.krok case final krok?)
-                                if (evidenceKroku(krok).upravil
-                                    case final upravil?)
-                                  Text(
-                                    upravil,
-                                    key: const Key('nd-osa-upraveno'),
-                                    style: AppTextStyles.metaSmall.copyWith(
-                                      fontSize: 11,
-                                      fontStyle: FontStyle.italic,
-                                      color: b.textSekundarni,
-                                    ),
-                                  ),
-                              if (_nezahajeny(bod, order, dnes))
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 2),
-                                  child: StitekNezahajen(
-                                    key: Key('osa-nezahajen'),
-                                  ),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: RadekZmeny(krok),
                                 ),
                             ],
                           ),
@@ -752,9 +843,12 @@ class _Svisle extends ConsumerWidget {
 
 /// Bod osy, který při přechodu na hotovo / probíhá poskočí.
 class _AnimovanyBod extends StatelessWidget {
-  const _AnimovanyBod({required this.bod});
+  const _AnimovanyBod({required this.bod, this.poPlanu = false});
 
   final BodOsy bod;
+
+  /// Červený štítek (nezahájeno / přes plán) - červený okraj bodu.
+  final bool poPlanu;
 
   @override
   Widget build(BuildContext context) {
@@ -762,7 +856,7 @@ class _AnimovanyBod extends StatelessWidget {
     return AnimovanyBod(
       stav: (bod.druh, stav),
       poskocit: stav == StavPolozky.hotovo || stav == StavPolozky.probiha,
-      child: _Bod(bod: bod),
+      child: _Bod(bod: bod, poPlanu: poPlanu),
     );
   }
 }
@@ -771,21 +865,24 @@ class _AnimovanyBod extends StatelessWidget {
 /// s prstencem, plánováno šedý kroužek, nezaplánováno čárkovaný, zrušeno
 /// šedý s křížkem.
 class _Bod extends StatelessWidget {
-  const _Bod({required this.bod});
+  const _Bod({required this.bod, this.poPlanu = false});
 
   final BodOsy bod;
+  final bool poPlanu;
 
   @override
   Widget build(BuildContext context) {
     final b = BarvyNovehoDetailu.of(context);
     final stav = bod.krok?.stav;
     Widget kruh({
+      Key? key,
       required Color okraj,
       Color? vypln,
       double sila = 2,
       Widget? uvnitr,
       List<BoxShadow>? stin,
     }) => Container(
+      key: key,
       width: 18,
       height: 18,
       decoration: BoxDecoration(
@@ -829,7 +926,11 @@ class _Bod extends StatelessWidget {
           okraj: b.okrajTlacitka,
           uvnitr: Icon(Icons.close_rounded, size: 11, color: b.textSekundarni),
         ),
-        _ => kruh(okraj: b.okrajTlacitka),
+        // Nezahájený po plánu - červený okraj.
+        _ => kruh(
+          key: poPlanu ? const Key('nd-bod-po-planu') : null,
+          okraj: poPlanu ? b.cervenaText : b.okrajTlacitka,
+        ),
       },
     };
   }

@@ -32,6 +32,8 @@ class BarvyNovehoDetailu {
     required this.vlajka,
     required this.mimoPlanPozadi,
     required this.mimoPlanText,
+    required this.cervenaPozadi,
+    required this.cervenaText,
     required this.zelena,
     required this.spzProuzek,
   });
@@ -72,6 +74,11 @@ class BarvyNovehoDetailu {
   final Color mimoPlanPozadi;
   final Color mimoPlanText;
 
+  /// Červený štítek kroku - nezahájeno nebo přes plán, řešit teď.
+  /// Jantarový štítek má barvy Mimo plán.
+  final Color cervenaPozadi;
+  final Color cervenaText;
+
   /// Hotový krok.
   final Color zelena;
 
@@ -102,6 +109,8 @@ class BarvyNovehoDetailu {
     vlajka: Color(0xFFC27A00),
     mimoPlanPozadi: Color(0xFFFFE7BA),
     mimoPlanText: Color(0xFF6B4300),
+    cervenaPozadi: Color(0xFFFDE8E8),
+    cervenaText: Color(0xFFB42318),
     zelena: Color(0xFF1E8A4C),
     spzProuzek: Color(0xFF1E3FA8),
   );
@@ -131,6 +140,8 @@ class BarvyNovehoDetailu {
     vlajka: Color(0xFFF5C26B),
     mimoPlanPozadi: Color(0xFF4A3A14),
     mimoPlanText: Color(0xFFFFE7BA),
+    cervenaPozadi: Color(0xFF4A1C1C),
+    cervenaText: Color(0xFFFFB4AB),
     zelena: Color(0xFF4CC184),
     spzProuzek: Color(0xFF3D63D6),
   );
