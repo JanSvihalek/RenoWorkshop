@@ -24,6 +24,14 @@ final dnesProvider = Provider<DateTime>((ref) {
   return DateTime(ted.year, ted.month, ted.day);
 });
 
+/// Teď - den z [dnesProvider] a hodina z hodin. Čára „teď“ a šrafy
+/// v plánovači; testy ho přepíšou. Načte se znovu s otevřením plánovače.
+final tedProvider = Provider.autoDispose<DateTime>((ref) {
+  final den = ref.watch(dnesProvider);
+  final ted = DateTime.now();
+  return DateTime(den.year, den.month, den.day, ted.hour, ted.minute);
+});
+
 /// Technické kampaně - tentýž zdroj jako zakázky.
 final kampaneDataSourceProvider = Provider<KampaneDataSource>((ref) {
   final zdroj = ref.watch(serviceOrderDataSourceProvider);

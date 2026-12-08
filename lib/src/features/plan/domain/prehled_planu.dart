@@ -580,67 +580,177 @@ ZmenaKroku? posledniZmena(PolozkaOsy p) {
   return posledni;
 }
 
-/// Úkon v plánovači proti skutečnosti (Jan 8. 12. 2026): běží déle než
-/// plán - pruh se šrafovaně protáhne až do dneška; začal pozdě nebo
-/// nezačal - dny od začátku plánu do zahájení (u nezahájeného do včerejška)
-/// jsou šrafované. Po dokončení šrafa zmizí - historie je v detailu
-/// zakázky. Do vytížení se šrafované dny nepočítají. Stejně jako na webu
-/// (`skutecnostUkonu` v plan/logika.ts).
+/// Co šrafa na pruhu plánovače znamená - podle toho má barvu: jantarová
+/// posunutý začátek (varování), červená přes plán / nezahájeno včas
+/// (řešit teď), šedá zpoždění hotového úkonu (historie).
+enum DruhSrafy { posunutyZacatek, presPlan, nezahajeno, zpozdeni }
+
+/// Šrafovaný úsek pruhu - čas mimo plán, přesně na úseku, kterého se týká.
+class SrafaUkonu {
+  const SrafaUkonu(
+    this.druh,
+    this.od,
+    this.do_, {
+    this.popisek,
+    this.historie = false,
+  });
+
+  final DruhSrafy druh;
+  final DateTime od;
+  final DateTime do_;
+
+  /// U hotového úkonu - šedě, jen připomínka (Jan 8. 12. 2026).
+  final bool historie;
+
+  /// Text v šrafě („plán od Po“, „přes plán +5 h“, „+4 h“).
+  final String? popisek;
+
+  /// Šrafa vlevo (začátek pruhu), jinak vpravo za koncem plánu.
+  bool get vlevo =>
+      druh == DruhSrafy.posunutyZacatek || druh == DruhSrafy.nezahajeno;
+}
+
+/// Úkon v plánovači proti skutečnosti (návrh Jan 8. 12. 2026): pruh
+/// plánu a šrafy tam, kde skutečnost s plánem nesedí - zahájeno později
+/// (jantarově od začátku plánu do dne zahájení), běží přes plán (červeně
+/// od konce plánu do teď), nezahájeno včas (červeně od začátku plánu do
+/// teď, zbytek plánu normálně), hotovo se zpožděním (šedě od konce plánu
+/// do dokončení - zůstává jako historie). Do vytížení se šrafy nepočítají.
+/// Stejně jako na webu (`skutecnostUkonu` v plan/logika.ts).
 class SkutecnostUkonu {
   const SkutecnostUkonu({
+    required this.zacatek,
     required this.konec,
-    this.srafDo,
-    this.srafOd,
+    this.srafy = const [],
     this.stitek,
   });
 
-  /// Poslední zobrazený den - u úkonu po plánu dnešek, jinak konec plánu.
+  /// Začátek pruhu - půlnoc prvního dne plánu.
+  final DateTime zacatek;
+
+  /// Konec pruhu (bez něj): půlnoc po posledním dni plánu, u úkonu po
+  /// plánu teď, u hotového se zpožděním kdy skončil.
   final DateTime konec;
+  final List<SrafaUkonu> srafy;
 
-  /// Šrafovaně od začátku plánu do tohoto dne včetně (začalo pozdě,
-  /// nezahájeno).
-  final DateTime? srafDo;
-
-  /// Šrafovaně od tohoto dne do [konec] (běží nebo čeká po konci plánu).
-  final DateTime? srafOd;
-
-  /// Štítek jako v průběhu opravy ([stitekKroku]) - text do bubliny.
+  /// Štítek jako v průběhu opravy ([stitekKroku]) - čip a bublina.
   final StitekKroku? stitek;
+
+  /// Poslední den, do kterého pruh zasahuje - pro linky.
+  DateTime get posledniDen {
+    final k = konec.subtract(const Duration(microseconds: 1));
+    return DateTime(k.year, k.month, k.day);
+  }
+
+  bool get nezahajeno => srafy.any((s) => s.druh == DruhSrafy.nezahajeno);
+}
+
+const _zkratkyDnu = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+
+/// Kolik navíc: do dne v hodinách („+5 h“), pak ve dnech („+2 dny“).
+DateTime _min(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
+
+String casNavic(Duration d) {
+  final hodin = (d.inMinutes / 60).ceil();
+  if (hodin < 24) return '+${hodin < 1 ? 1 : hodin} h';
+  return '+${pocetDni(d.inHours ~/ 24)}';
 }
 
 SkutecnostUkonu skutecnostUkonu(
   PolozkaPlanu polozka,
   UkonPlanu ukon,
-  DateTime dnes,
+  DateTime ted,
 ) {
-  final jenPlan = SkutecnostUkonu(konec: ukon.do_);
-  if (!polozka.aktivni || ukon.hotovo) return jenPlan;
+  final zacatek = DateTime(ukon.od.year, ukon.od.month, ukon.od.day);
+  final konecPlanu = DateTime(ukon.do_.year, ukon.do_.month, ukon.do_.day + 1);
+  final jenPlan = SkutecnostUkonu(zacatek: zacatek, konec: konecPlanu);
   final krok = osaPrubehu(
     polozka.plan,
     polozka.zakazka?.historieStavu ?? const [],
   ).where((p) => p.ukon?.id == ukon.id).firstOrNull;
   if (krok == null) return jenPlan;
-  DateTime den(DateTime d) => DateTime(d.year, d.month, d.day);
-  final dnesek = den(dnes);
-  // První den, kdy se na úkonu opravdu pracuje (u nezahájeného nejdřív dnes).
-  final zacatek = switch (krok.stav) {
-    StavPolozky.probiha => krok.kdy == null ? ukon.od : den(krok.kdy!),
-    StavPolozky.ceka || StavPolozky.dalsi => dnesek,
-    _ => null,
-  };
-  if (zacatek == null) return jenPlan;
-  final konec = dnesek.isAfter(ukon.do_) ? dnesek : ukon.do_;
-  final predZacatkem = DateTime(zacatek.year, zacatek.month, zacatek.day - 1);
-  return SkutecnostUkonu(
-    konec: konec,
-    srafDo: zacatek.isAfter(ukon.od)
-        ? (predZacatkem.isAfter(ukon.do_) ? ukon.do_ : predZacatkem)
-        : null,
-    srafOd: konec.isAfter(ukon.do_)
-        ? DateTime(ukon.do_.year, ukon.do_.month, ukon.do_.day + 1)
-        : null,
-    stitek: stitekKroku(krok, dnes, aktivni: polozka.aktivni),
-  );
+  final stitek = stitekKroku(krok, ted, aktivni: polozka.aktivni);
+
+  // Hotový úkon: pozdní začátek i čas navíc šedě - i u ukončené
+  // zakázky, je to historie. Pruh sám zůstává zelený.
+  if (krok.stav == StavPolozky.hotovo) {
+    final kdy = krok.kdy;
+    final zadano = krok.zaznam?.zadano;
+    if (krok.zaznam == null || kdy == null) return jenPlan;
+    final srafy = <SrafaUkonu>[
+      if (zadano != null &&
+          DateTime(zadano.year, zadano.month, zadano.day).isAfter(zacatek))
+        SrafaUkonu(
+          DruhSrafy.posunutyZacatek,
+          zacatek,
+          _min(DateTime(zadano.year, zadano.month, zadano.day), konecPlanu),
+          popisek: 'plán od ${_zkratkyDnu[ukon.od.weekday - 1]}',
+          historie: true,
+        ),
+      if (kdy.isAfter(konecPlanu))
+        SrafaUkonu(
+          DruhSrafy.zpozdeni,
+          konecPlanu,
+          kdy,
+          popisek: casNavic(kdy.difference(konecPlanu)),
+          historie: true,
+        ),
+    ];
+    if (srafy.isEmpty) return jenPlan;
+    return SkutecnostUkonu(
+      zacatek: zacatek,
+      konec: kdy.isAfter(konecPlanu) ? kdy : konecPlanu,
+      srafy: srafy,
+      stitek: stitek,
+    );
+  }
+  if (!polozka.aktivni || ukon.hotovo) return jenPlan;
+
+  switch (krok.stav) {
+    case StavPolozky.probiha:
+      final srafy = <SrafaUkonu>[];
+      if (krok.kdy case final kdy?) {
+        final den = DateTime(kdy.year, kdy.month, kdy.day);
+        if (den.isAfter(zacatek)) {
+          srafy.add(
+            SrafaUkonu(
+              DruhSrafy.posunutyZacatek,
+              zacatek,
+              den.isBefore(konecPlanu) ? den : konecPlanu,
+              popisek: 'plán od ${_zkratkyDnu[ukon.od.weekday - 1]}',
+            ),
+          );
+        }
+      }
+      final presah = ted.isAfter(konecPlanu);
+      if (presah) {
+        srafy.add(
+          SrafaUkonu(
+            DruhSrafy.presPlan,
+            konecPlanu,
+            ted,
+            popisek: 'přes plán ${casNavic(ted.difference(konecPlanu))}',
+          ),
+        );
+      }
+      return SkutecnostUkonu(
+        zacatek: zacatek,
+        konec: presah ? ted : konecPlanu,
+        srafy: srafy,
+        stitek: stitek,
+      );
+    case StavPolozky.ceka || StavPolozky.dalsi:
+      // V den začátku ještě ne, až od dalšího (jako štítek v detailu).
+      if (!jeNezahajeny(ukon.od, ted, aktivni: true)) return jenPlan;
+      return SkutecnostUkonu(
+        zacatek: zacatek,
+        konec: ted.isAfter(konecPlanu) ? ted : konecPlanu,
+        srafy: [SrafaUkonu(DruhSrafy.nezahajeno, zacatek, ted)],
+        stitek: stitek,
+      );
+    default:
+      return jenPlan;
+  }
 }
 
 /// Úkon na ose: které zobrazené dny zabírá a v které lince pod sebou jede.
@@ -1000,13 +1110,14 @@ rozdelPolozky(
   List<NabidkaStavu> poradiStavu = const [],
   DateTime? dnes,
 }) {
-  // Úkon po plánu (běží / nezačal) zasahuje šrafovaně až do dneška.
+  // Úkon po plánu (běží / nezačal) zasahuje šrafovaně až do teď. [dnes]
+  // = teď (s hodinou).
   bool prodlouzenDo(PolozkaPlanu p, PlanKlempirny plan) =>
       dnes != null &&
       plan.ukony.any(
         (u) =>
             !u.od.isAfter(do_) &&
-            !skutecnostUkonu(p, u, dnes).konec.isBefore(od),
+            !skutecnostUkonu(p, u, dnes).posledniDen.isBefore(od),
       );
   final vObdobi = <PolozkaPlanu>[];
   final jindy = <PolozkaPlanu>[];

@@ -91,6 +91,10 @@ void main() {
           ),
           serviceOrderDataSourceProvider.overrideWithValue(zdroj),
           dnesProvider.overrideWithValue(dnes),
+          // Teď: dnes v 10:00 (čára teď a konec šraf).
+          tedProvider.overrideWithValue(
+            DateTime(dnes.year, dnes.month, dnes.day, 10),
+          ),
         ],
         child: const RenoWorkshopApp(),
       ),
@@ -926,24 +930,93 @@ void main() {
       ],
     );
     await otevriPlanovac(tester);
-    // Lakovna přes plán: prodloužená do středy, šrafa jen zprava.
-    expect(find.byKey(const Key('plan-pres-plan-1')), findsOneWidget);
-    expect(find.byKey(const Key('plan-sraf-zprava-1')), findsOneWidget);
-    expect(find.byKey(const Key('plan-sraf-zleva-1')), findsNothing);
-    final lakovna = tester.getRect(
-      find.byKey(const Key('plan-pruh-ZK-26-0001-1')),
-    );
     final montaz = tester.getRect(
       find.byKey(const Key('plan-pruh-ZK-26-0001-2')),
     );
-    // Pondělí až středa (3 dny) proti montáži úterý až pátek (4 dny).
-    expect(lakovna.width, closeTo(montaz.width * 3 / 4, 4));
-    // Montáž měla začít v úterý: úterý šrafovaně, od dneška plně.
+    // Montáž úterý až pátek (4 dny, mezera 4 px z každé strany).
+    final den = (montaz.width + 8) / 4;
+    const doTed = 10 / 24;
+    // Lakovna přes plán: červená šrafa od středy do teď (10:00).
+    expect(find.byKey(const Key('plan-sraf-presPlan-1')), findsOneWidget);
+    expect(find.byKey(const Key('plan-sraf-posunutyZacatek-1')), findsNothing);
+    expect(find.text('přes plán +10 h'), findsOneWidget);
+    final lakovna = tester.getRect(
+      find.byKey(const Key('plan-pruh-ZK-26-0001-1')),
+    );
+    expect(lakovna.width, closeTo(den * (2 + doTed) - 4, 2));
+    final presPlan = tester.getRect(
+      find.byKey(const Key('plan-sraf-presPlan-1')),
+    );
+    expect(presPlan.width, closeTo(den * doTed, 2));
+    expect(presPlan.right, closeTo(lakovna.right, 1));
+    // Montáž měla začít v úterý: šrafa od úterka do teď s čipem.
     expect(find.byKey(const Key('plan-nezahajeno-2')), findsOneWidget);
-    expect(find.byKey(const Key('plan-sraf-zleva-2')), findsOneWidget);
-    expect(find.byKey(const Key('plan-sraf-zprava-2')), findsNothing);
-    final sraf = tester.getRect(find.byKey(const Key('plan-sraf-zleva-2')));
-    expect(sraf.width, closeTo(montaz.width / 4, 4));
+    expect(find.text('nezahájeno · 1 den po plánu'), findsOneWidget);
+    final nezahajeno = tester.getRect(
+      find.byKey(const Key('plan-sraf-nezahajeno-2')),
+    );
+    expect(nezahajeno.left, closeTo(montaz.left, 1));
+    expect(nezahajeno.width, closeTo(den * (1 + doTed) - 4, 2));
+    // Čára teď v hlavičce i v řádku.
+    expect(find.byKey(const Key('plan-ted')), findsOneWidget);
+    final ted = tester.getRect(find.byKey(const Key('plan-ted-ZK-26-0001')));
+    expect(ted.center.dx, closeTo(nezahajeno.right, 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hotový úkon: zelený, pozdní začátek a čas navíc šedě', (
+    tester,
+  ) async {
+    await spust(
+      tester,
+      zakazky: [
+        buildOrderDto(
+          utvar: '11215',
+          canPlanBodyshop: true,
+          statusCode: 'montaz',
+          status: 'MONTÁŽ',
+          bodyshopPlan: plan(
+            '2026-10-12',
+            '2026-10-16',
+            ukony: [
+              ukon(1, '2026-10-12', '2026-10-13', typ: 'demontaz'),
+              ukon(2, '2026-10-14', '2026-10-16', typ: 'montaz'),
+            ],
+          ),
+        ).copyWith(
+          statusHistory: [
+            {
+              'id': 's2',
+              'code': 'montaz',
+              'label': 'MONTÁŽ',
+              'author': 'Jan',
+              'createdAt': '2026-10-14T04:00:00',
+              'taskId': '2',
+            },
+            // Demontáž: začala v úterý, hotová ve středu ve 4:00.
+            {
+              'id': 's1',
+              'code': 'demontaz',
+              'label': 'DEMONTÁŽ',
+              'author': 'Jan',
+              'createdAt': '2026-10-13T08:00:00',
+              'finishedAt': '2026-10-14T04:00:00',
+              'taskId': '1',
+            },
+          ],
+        ),
+      ],
+    );
+    await otevriPlanovac(tester);
+    final zleva = find.byKey(const Key('plan-sraf-posunutyZacatek-1'));
+    final zprava = find.byKey(const Key('plan-sraf-zpozdeni-1'));
+    expect(zleva, findsOneWidget);
+    expect(zprava, findsOneWidget);
+    expect(find.text('plán od Po'), findsOneWidget);
+    expect(find.text('+4 h'), findsOneWidget);
+    // Bez červených a jantarových štítků - je to historie.
+    expect(find.byKey(const Key('plan-pozde-1')), findsNothing);
+    expect(find.byKey(const Key('plan-nezahajeno-1')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

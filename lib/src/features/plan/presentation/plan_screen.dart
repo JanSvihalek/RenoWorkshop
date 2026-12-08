@@ -396,7 +396,7 @@ class _Obsah extends ConsumerWidget {
       polozky,
       dny.first,
       dny.last,
-      dnes: ref.watch(dnesProvider),
+      dnes: ref.watch(tedProvider),
     );
     // Z celé pobočky - vytížení dílny na filtru nezávisí.
     final zatez = vytizeniDilen(vsechny);
@@ -547,7 +547,7 @@ class _Osa extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final razeni = ref.watch(planRazeniProvider);
-    final dnesek = ref.watch(dnesProvider);
+    final dnesek = ref.watch(tedProvider);
     // Pořadí dílenských stavů pro řazení - výchozí číselník, kroky
     // klempírny v něm jdou za sebou.
     final poradiStavu =
@@ -630,51 +630,95 @@ class _ZahlaviDnu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final dnes = ref.watch(dnesProvider);
+    final ted = ref.watch(tedProvider);
+    final xTed = dny.any((d) => _jeDnes(d, ted))
+        ? levy + _xCasuVOse(dny, sirky, ted)
+        : null;
     final styl = AppTextStyles.metaSmall.copyWith(
       fontWeight: FontWeight.w700,
       color: palette.text,
     );
 
+    final radek = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: levy,
+            child: Padding(
+              padding: const EdgeInsets.all(Insets.base),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _RazeniVHlavicce(styl: styl),
+                  Text(
+                    'Vytížení K · P · L · celkem',
+                    style: AppTextStyles.metaSmall.copyWith(
+                      color: palette.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          for (final (i, d) in dny.indexed)
+            _HlavickaDne(
+              key: Key('plan-hlavicka-${d.day}'),
+              den: d,
+              dny: dny,
+              sirka: sirky[i],
+              dnes: _jeDnes(d, dnes),
+              novyTyden: i > 0 && i % 7 == 0,
+              vytizeni: vytizeniDne(zatez[d], kapacity[d]),
+            ),
+        ],
+      ),
+    );
     return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: palette.hairline)),
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: levy,
-              child: Padding(
-                padding: const EdgeInsets.all(Insets.base),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _RazeniVHlavicce(styl: styl),
-                    Text(
-                      'Vytížení K · P · L · celkem',
-                      style: AppTextStyles.metaSmall.copyWith(
-                        color: palette.muted,
+      child: xTed == null
+          ? radek
+          : Stack(
+              clipBehavior: Clip.none,
+              children: [
+                radek,
+                // Čára „teď“ navazuje na čáru v řádcích, štítek dole.
+                Positioned(
+                  left: xTed - 0.75,
+                  width: 1.5,
+                  top: 0,
+                  bottom: 0,
+                  child: IgnorePointer(child: ColoredBox(color: palette.text)),
+                ),
+                Positioned(
+                  left: xTed - 14,
+                  width: 28,
+                  bottom: 3,
+                  child: IgnorePointer(
+                    child: Container(
+                      key: const Key('plan-ted'),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(vertical: 1),
+                      decoration: BoxDecoration(
+                        color: palette.text,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        'teď',
+                        style: AppTextStyles.metaSmall.copyWith(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.card,
+                        ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            for (final (i, d) in dny.indexed)
-              _HlavickaDne(
-                key: Key('plan-hlavicka-${d.day}'),
-                den: d,
-                dny: dny,
-                sirka: sirky[i],
-                dnes: _jeDnes(d, dnes),
-                novyTyden: i > 0 && i % 7 == 0,
-                vytizeni: vytizeniDne(zatez[d], kapacity[d]),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -1302,6 +1346,41 @@ class _Legenda extends StatelessWidget {
               ),
             ],
           ),
+        for (final (druh, nazev) in const [
+          (DruhSrafy.posunutyZacatek, 'Posunutý začátek'),
+          (DruhSrafy.presPlan, 'Přes plán / nezahájeno včas'),
+        ])
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 20,
+                height: 11,
+                child: _SrafaPruhu(
+                  druh: druh,
+                  popisek: null,
+                  vlevoOble: false,
+                  vpravoOble: false,
+                ),
+              ),
+              const SizedBox(width: Insets.xs),
+              Text(
+                nazev,
+                style: AppTextStyles.metaSmall.copyWith(color: palette.text),
+              ),
+            ],
+          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 1.5, height: 13, color: palette.text),
+            const SizedBox(width: Insets.xs),
+            Text(
+              'Teď',
+              style: AppTextStyles.metaSmall.copyWith(color: palette.text),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -1337,17 +1416,19 @@ class _Radek extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final dnes = ref.watch(dnesProvider);
+    final ted = ref.watch(tedProvider);
     final plan = polozka.plan;
     // Skutečnost proti plánu - prodloužení a šrafy (skutecnostUkonu).
     final skutecnost = {
       for (final u in plan?.ukony ?? const <UkonPlanu>[])
-        u.id: skutecnostUkonu(polozka, u, dnes),
+        u.id: skutecnostUkonu(polozka, u, ted),
     };
     final (:pruhy, :linek) = pruhyVOse(
       plan?.ukony ?? const [],
       dny,
-      konec: (u) => skutecnost[u.id]!.konec,
+      konec: (u) => skutecnost[u.id]!.posledniDen,
     );
+    double xCasu(DateTime t) => _xCasuVOse(dny, sirky, t);
     // Plán i dílenský stav mění, kdo u pobočky v plánovači plánuje. Detail
     // zakázky jen s právem k jejímu pořadači.
     final smi = ref.watch(smiPlanovatProvider(polozka.pobockaKod));
@@ -1600,18 +1681,22 @@ class _Radek extends ConsumerWidget {
                   Builder(
                     builder: (context) {
                       final s = skutecnost[p.ukon.id]!;
-                      final sirka = _delka(p.prvni, p.posledni + 1) - 8;
-                      // Levý okraj dne [i] v pruhu (pruh je o 4 px dovnitř).
-                      double xDne(int i) =>
-                          (_delka(p.prvni, i) - 4).clamp(0.0, sirka);
-                      final iDo = s.srafDo == null
-                          ? -1
-                          : dny.lastIndexWhere((d) => !d.isAfter(s.srafDo!));
-                      final iOd = s.srafOd == null
-                          ? -1
-                          : dny.indexWhere((d) => !d.isBefore(s.srafOd!));
+                      final konecOsy = DateTime(
+                        dny.last.year,
+                        dny.last.month,
+                        dny.last.day + 1,
+                      );
+                      final useknutyZleva = s.zacatek.isBefore(dny[p.prvni]);
+                      final useknutyZprava = s.konec.isAfter(konecOsy);
+                      // Konec v půlnoci (konec plánu) - mezera jako mezi
+                      // dny; konec teď / při dokončení přesně na čase.
+                      final vPulnoc = s.konec.hour == 0 && s.konec.minute == 0;
+                      final vlevo = xCasu(s.zacatek) + 4;
+                      final vpravo =
+                          xCasu(s.konec) - (vPulnoc || useknutyZprava ? 4 : 0);
+                      final sirka = math.max(vpravo - vlevo, 8.0);
                       return Positioned(
-                        left: _delka(0, p.prvni) + 4,
+                        left: vlevo,
                         width: sirka,
                         top: rozvrh.odsazeni + p.linka * rozvrh.krok,
                         height: rozvrh.pruh,
@@ -1621,19 +1706,39 @@ class _Radek extends ConsumerWidget {
                           ukon: p.ukon,
                           stav: stavPruhu(polozka, p.ukon),
                           stitek: s.stitek,
-                          srafZleva: iDo < p.prvni
-                              ? 0
-                              : xDne(math.min(iDo, p.posledni) + 1),
-                          srafZprava: iOd == -1 || iOd > p.posledni
-                              ? 0
-                              : sirka - xDne(iOd),
+                          sirka: sirka,
+                          srafy: [
+                            for (final sraf in s.srafy)
+                              (
+                                sraf: sraf,
+                                od: (xCasu(sraf.od) - vlevo).clamp(0.0, sirka),
+                                do_: (xCasu(sraf.do_) - vlevo).clamp(
+                                  0.0,
+                                  sirka,
+                                ),
+                              ),
+                          ],
                           podrobna: podrobna,
                           sKodem: podrobna && sirka >= _sirkaProKod,
-                          useknutyZleva: p.ukon.od.isBefore(dny[p.prvni]),
-                          useknutyZprava: s.konec.isAfter(dny[p.posledni]),
+                          useknutyZleva: useknutyZleva,
+                          useknutyZprava: useknutyZprava,
                         ),
                       );
                     },
+                  ),
+                // Čára „teď“ přes celý řádek.
+                if (dny.any((d) => _jeDnes(d, ted)))
+                  Positioned(
+                    left: xCasu(ted) - 0.75,
+                    width: 1.5,
+                    top: 0,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        key: Key('plan-ted-${polozka.zakazkaId}'),
+                        color: palette.text,
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -1644,7 +1749,25 @@ class _Radek extends ConsumerWidget {
   }
 }
 
-/// Úkon na ose v barvě podle stavu.
+/// Vodorovná poloha okamžiku [t] na ose dnů (bez levého sloupce) - den
+/// podle sloupce, hodina poměrně v něm (0-24 h). Mimo zobrazené dny na
+/// kraji.
+double _xCasuVOse(List<DateTime> dny, List<double> sirky, DateTime t) {
+  double delka(int od, int do_) =>
+      sirky.sublist(od, do_).fold(0.0, (soucet, s) => soucet + s);
+  final den = DateTime(t.year, t.month, t.day);
+  if (den.isBefore(dny.first)) return 0;
+  final i = dny.indexWhere((d) => _jeDnes(d, den));
+  if (i == -1) return delka(0, dny.length);
+  final podil = (t.difference(den).inMinutes / (24 * 60)).clamp(0.0, 1.0);
+  return delka(0, i) + sirky[i] * podil;
+}
+
+/// Šrafa s polohou v pruhu (px od levého okraje pruhu).
+typedef SrafaVPruhu = ({SrafaUkonu sraf, double od, double do_});
+
+/// Úkon na ose: pruh plánu v barvě podle stavu a šrafy tam, kde skutečnost
+/// s plánem nesedí ([skutecnostUkonu]) - v barvě podle významu, s popiskem.
 class _Pruh extends ConsumerWidget {
   const _Pruh({
     required this.polozka,
@@ -1653,9 +1776,9 @@ class _Pruh extends ConsumerWidget {
     required this.sKodem,
     required this.useknutyZleva,
     required this.useknutyZprava,
+    required this.sirka,
     this.stitek,
-    this.srafZleva = 0,
-    this.srafZprava = 0,
+    this.srafy = const [],
     this.smi = true,
     this.podrobna = true,
   });
@@ -1667,14 +1790,13 @@ class _Pruh extends ConsumerWidget {
   /// Podrobná hustota: kód laku a poznámka v pruhu, jinak typ a hodiny.
   final bool podrobna;
 
-  /// Nezahájeno / přes plán / začalo později ([skutecnostUkonu]) - na
-  /// pruhu krátce NEZAHÁJEN / PŘES PLÁN, celé znění v bublině.
+  /// Štítek kroku z průběhu opravy - čip (nezahájeno, začalo později)
+  /// a bublina.
   final StitekKroku? stitek;
+  final List<SrafaVPruhu> srafy;
 
-  /// Šrafovaná šířka zleva (začalo pozdě, nezahájeno) a zprava (běží nebo
-  /// čeká po konci plánu) v pixelech.
-  final double srafZleva;
-  final double srafZprava;
+  /// Šířka celého pruhu včetně šraf.
+  final double sirka;
 
   /// Kód laku se na pruh vejde (a jde o lakovnu - viz build).
   final bool sKodem;
@@ -1689,170 +1811,190 @@ class _Pruh extends ConsumerWidget {
     final barvy = _barvyPruhu(context, stav);
     final poznamka = ukon.poznamka.trim();
     final hotovo = stav == StavPruhu.hotovo;
-    // Měl začít a nezačal - NEZAHÁJEN; běží po konci plánu - PŘES PLÁN.
-    final nezahajeno = stav == StavPruhu.planovano && stitek != null;
-    final presPlan =
-        stav == StavPruhu.probiha && stitek?.uroven == UrovenStitku.cervena;
     const r = Radius.circular(8);
-    Widget sraf(String strana) => IgnorePointer(
-      child: CustomPaint(
-        key: Key('plan-sraf-$strana-${ukon.id}'),
-        painter: _Sraf(
-          pozadi: context.palette.card,
-          cara: barvy.okraj.withValues(alpha: 0.55),
-        ),
-      ),
-    );
+    // Plný pruh plánu je mezi šrafou vlevo a šrafou vpravo.
+    var levy = 0.0;
+    var pravy = sirka;
+    for (final s in srafy) {
+      if (s.sraf.vlevo) {
+        levy = math.max(levy, s.do_);
+      } else {
+        pravy = math.min(pravy, s.od);
+      }
+    }
+    final nezahajeno = srafy.any((s) => s.sraf.druh == DruhSrafy.nezahajeno);
+    final zacaloPozde =
+        stav == StavPruhu.probiha && stitek?.uroven == UrovenStitku.jantarova;
+    // Text úkonu v plném pruhu; u nezahájeného v šrafě (až po teď).
+    final obsahOd = nezahajeno ? 0.0 : levy;
+    final obsahDo = nezahajeno ? levy : pravy;
 
-    final pruh = Material(
-      color: barvy.pozadi,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: barvy.okraj),
-        borderRadius: BorderRadius.horizontal(
-          left: useknutyZleva ? Radius.zero : r,
-          right: useknutyZprava ? Radius.zero : r,
+    final obsah = Row(
+      children: [
+        if (hotovo)
+          Icon(Icons.check_circle_rounded, size: 15, color: barvy.text)
+        else
+          Container(
+            width: 11,
+            height: 11,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: stav == StavPruhu.probiha ? barvy.okraj : null,
+              border: Border.all(
+                color: stav == StavPruhu.planovano
+                    ? context.palette.muted
+                    : barvy.okraj,
+                width: 1.5,
+              ),
+            ),
+          ),
+        const SizedBox(width: Insets.xs),
+        // Kód laku jen na lakovně - jinde by překážel názvu úkonu.
+        if (polozka.kodLaku case final kod?
+            when sKodem && ukon.typ.jeLakovna) ...[
+          // Na krátkém pruhu se raději zmenší, než aby přetekl.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: KodLaku(kod: kod, naPruhu: true),
+            ),
+          ),
+          const SizedBox(width: Insets.sm),
+        ],
+        Expanded(
+          child: Text(
+            poznamka.isEmpty || !podrobna
+                ? ukon.typ.nazev
+                : '${ukon.typ.nazev} · $poznamka',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.metaSmall.copyWith(
+              fontSize: podrobna ? null : 11.5,
+              color: barvy.text,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
-      ),
-      // Šrafy pod textem - dny bez práce proti plánu.
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (srafZleva > 0)
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: srafZleva,
-              child: sraf('zleva'),
+        if (ukon.aw case final aw? when !podrobna && !nezahajeno) ...[
+          const SizedBox(width: Insets.xs),
+          Text(
+            '${hodinyText(aw / awZaHodinu)} h',
+            key: Key('plan-delka-${ukon.id}'),
+            style: AppTextStyles.metaSmall.copyWith(
+              fontSize: 10.5,
+              color: barvy.text.withValues(alpha: 0.75),
             ),
-          if (srafZprava > 0)
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              width: srafZprava,
-              child: sraf('zprava'),
-            ),
-          InkWell(
-            key: Key('plan-pruh-${polozka.zakazkaId}-${ukon.id}'),
-            onTap: smi
-                ? () => naplanovatKlempirnu(
-                    context,
-                    ref,
-                    zakazkaId: polozka.zakazkaId,
-                    spz: polozka.spz,
-                    plan: polozka.plan,
-                    ukon: ukon,
-                    barva: polozka.barva,
-                    zakazka: polozka.zakazka,
-                  )
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Insets.sm),
-              child: Row(
-                children: [
-                  if (hotovo)
-                    Icon(
-                      Icons.check_circle_rounded,
-                      size: 15,
-                      color: barvy.text,
-                    )
-                  else
-                    Container(
-                      width: 11,
-                      height: 11,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: stav == StavPruhu.probiha ? barvy.okraj : null,
-                        border: Border.all(
-                          color: stav == StavPruhu.planovano
-                              ? context.palette.muted
-                              : barvy.okraj,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(width: Insets.xs),
-                  // Kód laku jen na lakovně - jinde by překážel názvu úkonu.
-                  if (polozka.kodLaku case final kod?
-                      when sKodem && ukon.typ.jeLakovna) ...[
-                    // Na krátkém pruhu se raději zmenší, než aby přetekl.
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: KodLaku(kod: kod, naPruhu: true),
-                      ),
-                    ),
-                    const SizedBox(width: Insets.sm),
-                  ],
-                  Expanded(
-                    child: Text(
-                      poznamka.isEmpty || !podrobna
-                          ? ukon.typ.nazev
-                          : '${ukon.typ.nazev} · $poznamka',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.metaSmall.copyWith(
-                        fontSize: podrobna ? null : 11.5,
-                        color: barvy.text,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (ukon.aw case final aw? when !podrobna) ...[
-                    const SizedBox(width: Insets.xs),
-                    Text(
-                      '${hodinyText(aw / awZaHodinu)} h',
-                      key: Key('plan-delka-${ukon.id}'),
-                      style: AppTextStyles.metaSmall.copyWith(
-                        fontSize: 10.5,
-                        color: barvy.text.withValues(alpha: 0.75),
-                      ),
-                    ),
-                  ],
-                  if (nezahajeno || presPlan) ...[
-                    const SizedBox(width: Insets.xs),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: StitekNezahajen(
-                          key: Key(
-                            nezahajeno
-                                ? 'plan-nezahajeno-${ukon.id}'
-                                : 'plan-pres-plan-${ukon.id}',
-                          ),
-                          naPruhu: true,
-                          text: nezahajeno ? 'NEZAHÁJEN' : 'PŘES PLÁN',
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (ukon.aw == null && !hotovo) ...[
-                    const SizedBox(width: Insets.xs),
-                    // Na krátkém pruhu se raději zkrátí.
-                    Flexible(
-                      child: Text(
-                        'doplnit AW',
-                        key: Key('plan-bez-aw-${ukon.id}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.metaSmall.copyWith(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFFC98200),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+          ),
+        ],
+        if (stitek case final s? when nezahajeno || zacaloPozde) ...[
+          const SizedBox(width: Insets.xs),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: _CipPruhu(
+                key: Key(
+                  nezahajeno
+                      ? 'plan-nezahajeno-${ukon.id}'
+                      : 'plan-pozde-${ukon.id}',
+                ),
+                text: s.text,
+                cervena: nezahajeno,
               ),
             ),
           ),
         ],
-      ),
+        if (ukon.aw == null && !hotovo) ...[
+          const SizedBox(width: Insets.xs),
+          // Na krátkém pruhu se raději zkrátí.
+          Flexible(
+            child: Text(
+              'doplnit AW',
+              key: Key('plan-bez-aw-${ukon.id}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.metaSmall.copyWith(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFFC98200),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    final pruh = Stack(
+      children: [
+        if (pravy - levy > 0.5)
+          Positioned(
+            left: levy,
+            width: pravy - levy,
+            top: 0,
+            bottom: 0,
+            child: Container(
+              decoration: BoxDecoration(
+                color: barvy.pozadi,
+                border: Border.all(color: barvy.okraj),
+                borderRadius: BorderRadius.horizontal(
+                  left: levy > 0 || useknutyZleva ? Radius.zero : r,
+                  right: pravy < sirka || useknutyZprava ? Radius.zero : r,
+                ),
+              ),
+            ),
+          ),
+        for (final s in srafy)
+          if (s.do_ - s.od > 0.5)
+            Positioned(
+              left: s.od,
+              width: s.do_ - s.od,
+              top: 0,
+              bottom: 0,
+              child: _SrafaPruhu(
+                key: Key('plan-sraf-${s.sraf.druh.name}-${ukon.id}'),
+                druh: s.sraf.druh,
+                historie: s.sraf.historie,
+                popisek: s.sraf.popisek,
+                vlevoOble: s.od <= 0 && !useknutyZleva,
+                vpravoOble: s.do_ >= sirka && !useknutyZprava,
+              ),
+            ),
+        if (obsahDo - obsahOd >= 24)
+          Positioned(
+            left: obsahOd,
+            width: obsahDo - obsahOd,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Insets.sm),
+                child: obsah,
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: Key('plan-pruh-${polozka.zakazkaId}-${ukon.id}'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: smi
+                  ? () => naplanovatKlempirnu(
+                      context,
+                      ref,
+                      zakazkaId: polozka.zakazkaId,
+                      spz: polozka.spz,
+                      plan: polozka.plan,
+                      ukon: ukon,
+                      barva: polozka.barva,
+                      zakazka: polozka.zakazka,
+                    )
+                  : null,
+            ),
+          ),
+        ),
+      ],
     );
     final bublina = switch (stitek) {
       null => null,
@@ -1864,7 +2006,143 @@ class _Pruh extends ConsumerWidget {
   }
 }
 
-/// Šrafa na pruhu: světlý podklad a šikmé čáry v barvě okraje úkonu.
+/// Barvy šrafy podle významu - jantarová posunutý začátek, červená přes
+/// plán / nezahájeno včas, šedá zpoždění hotového (historie).
+({Color cara, Color pozadi, Color text}) _barvySrafy(
+  BuildContext context,
+  DruhSrafy druh, {
+  bool historie = false,
+}) {
+  final tmavy = context.isDarkMode;
+  final palette = context.palette;
+  if (historie) {
+    return (cara: palette.muted, pozadi: palette.card, text: palette.muted);
+  }
+  return switch (druh) {
+    DruhSrafy.posunutyZacatek => (
+      cara: const Color(0xFFE8A93A),
+      pozadi: tmavy ? const Color(0xFF3A2E14) : const Color(0xFFFFF7E8),
+      text: tmavy ? const Color(0xFFF5C26B) : const Color(0xFF8A5300),
+    ),
+    DruhSrafy.presPlan || DruhSrafy.nezahajeno => (
+      cara: tmavy ? const Color(0xFFFF7A7A) : const Color(0xFFE0443A),
+      pozadi: tmavy ? const Color(0xFF3A1A1A) : const Color(0xFFFFF1F0),
+      text: tmavy ? const Color(0xFFFFB4AB) : const Color(0xFFB42318),
+    ),
+    DruhSrafy.zpozdeni => (
+      cara: palette.muted,
+      pozadi: palette.card,
+      text: palette.muted,
+    ),
+  };
+}
+
+/// Šrafovaný úsek pruhu s popiskem uprostřed („plán od Po“, „+4 h“).
+class _SrafaPruhu extends StatelessWidget {
+  const _SrafaPruhu({
+    super.key,
+    required this.druh,
+    required this.popisek,
+    required this.vlevoOble,
+    required this.vpravoOble,
+    this.historie = false,
+  });
+
+  final DruhSrafy druh;
+  final bool historie;
+  final String? popisek;
+  final bool vlevoOble;
+  final bool vpravoOble;
+
+  @override
+  Widget build(BuildContext context) {
+    final barvy = _barvySrafy(context, druh, historie: historie);
+    const r = Radius.circular(8);
+    final zaobleni = BorderRadius.horizontal(
+      left: vlevoOble ? r : Radius.zero,
+      right: vpravoOble ? r : Radius.zero,
+    );
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: barvy.cara),
+        borderRadius: zaobleni,
+      ),
+      child: ClipRRect(
+        borderRadius: zaobleni,
+        child: CustomPaint(
+          painter: _Sraf(
+            pozadi: barvy.pozadi,
+            cara: barvy.cara.withValues(alpha: 0.6),
+          ),
+          child: popisek == null
+              ? const SizedBox.expand()
+              : Center(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: barvy.pozadi,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      popisek!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.metaSmall.copyWith(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: barvy.text,
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Čip na pruhu - červené „nezahájeno · 1 den po plánu“, jantarové
+/// „začalo o 1 den později“. Barvy jako štítky v průběhu opravy.
+class _CipPruhu extends StatelessWidget {
+  const _CipPruhu({super.key, required this.text, required this.cervena});
+
+  final String text;
+  final bool cervena;
+
+  @override
+  Widget build(BuildContext context) {
+    final tmavy = context.isDarkMode;
+    final (pozadi, barva) = cervena
+        ? tmavy
+              ? (const Color(0xFF4A1C1C), const Color(0xFFFFB4AB))
+              : (const Color(0xFFFDE8E8), const Color(0xFFB42318))
+        : tmavy
+        ? (const Color(0xFF4A3A14), const Color(0xFFFFE7BA))
+        : (const Color(0xFFFFE7BA), const Color(0xFF6B4300));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: pozadi,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        style: AppTextStyles.metaSmall.copyWith(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: barva,
+        ),
+      ),
+    );
+  }
+}
+
+/// Šrafa: světlý podklad a šikmé čáry.
 class _Sraf extends CustomPainter {
   const _Sraf({required this.pozadi, required this.cara});
 
