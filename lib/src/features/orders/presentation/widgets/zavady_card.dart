@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/utils/date_formats.dart';
+import '../../../../core/widgets/rozbalitelny_text.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/prani_zakaznika.dart';
 import '../../domain/entities/service_order.dart';
@@ -311,7 +312,9 @@ class _RadekUkonu extends ConsumerWidget {
                           runSpacing: 2,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            SelectableText(
+                            // Starší závada bez popisu má jako titulek celý
+                            // text - i ten se po čtyřech řádcích sbalí.
+                            RozbalitelnyText(
                               titulek,
                               style: AppTextStyles.cardBody.copyWith(
                                 color: palette.text,
@@ -327,7 +330,7 @@ class _RadekUkonu extends ConsumerWidget {
                             poznamka.isNotEmpty &&
                             poznamka != nazev) ...[
                           const SizedBox(height: 2),
-                          SelectableText(
+                          RozbalitelnyText(
                             poznamka,
                             style: AppTextStyles.metaSmall.copyWith(
                               color: palette.muted,
