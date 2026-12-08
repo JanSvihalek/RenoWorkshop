@@ -11,6 +11,7 @@ import '../../../settings/domain/entities/nastaveni.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../domain/entities/service_order.dart';
 import 'nova_zmena.dart';
+import 'stitek_stavu.dart';
 
 /// Sloupec tabulky zakázek. Text i barva se berou ze zakázky, ať jde
 /// sloupec přidat na jednom místě.
@@ -584,6 +585,19 @@ class _Radek extends StatelessWidget {
     SloupecZakazek sloupec,
     AppPalette palette,
   ) {
+    // Stav dílna: probíhá s tečkou, dokončený s fajfkou (StitekStavu).
+    if (sloupec.klic == 'dilna') {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: _sKrouzkem(
+          sloupec,
+          StitekStavu(
+            zakazka: zakazka,
+            barva: context.isDarkMode ? AppColors.accent : AppColors.primary,
+          ),
+        ),
+      );
+    }
     return switch (sloupec.stitek?.call(context, zakazka)) {
       final stitek? => Align(
         alignment: Alignment.centerLeft,

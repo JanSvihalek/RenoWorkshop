@@ -14,8 +14,8 @@ import '../../orders/domain/entities/service_order.dart';
 import '../../orders/domain/repositories/service_order_repository.dart';
 import '../../orders/presentation/controllers/orders_providers.dart';
 import '../../orders/presentation/widgets/filtr_lista.dart' show FiltrVyberVice;
-import '../../orders/presentation/widgets/order_status_visuals.dart';
 import '../../orders/presentation/widgets/pridat_stav_sheet.dart';
+import '../../orders/presentation/widgets/stitek_stavu.dart';
 import '../domain/prehled_planu.dart';
 import '../../orders/domain/entities/plan_klempirny.dart';
 import '../../uzivatele/presentation/admin_screen.dart';
@@ -2095,21 +2095,10 @@ class _StavDilny extends ConsumerWidget {
       child: Row(
         children: [
           Flexible(
-            child: Container(
+            child: StitekStavu(
+              zakazka: zakazka,
+              fontSize: 10.5,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: stav?.barva(context) ?? AppColors.pickedUpGrey,
-                borderRadius: BorderRadius.circular(Radii.badge),
-              ),
-              child: Text(
-                stav?.nazev ?? 'Bez stavu',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.badge.copyWith(
-                  fontSize: 10.5,
-                  color: Colors.white,
-                ),
-              ),
             ),
           ),
           if (stav?.poznamka case final poznamka? when !jenZnacka) ...[

@@ -51,10 +51,22 @@ void main() {
                   licensePlate: '2BK 9485',
                   customerName: 'Petr Novák',
                 ),
+                // Poslední stav dokončen, další nezahájen.
                 buildOrderDto(
                   id: 'ZK-26-0002',
                   licensePlate: '8AB 4721',
                   customerName: 'MIFAL SE',
+                ).copyWith(
+                  statusHistory: [
+                    {
+                      'id': 's1',
+                      'code': 'klempirna',
+                      'label': 'Klempířské práce',
+                      'author': 'Jan',
+                      'createdAt': '2026-08-28T10:00:00',
+                      'finishedAt': '2026-08-28T14:00:00',
+                    },
+                  ],
                 ),
               ],
               archiv: [
@@ -184,6 +196,24 @@ void main() {
 
     // Dřív tah po řádcích tabulky obnovu vůbec nespustil.
     expect(zdroj.pocetNacteni, greaterThan(predObnovou));
+  });
+
+  testWidgets('stav dílna: probíhá s tečkou, dokončený světle s fajfkou', (
+    tester,
+  ) async {
+    await spust(
+      tester,
+      nastaveni: const Nastaveni(zobrazeniZakazek: ZobrazeniZakazek.tabulka),
+    );
+    expect(find.byKey(const Key('stitek-stavu-probiha')), findsOneWidget);
+    expect(find.byKey(const Key('stitek-stavu-dokonceny')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('stitek-stavu-dokonceny')),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('filtr platí i v tabulce', (tester) async {
