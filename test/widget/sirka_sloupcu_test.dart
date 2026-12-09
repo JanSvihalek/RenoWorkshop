@@ -90,4 +90,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(sirky(), isEmpty);
   });
+
+  testWidgets('tablet: Nastavení ve dvou zhruba stejně vysokých sloupcích', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1180, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            PlaceholderAuthRepository(
+              ssoDelay: Duration.zero,
+              biometricDelay: Duration.zero,
+            ),
+          ),
+          serviceOrderDataSourceProvider.overrideWithValue(
+            FakeServiceOrderDataSource([buildOrderDto(id: 'ZK-26-0001')]),
+          ),
+        ],
+        child: const RenoWorkshopApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Přihlásit se přes Microsoft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nastavení').first);
+    await tester.pumpAndSettle();
+
+    final obrazovka = tester.getRect(find.byType(SettingsScreen));
+    final stred = obrazovka.center.dx;
+    // Vlevo zařízení, fotky a o aplikaci, vpravo seznam zakázek.
+    expect(tester.getCenter(find.text('O APLIKACI')).dx, lessThan(stred));
+    expect(tester.getCenter(find.text('Pořadač')).dx, greaterThan(stred));
+    expect(
+      tester.getCenter(find.byKey(const Key('sloupec-sirka-model'))).dx,
+      greaterThan(stred),
+    );
+  });
 }

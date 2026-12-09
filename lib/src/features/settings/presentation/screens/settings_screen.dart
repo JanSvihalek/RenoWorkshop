@@ -39,8 +39,22 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
 
-    const vlevo = [_VzhledASpusteni(), _SkenerAFotoaparat()];
-    const vpravo = [
+    // Sloupce na tabletu zhruba stejně vysoké (Jan 9. 12. 2026): dřív
+    // byly vlevo jen dvě skupiny a pod nimi prázdno. Vpravo seznam
+    // zakázek (filtr, změny, dlouhé sloupce tabulky), vlevo zařízení,
+    // fotky, kampaně a o aplikaci. Na telefonu pod sebou ve stejném pořadí
+    // jako dřív.
+    const vlevo = [
+      _VzhledASpusteni(),
+      _SkenerAFotoaparat(),
+      _Fotodokumentace(),
+      _KampanePodleStari(),
+      _OAplikaci(),
+    ];
+    const vpravo = [_VychoziFiltr(), _ZmenyZakazek(), _SloupceTabulky()];
+    const naTelefonu = [
+      _VzhledASpusteni(),
+      _SkenerAFotoaparat(),
       _VychoziFiltr(),
       _ZmenyZakazek(),
       _SloupceTabulky(),
@@ -64,10 +78,7 @@ class SettingsScreen extends ConsumerWidget {
                   Insets.giant,
                 );
                 if (constraints.maxWidth < sirkaProDvaSloupce) {
-                  return ListView(
-                    padding: odsazeni,
-                    children: const [...vlevo, ...vpravo],
-                  );
+                  return ListView(padding: odsazeni, children: naTelefonu);
                 }
                 return SingleChildScrollView(
                   padding: odsazeni,
