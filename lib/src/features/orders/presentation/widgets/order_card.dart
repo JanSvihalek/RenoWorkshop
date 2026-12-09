@@ -377,24 +377,33 @@ class _RamecekStavu extends StatelessWidget {
     final plan = order.planKlempirny;
     final barvaNazvu = stav == null ? palette.muted : palette.text;
     // Probíhající stav (bez Dokončit) má modrou pulzující tečku jako
-    // probíhající krok v detailu; dokončený zelenou, bez stavu šedou.
+    // probíhající krok v detailu; dokončený (další nezahájen) zelenou
+    // fajfku jako ve štítku stavu, bez stavu šedou tečku.
     final probiha = stav != null && zahajeni?.dokonceno == null;
-    final barvaTecky = stav == null
-        ? palette.muted
-        : probiha
-        ? AppColors.accent
-        : AppColors.readyGreen;
-    final tecka = Container(
-      key: Key(probiha ? 'karta-stav-probiha' : 'karta-stav-tecka'),
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(color: barvaTecky, shape: BoxShape.circle),
-    );
-    final kdy = zahajeni?.zadano;
+    final dokonceno = stav != null && !probiha;
+    final tecka = dokonceno
+        ? const Icon(
+            key: Key('karta-stav-dokonceno'),
+            Icons.check_rounded,
+            size: 14,
+            color: AppColors.readyGreen,
+          )
+        : Container(
+            key: Key(probiha ? 'karta-stav-probiha' : 'karta-stav-tecka'),
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: probiha ? AppColors.accent : palette.muted,
+              shape: BoxShape.circle,
+            ),
+          );
+    // Dokončený stav: kdy a kdo ho dokončil, jinak kdy a kdo zahájil.
+    final kdy = dokonceno ? zahajeni?.dokonceno : zahajeni?.zadano;
     final kdyAKdo = [
       if (kdy != null)
-        'zahájeno ${AppDateFormat.dayMonthSmart(kdy)} ${AppDateFormat.time(kdy)}',
-      ?zahajeni?.autor,
+        '${dokonceno ? 'dokončeno' : 'zahájeno'} '
+            '${AppDateFormat.dayMonthSmart(kdy)} ${AppDateFormat.time(kdy)}',
+      ?(dokonceno ? zahajeni?.dokoncil : zahajeni?.autor),
     ].join(' · ');
 
     return Container(

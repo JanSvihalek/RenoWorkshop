@@ -189,4 +189,47 @@ void main() {
     expect(find.byKey(const Key('karta-termin')), findsOneWidget);
     expect(find.text('přij. 4. 3.'), findsOneWidget);
   });
+
+  testWidgets(
+    'karta: dokončený stav (další nezahájen) má fajfku a čas dokončení',
+    (tester) async {
+      final zakazka = ServiceOrder(
+        id: 'Z1212608412',
+        licensePlate: '2BK9485',
+        model: 'BMW - 320d',
+        customerName: 'RENOCAR, a.s.',
+        stav: const DilenskyStav(kod: 'klempirna', nazev: 'Klempířské práce'),
+        historieStavu: [
+          DilenskyStav(
+            kod: 'klempirna',
+            nazev: 'Klempířské práce',
+            autor: 'Petr Kříž',
+            zadano: DateTime(2026, 3, 5, 9, 30),
+            dokonceno: DateTime(2026, 3, 5, 14),
+            dokoncil: 'Eva Malá',
+          ),
+        ],
+        vin: 'WBAJN51070G980042',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: OrderCard(order: zakazka, onTap: () {}),
+          ),
+        ),
+      );
+
+      // Stejně jako štítek stavu: zelená fajfka, žádná tečka.
+      expect(find.byKey(const Key('karta-stav-dokonceno')), findsOneWidget);
+      expect(find.byKey(const Key('karta-stav-probiha')), findsNothing);
+      expect(find.byKey(const Key('karta-stav-tecka')), findsNothing);
+      // Pod ním kdy a kdo ho dokončil, ne zahájil.
+      expect(
+        tester.widget<Text>(find.byKey(const Key('karta-stav-kdo'))).data,
+        'dokončeno 5. 3. 14:00 · Eva Malá',
+      );
+    },
+  );
 }
