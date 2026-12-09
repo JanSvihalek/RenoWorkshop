@@ -64,4 +64,50 @@ void main() {
     expect(stredSpouste(tester).dx, lessThan(180));
     semantika.dispose();
   });
+
+  testWidgets('nahoře je vidět, že jde načíst i QR kód zakázky', (
+    tester,
+  ) async {
+    await otevri(tester, UmisteniSpouste.dole);
+    expect(
+      find.text('Naskenujte SPZ, VIN nebo QR kód zakázky'),
+      findsOneWidget,
+    );
+  });
+
+  group('rámeček', () {
+    Future<void> ramecek(WidgetTester tester, {String? otevira}) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              backgroundColor: Colors.black,
+              body: RamecekNahledu(
+                ramecek: const Rect.fromLTWH(40, 200, 300, 120),
+                napoveda: 'Namiřte na SPZ nebo QR kód. VIN vyfoťte spouští.',
+                ukazNapovedu: true,
+                otevira: otevira,
+                onTahni: (_, _) {},
+              ),
+            ),
+          ),
+        );
+
+    testWidgets('při míření modrý s nápovědou', (tester) async {
+      await ramecek(tester);
+      expect(find.byKey(const Key('skener-ramecek')), findsOneWidget);
+      expect(find.byKey(const Key('napoveda-skeneru')), findsOneWidget);
+      expect(find.byKey(const Key('skener-otevira')), findsNothing);
+    });
+
+    testWidgets('QR zakázky: zelený a číslo, která se otevírá', (tester) async {
+      await ramecek(tester, otevira: 'Z2212610259');
+      expect(find.byKey(const Key('skener-ramecek-qr')), findsOneWidget);
+      expect(find.text('Zakázka Z2212610259 · otevírám…'), findsOneWidget);
+      expect(find.byKey(const Key('napoveda-skeneru')), findsNothing);
+      expect(
+        find.text('Táhněte za strany rámečku, dvojklik ho vrátí zpět'),
+        findsNothing,
+      );
+    });
+  });
 }

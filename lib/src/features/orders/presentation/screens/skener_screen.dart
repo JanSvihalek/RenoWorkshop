@@ -71,6 +71,10 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
   final _potvrzeni = PotvrzeniSpz();
   bool _zpracovavaSnimek = false;
   bool _nalezeno = false;
+
+  /// Číslo zakázky z QR od kolegy, která se právě otevírá - rámeček na
+  /// chvilku zezelená (Jan 9. 12. 2026).
+  String? _otevira;
   DateTime _posledniSnimek = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Jak často se čte snímek. Častěji to nemá smysl - čtení trvá kolem
@@ -235,7 +239,19 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
     await _zastavCteni();
     // Technik se nedívá na displej, ale na SPZ - ať ví, že je hotovo.
     await HapticFeedback.mediumImpact();
-    if (mounted) widget.onNalezeno(spz);
+    if (mounted) await _predej(spz);
+  }
+
+  /// Předá nalezený kód dál. QR zakázky od kolegy otevře rovnou detail,
+  /// tak se předtím na chvilku ukáže zelený rámeček s číslem zakázky - ať
+  /// je jasné, že se načetl kód zakázky a nehledá se.
+  Future<void> _predej(KodVozidla kod, {bool zavibruj = false}) async {
+    if (kod.druh == DruhKodu.zakazka) {
+      setState(() => _otevira = kod.hodnota);
+      if (zavibruj) await HapticFeedback.mediumImpact();
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+    }
+    if (mounted) widget.onNalezeno(kod);
   }
 
   Future<void> _prepniSvetlo() async {
@@ -347,7 +363,7 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
         return;
       }
       _nalezeno = true;
-      widget.onNalezeno(vybrany);
+      await _predej(vybrany, zavibruj: true);
     } catch (chyba) {
       if (!mounted) return;
       _pokracujVeCteni();
@@ -448,14 +464,15 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
                     behavior: HitTestBehavior.opaque,
                     onScaleUpdate: _menRamecek,
                     onDoubleTap: _vratRamecek,
-                    child: _Ramecek(
+                    child: RamecekNahledu(
                       ramecek: ramecek.obdelnik,
                       napoveda: widget.jenObalky
                           ? 'Namiřte na QR kód obálky s klíčem'
                           : _samo
-                          ? 'Namiřte na SPZ, vyhledá se sama. VIN vyfoťte spouští.'
-                          : 'Namiřte na VIN nebo SPZ',
+                          ? 'Namiřte na SPZ nebo QR kód. VIN vyfoťte spouští.'
+                          : 'Namiřte na VIN, SPZ nebo QR kód',
                       ukazNapovedu: !_menilRamecek,
+                      otevira: _otevira,
                       onTahni: _tahniStranu,
                     ),
                   ),
@@ -469,6 +486,9 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
                   onVyfot: _vyfot,
                   onZpet: widget.onBack,
                   onRucne: widget.onRucne,
+                  titulek: widget.jenObalky
+                      ? 'Naskenujte QR kód obálky s klíčem'
+                      : 'Naskenujte SPZ, VIN nebo QR kód zakázky',
                 ),
               ],
             );
@@ -481,12 +501,16 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
 
 /// Rámeček, kam mířit. Okolí je ztmavené, ať je jasné, co se čte —
 /// a čte se doopravdy jen jeho obsah, snímek se na něj ořízne.
-class _Ramecek extends StatelessWidget {
-  const _Ramecek({
+/// Rámeček, do kterého se míří, s nápovědou pod ním.
+@visibleForTesting
+class RamecekNahledu extends StatelessWidget {
+  const RamecekNahledu({
+    super.key,
     required this.ramecek,
     required this.napoveda,
     required this.ukazNapovedu,
     required this.onTahni,
+    this.otevira,
   });
 
   final Rect ramecek;
@@ -500,9 +524,14 @@ class _Ramecek extends StatelessWidget {
 
   final void Function(StranaRamecku strana, Offset posun) onTahni;
 
+  /// Číslo zakázky z QR, která se otevírá: zelený rámeček a místo
+  /// nápovědy „Zakázka … · otevírám…“.
+  final String? otevira;
+
   @override
   Widget build(BuildContext context) {
     if (ramecek.isEmpty) return const SizedBox.shrink();
+    final otevira = this.otevira;
 
     final okraje = EdgeInsets.only(left: ramecek.left, top: ramecek.top);
     final tvar = BorderRadius.circular(Radii.button);
@@ -538,11 +567,21 @@ class _Ramecek extends StatelessWidget {
         ),
         Padding(
           padding: okraje,
-          child: Container(
+          child: AnimatedContainer(
+            key: Key(otevira == null ? 'skener-ramecek' : 'skener-ramecek-qr'),
+            duration: const Duration(milliseconds: 150),
             width: ramecek.width,
             height: ramecek.height,
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.accent, width: 2),
+              color: otevira == null
+                  ? null
+                  : AppColors.readyGreen.withValues(alpha: 0.18),
+              border: Border.all(
+                color: otevira == null
+                    ? AppColors.accent
+                    : AppColors.readyGreen,
+                width: otevira == null ? 2 : 3,
+              ),
               borderRadius: tvar,
             ),
           ),
@@ -575,13 +614,24 @@ class _Ramecek extends StatelessWidget {
           right: Insets.xl,
           child: Column(
             children: [
-              Text(
-                napoveda,
-                key: const Key('napoveda-skeneru'),
-                textAlign: TextAlign.center,
-                style: AppTextStyles.cardBody.copyWith(color: Colors.white),
-              ),
-              if (ukazNapovedu) ...[
+              if (otevira != null)
+                Text(
+                  'Zakázka $otevira · otevírám…',
+                  key: const Key('skener-otevira'),
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.cardBody.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                )
+              else
+                Text(
+                  napoveda,
+                  key: const Key('napoveda-skeneru'),
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.cardBody.copyWith(color: Colors.white),
+                ),
+              if (ukazNapovedu && otevira == null) ...[
                 const SizedBox(height: Insets.xs),
                 Text(
                   'Táhněte za strany rámečku, dvojklik ho vrátí zpět',
@@ -663,7 +713,11 @@ class _Ovladani extends StatelessWidget {
     required this.onVyfot,
     required this.onZpet,
     this.onRucne,
+    required this.titulek,
   });
+
+  /// Co se od technika čeká - velký text v pruhu nahoře.
+  final String titulek;
 
   final UmisteniSpouste umisteni;
   final bool svetlo;
@@ -736,8 +790,7 @@ class _Ovladani extends StatelessWidget {
                       const SizedBox(width: Insets.base),
                       Flexible(
                         child: Text(
-                          'Naskenujte SPZ nebo VIN vozidla pro vyhledání '
-                          'záznamu',
+                          titulek,
                           style: AppTextStyles.sectionTitle.copyWith(
                             color: Colors.white,
                             fontSize: 19,
