@@ -9,6 +9,7 @@ import '../../../diagnostika/presentation/diagnostika_karta.dart';
 import '../../../fotodokumentace/presentation/controllers/fotky_providers.dart';
 import '../../../fotodokumentace/presentation/widgets/dokumenty_heliosu_karta.dart';
 import '../../../fotodokumentace/presentation/widgets/fotodokumentace_karta.dart';
+import '../../../material/presentation/material_karta.dart';
 import '../../../prijem/domain/entities/prijem.dart';
 import '../../../prijem/presentation/controllers/prijem_providers.dart';
 import '../../../ulozenky/presentation/ulozenky_karta.dart';
@@ -19,6 +20,7 @@ enum SekceDetailu {
   zavady('Závady/úkony'),
   prijem('Příjem'),
   dokumenty('Dokumenty'),
+  material('Materiál'),
   ulozenky('Uloženky pneu');
 
   const SekceDetailu(this.nazev);
@@ -42,8 +44,9 @@ int pocetDokumentu(WidgetRef ref, String orderId) =>
     (ref.watch(diagnostikaZakazkyProvider(orderId)).valueOrNull?.length ?? 0) +
     (ref.watch(dokumentyHeliosuProvider(orderId)).valueOrNull?.length ?? 0);
 
-/// Odznaky sekcí: počet závad, stav příjmu, počet dokumentů a aktivních
-/// uloženek. Pro menu původního detailu i záložky nového.
+/// Odznaky sekcí: počet závad, stav příjmu, počet dokumentů, dílů
+/// požádaných na skladu a aktivních uloženek. Pro menu původního detailu
+/// i záložky nového.
 Map<SekceDetailu, String> odznakySekci(
   WidgetRef ref,
   String orderId,
@@ -54,6 +57,8 @@ Map<SekceDetailu, String> odznakySekci(
     ref.watch(prijemZakazkyProvider(orderId)).valueOrNull,
   ),
   SekceDetailu.dokumenty: '${pocetDokumentu(ref, orderId)}',
+  SekceDetailu.material:
+      '${ref.watch(materialZakazkyProvider(orderId)).valueOrNull?.pozadano ?? 0}',
   SekceDetailu.ulozenky:
       '${ref.watch(ulozenkyZakazkyProvider(orderId)).valueOrNull?.where((u) => u.aktivni).length ?? 0}',
 };

@@ -14,6 +14,7 @@ import '../../../../core/utils/date_formats.dart';
 import '../../../../core/utils/stari_vozu.dart';
 import '../../../akce/presentation/akce_providers.dart';
 import '../../../fotodokumentace/presentation/controllers/fotky_providers.dart';
+import '../../../material/presentation/material_karta.dart';
 import '../../../ulozenky/presentation/ulozenky_karta.dart';
 import '../../../akce/presentation/stitek_kampane.dart';
 import '../../../plan/presentation/okno_planu.dart';
@@ -422,6 +423,12 @@ class _DetailBody extends ConsumerWidget {
           : () => onFotodokumentace!(order.id),
     );
 
+    // Díly skladnické objednávky z Heliosu, jen ke čtení.
+    final material = MaterialZakazkyKarta(
+      orderId: order.id,
+      aktivni: order.jeAktivni,
+    );
+
     // Uloženky pneu vozu z Heliosu, jen ke čtení.
     final ulozenky = UlozenkyZakazkyKarta(orderId: order.id);
 
@@ -486,6 +493,7 @@ class _DetailBody extends ConsumerWidget {
         SekceDetailu.zavady: zavady,
         SekceDetailu.prijem: prijem,
         SekceDetailu.dokumenty: dokumenty,
+        SekceDetailu.material: material,
         SekceDetailu.ulozenky: ulozenky,
       },
       prubeh: [postup, poznamky, ?predmet],
@@ -504,6 +512,7 @@ class _DetailBody extends ConsumerWidget {
           SekceDetailu.zavady: zavady,
           SekceDetailu.prijem: prijem,
           SekceDetailu.dokumenty: dokumenty,
+          SekceDetailu.material: material,
           SekceDetailu.ulozenky: ulozenky,
         },
         // Průběh má nový detail vlastní (osa_opravy.dart).

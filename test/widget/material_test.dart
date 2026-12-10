@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:renoworkshop/src/app/app.dart';
+import 'package:renoworkshop/src/features/akce/presentation/akce_providers.dart';
+import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.dart';
+import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:renoworkshop/src/features/material/domain/material_zakazky.dart';
+import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
+import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
+import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
+import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
+
+import '../helpers/fake_service_order_data_source.dart';
+import '../helpers/zalozky.dart';
+
+/// Materiál - díly skladnické objednávky z Heliosu v detailu zakázky.
+void main() {
+  setUpAll(() => initializeDateFormatting('cs_CZ'));
+
+  test('z API: počty a časy bez zóny, chybějící počet je nula', () {
+    final m = MaterialZakazky.fromJson({
+      'requested': 8,
+      'pending': 1,
+      'ordered': 2,
+      'reserved': 3,
+      'waitingSince': '2026-11-24T08:36:47',
+      'lastDeliveredAt': null,
+      'updatedAt': '2026-12-10T14:05:00',
+    });
+    expect(m.pozadano, 8);
+    expect(m.vRezervaci, 3);
+    expect(m.vydano, 0);
+    expect(m.cekaOd, DateTime(2026, 11, 24, 8, 36, 47));
+    expect(m.dodanoPosledni, isNull);
+    expect(m.aktualizovano, DateTime(2026, 12, 10, 14, 5));
+  });
+
+  for (final novy in [false, true]) {
+    testWidgets('${novy ? 'nový' : 'původní'} detail: záložka před uloženkami, '
+        'celkem a skupiny', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final zdroj = FakeServiceOrderDataSource([buildOrderDto()])
+        ..material = {
+          'ZK-26-0001': MaterialZakazky(
+            pozadano: 8,
+            nevyrizeno: 1,
+            objednano: 2,
+            vRezervaci: 3,
+            vydano: 2,
+            aktualizovano: DateTime(2026, 10, 14, 9, 40),
+          ),
+        };
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            nastaveniUlozisteProvider.overrideWithValue(
+              PametoveNastaveni(Nastaveni(novyDetail: novy)),
+            ),
+            authRepositoryProvider.overrideWithValue(
+              PlaceholderAuthRepository(
+                ssoDelay: Duration.zero,
+                biometricDelay: Duration.zero,
+              ),
+            ),
+            serviceOrderDataSourceProvider.overrideWithValue(zdroj),
+            dnesProvider.overrideWithValue(DateTime(2026, 10, 14)),
+          ],
+          child: const RenoWorkshopApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Přihlásit se přes Microsoft'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1AA 1111'));
+      await tester.pumpAndSettle();
+
+      if (novy) {
+        // Záložka s počtem, vpravo od ní uloženky.
+        final zalozka = find.byKey(const Key('nd-zalozka-material'));
+        expect(
+          find.descendant(of: zalozka, matching: find.text('Materiál 8')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(zalozka).dx,
+          lessThan(
+            tester.getTopLeft(find.byKey(const Key('nd-zalozka-ulozenky'))).dx,
+          ),
+        );
+        await tester.tap(zalozka);
+        await tester.pumpAndSettle();
+      } else {
+        // Počet v menu: díly požádané na skladu. Pořadí: před uloženkami.
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('sekce-material')),
+            matching: find.text('8'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(find.byKey(const Key('sekce-material'))).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(const Key('sekce-ulozenky'))).dy,
+          ),
+        );
+        await naSekci(tester, 'material');
+      }
+      final karta = find.byKey(const Key('material-karta'));
+      await tester.ensureVisible(karta);
+      await tester.pumpAndSettle();
+      Finder vKarte(Finder f) => find.descendant(of: karta, matching: f);
+      expect(vKarte(find.text('Požádáno celkem')), findsOneWidget);
+      expect(vKarte(find.text('BETA')), findsOneWidget);
+      expect(vKarte(find.text('dílů')), findsOneWidget);
+      expect(vKarte(find.textContaining('aktualizováno')), findsOneWidget);
+      for (final (klic, pocet) in [
+        ('nevyrizeno', '1'),
+        ('objednano', '2'),
+        ('rezervace', '3'),
+        ('vydano', '2'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(Key('material-$klic')),
+            matching: find.text(pocet),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(Key('material-pruh-$klic')), findsOneWidget);
+      }
+    });
+  }
+}

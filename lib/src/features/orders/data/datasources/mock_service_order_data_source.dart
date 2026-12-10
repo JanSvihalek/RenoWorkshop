@@ -27,6 +27,8 @@ import '../../../vozidla/data/vozidla_data_source.dart';
 import '../../../vozidla/domain/entities/vozidlo.dart';
 import '../../../ulozenky/data/ulozenky_data_source.dart';
 import '../../../ulozenky/domain/ulozenka_pneu.dart';
+import '../../../material/data/material_data_source.dart';
+import '../../../material/domain/material_zakazky.dart';
 import '../../../uzivatele/data/uzivatele_data_source.dart';
 import '../../../uzivatele/domain/uzivatele.dart';
 import '../../domain/entities/dilensky_stav.dart';
@@ -59,7 +61,8 @@ class MockServiceOrderDataSource
         MonitoringDataSource,
         ReportyDataSource,
         LogyDataSource,
-        UlozenkyDataSource {
+        UlozenkyDataSource,
+        MaterialDataSource {
   MockServiceOrderDataSource({
     AssetBundle? bundle,
     this.assetPath = 'assets/mock/service_orders.json',
@@ -1128,6 +1131,22 @@ class MockServiceOrderDataSource
         ],
       ),
     ];
+  }
+
+  /// Ukázkový materiál - u každé zakázky stejný, z každé skupiny něco.
+  @override
+  Future<MaterialZakazky?> materialZakazky(String orderId) async {
+    await _simulateLatency();
+    final ted = DateTime.now();
+    return MaterialZakazky(
+      pozadano: 8,
+      nevyrizeno: 1,
+      objednano: 2,
+      vRezervaci: 3,
+      vydano: 2,
+      cekaOd: ted.subtract(const Duration(days: 2)),
+      aktualizovano: ted.subtract(const Duration(minutes: 3)),
+    );
   }
 
   /// Ukázková data - bez omezení.

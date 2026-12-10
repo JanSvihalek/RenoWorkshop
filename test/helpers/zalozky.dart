@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Přepne sekci v detailu zakázky: `zavady`, `prijem`, `dokumenty`, nebo
-/// `ulozenky` (menu vlevo, na úzkém displeji nahoře).
+/// Přepne sekci v detailu zakázky: `zavady`, `prijem`, `dokumenty`,
+/// `material`, nebo `ulozenky` (menu vlevo, na úzkém displeji nahoře).
 ///
 /// Na nízkém telefonu může být menu pod vysokou hlavičkou - tělo se postaví
 /// až po odrolování, proto se nejdřív roluje.

@@ -9,6 +9,8 @@ import 'package:renoworkshop/src/features/akce/domain/technicka_kampan.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uctu_data_source.dart';
 import 'package:renoworkshop/src/features/ulozenky/data/ulozenky_data_source.dart';
 import 'package:renoworkshop/src/features/ulozenky/domain/ulozenka_pneu.dart';
+import 'package:renoworkshop/src/features/material/data/material_data_source.dart';
+import 'package:renoworkshop/src/features/material/domain/material_zakazky.dart';
 import 'package:renoworkshop/src/features/diagnostika/data/diagnostika_data_source.dart';
 import 'package:renoworkshop/src/features/diagnostika/domain/diagnostika.dart';
 import 'package:renoworkshop/src/features/uzivatele/data/uzivatele_data_source.dart';
@@ -50,6 +52,7 @@ class FakeServiceOrderDataSource
         ServiceOrderDataSource,
         NastaveniUctuDataSource,
         UlozenkyDataSource,
+        MaterialDataSource,
         DiagnostikaDataSource,
         VozidlaDataSource,
         FotkyDataSource,
@@ -126,6 +129,13 @@ class FakeServiceOrderDataSource
   @override
   Future<List<UlozenkaPneu>> ulozenkyZakazky(String orderId) async =>
       ulozenky[orderId] ?? const [];
+
+  /// Materiál podle zakázky - test si ho nastaví.
+  Map<String, MaterialZakazky> material = {};
+
+  @override
+  Future<MaterialZakazky?> materialZakazky(String orderId) async =>
+      material[orderId];
 
   /// Odkazy pro zákazníky podle čísla zakázky - jako služba.
   final odkazyZakazniku = <String, OdkazZakaznika>{};

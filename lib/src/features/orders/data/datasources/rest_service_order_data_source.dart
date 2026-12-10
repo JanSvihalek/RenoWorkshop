@@ -28,6 +28,8 @@ import '../../../vozidla/domain/entities/vozidlo.dart';
 import '../../../settings/data/nastaveni_uctu_data_source.dart';
 import '../../../ulozenky/data/ulozenky_data_source.dart';
 import '../../../ulozenky/domain/ulozenka_pneu.dart';
+import '../../../material/data/material_data_source.dart';
+import '../../../material/domain/material_zakazky.dart';
 import '../../../diagnostika/data/diagnostika_data_source.dart';
 import '../../../diagnostika/domain/diagnostika.dart';
 import '../../../monitoring/domain/logy.dart';
@@ -53,6 +55,7 @@ class RestServiceOrderDataSource
         ServiceOrderDataSource,
         NastaveniUctuDataSource,
         UlozenkyDataSource,
+        MaterialDataSource,
         DiagnostikaDataSource,
         VozidlaDataSource,
         FotkyDataSource,
@@ -726,6 +729,18 @@ class RestServiceOrderDataSource
       for (final u in polozky is List ? polozky : const [])
         UlozenkaPneu.fromJson(u as Map<String, dynamic>),
     ];
+  }
+
+  @override
+  Future<MaterialZakazky?> materialZakazky(String orderId) async {
+    final data = await _send(
+      'GET',
+      'orders/${Uri.encodeComponent(orderId)}/material',
+    );
+    final material = data == null ? null : _asMap(data)['material'];
+    return material is Map<String, dynamic>
+        ? MaterialZakazky.fromJson(material)
+        : null;
   }
 
   String _cestaOdkazu(String orderId) =>
