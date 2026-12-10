@@ -37,10 +37,17 @@ void main() {
     expect(m.aktualizovano, DateTime(2026, 12, 10, 14, 5));
   });
 
-  for (final novy in [false, true]) {
-    testWidgets('${novy ? 'nový' : 'původní'} detail: záložka před uloženkami, '
+  for (final (novy, telefon) in [
+    (false, false),
+    (true, false),
+    (false, true),
+  ]) {
+    testWidgets('${novy ? 'nový' : 'původní'} detail'
+        '${telefon ? ' na telefonu' : ''}: záložka před uloženkami, '
         'celkem a skupiny', (tester) async {
-      tester.view.physicalSize = const Size(1280, 1600);
+      tester.view.physicalSize = telefon
+          ? const Size(390, 844)
+          : const Size(1280, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final zdroj = FakeServiceOrderDataSource([buildOrderDto()])
@@ -98,7 +105,9 @@ void main() {
         await tester.tap(zalozka);
         await tester.pumpAndSettle();
       } else {
-        // Počet v menu: díly požádané na skladu. Pořadí: před uloženkami.
+        await naSekci(tester, 'material');
+        // Počet v menu: díly požádané na skladu. Pořadí: před uloženkami
+        // (menu svisle, na telefonu vodorovně).
         expect(
           find.descendant(
             of: find.byKey(const Key('sekce-material')),
@@ -106,13 +115,16 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(
-          tester.getTopLeft(find.byKey(const Key('sekce-material'))).dy,
-          lessThan(
-            tester.getTopLeft(find.byKey(const Key('sekce-ulozenky'))).dy,
-          ),
+        final material = tester.getTopLeft(
+          find.byKey(const Key('sekce-material')),
         );
-        await naSekci(tester, 'material');
+        final ulozenky = tester.getTopLeft(
+          find.byKey(const Key('sekce-ulozenky')),
+        );
+        expect(
+          telefon ? material.dx : material.dy,
+          lessThan(telefon ? ulozenky.dx : ulozenky.dy),
+        );
       }
       final karta = find.byKey(const Key('material-karta'));
       await tester.ensureVisible(karta);
@@ -136,6 +148,20 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(Key('material-pruh-$klic')), findsOneWidget);
+      }
+      // Dlaždice v řádku stejně vysoké, i když má Objednáno víc řádků.
+      double vyska(String klic) =>
+          tester.getSize(find.byKey(Key('material-$klic'))).height;
+      expect(vyska('nevyrizeno'), vyska('objednano'));
+      expect(vyska('rezervace'), vyska('vydano'));
+      if (telefon) {
+        // Na telefonu po dvou: Objednáno vedle Nevyřízeno, V rezervaci pod nimi.
+        expect(
+          tester.getTopLeft(find.byKey(const Key('material-rezervace'))).dy,
+          greaterThan(
+            tester.getTopLeft(find.byKey(const Key('material-objednano'))).dy,
+          ),
+        );
       }
       // Od kdy se čeká a kolik objednaných přišlo - rok, protože není letošní.
       for (final radek in ['Od 24. 12. 2025', 'Dodáno 3 z 5 · 27. 12. 2025']) {

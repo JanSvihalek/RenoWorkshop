@@ -255,22 +255,34 @@ class _Dlazdice extends StatelessWidget {
         ),
     ];
 
+    // Dlaždice v řádku mají stejnou výšku - Objednáno má pod číslem víc
+    // řádků („Od…“, „Dodáno…“), ostatní se natáhnou k ní. Na webu to
+    // dělá mřížka sama.
+    Widget radek(List<Widget> dlazdiceRadku) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, d) in dlazdiceRadku.indexed) ...[
+            if (i > 0) const SizedBox(width: Insets.sm),
+            Expanded(child: d),
+          ],
+        ],
+      ),
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final vRade = constraints.maxWidth >= 5 * 120 + 4 * Insets.sm;
-        final sloupcu = vRade ? 5 : 2;
-        final sirka =
-            (constraints.maxWidth - (sloupcu - 1) * Insets.sm) / sloupcu;
-        return Wrap(
-          spacing: Insets.sm,
-          runSpacing: Insets.sm,
+        if (vRade) return radek(dlazdice);
+        // Na úzké kartě je celkem přes celou šířku, skupiny po dvou.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, d) in dlazdice.indexed)
-              SizedBox(
-                // Na úzké kartě je celkem přes celou šířku, skupiny po dvou.
-                width: !vRade && i == 0 ? constraints.maxWidth : sirka,
-                child: d,
-              ),
+            dlazdice[0],
+            const SizedBox(height: Insets.sm),
+            radek(dlazdice.sublist(1, 3)),
+            const SizedBox(height: Insets.sm),
+            radek(dlazdice.sublist(3, 5)),
           ],
         );
       },
