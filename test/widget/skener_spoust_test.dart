@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:renoworkshop/src/features/orders/domain/entities/kod_vozidla.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/skener_screen.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
@@ -76,7 +77,7 @@ void main() {
   });
 
   group('rámeček', () {
-    Future<void> ramecek(WidgetTester tester, {String? otevira}) =>
+    Future<void> ramecek(WidgetTester tester, {KodVozidla? nacteno}) =>
         tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
@@ -85,7 +86,7 @@ void main() {
                 ramecek: const Rect.fromLTWH(40, 200, 300, 120),
                 napoveda: 'Namiřte na SPZ nebo QR kód. VIN vyfoťte spouští.',
                 ukazNapovedu: true,
-                otevira: otevira,
+                nacteno: nacteno,
                 onTahni: (_, _) {},
               ),
             ),
@@ -96,18 +97,39 @@ void main() {
       await ramecek(tester);
       expect(find.byKey(const Key('skener-ramecek')), findsOneWidget);
       expect(find.byKey(const Key('napoveda-skeneru')), findsOneWidget);
-      expect(find.byKey(const Key('skener-otevira')), findsNothing);
+      expect(find.byKey(const Key('skener-nacteno')), findsNothing);
     });
 
-    testWidgets('QR zakázky: zelený a číslo, která se otevírá', (tester) async {
-      await ramecek(tester, otevira: 'Z2212610259');
-      expect(find.byKey(const Key('skener-ramecek-qr')), findsOneWidget);
-      expect(find.text('Zakázka Z2212610259 · otevírám…'), findsOneWidget);
-      expect(find.byKey(const Key('napoveda-skeneru')), findsNothing);
-      expect(
-        find.text('Táhněte za strany rámečku, dvojklik ho vrátí zpět'),
-        findsNothing,
-      );
-    });
+    for (final (kod, text) in [
+      (
+        const KodVozidla(druh: DruhKodu.zakazka, hodnota: 'Z2212610259'),
+        'Zakázka Z2212610259 · otevírám…',
+      ),
+      (
+        const KodVozidla(druh: DruhKodu.spz, hodnota: '1AB2345'),
+        'SPZ 1AB2345 · hledám…',
+      ),
+      (
+        const KodVozidla(druh: DruhKodu.vin, hodnota: 'WBA11AA010CH12345'),
+        'VIN WBA11AA010CH12345 · hledám…',
+      ),
+      (
+        const KodVozidla(druh: DruhKodu.obalka, hodnota: 'KBSL-023'),
+        'Obálka KBSL-023 · načteno',
+      ),
+    ]) {
+      testWidgets('načtená ${kod.druh.label}: zelený a co se děje', (
+        tester,
+      ) async {
+        await ramecek(tester, nacteno: kod);
+        expect(find.byKey(const Key('skener-ramecek-nacteno')), findsOneWidget);
+        expect(find.text(text), findsOneWidget);
+        expect(find.byKey(const Key('napoveda-skeneru')), findsNothing);
+        expect(
+          find.text('Táhněte za strany rámečku, dvojklik ho vrátí zpět'),
+          findsNothing,
+        );
+      });
+    }
   });
 }
