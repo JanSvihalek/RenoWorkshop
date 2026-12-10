@@ -156,16 +156,13 @@ class MaterialKarta extends StatelessWidget {
               _Beta(),
             ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            [
-              'skladnická objednávka',
-              if (aktualizovano != null)
-                'aktualizováno '
-                    '${AppDateFormat.relativeDateTime(aktualizovano)}',
-            ].join(' · '),
-            style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
-          ),
+          if (aktualizovano != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              'aktualizováno ${AppDateFormat.relativeDateTime(aktualizovano)}',
+              style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
+            ),
+          ],
           const SizedBox(height: Insets.md),
           if (chyba)
             Row(
