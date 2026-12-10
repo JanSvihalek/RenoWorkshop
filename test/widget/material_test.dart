@@ -32,6 +32,17 @@ void main() {
     expect(m.pozadano, 8);
     expect(m.vRezervaci, 3);
     expect(m.vydano, 0);
+    // Starší služba bez available: k dispozici jen rezervace a vydané.
+    expect(m.kDispozici, 3);
+    expect(
+      MaterialZakazky.fromJson({
+        'requested': 8,
+        'reserved': 3,
+        'pendingInStock': 1,
+        'available': 4,
+      }).kDispozici,
+      4,
+    );
     expect(m.cekaOd, DateTime(2026, 11, 24, 8, 36, 47));
     expect(m.dodanoPosledni, isNull);
     expect(m.aktualizovano, DateTime(2026, 12, 10, 14, 5));
@@ -58,6 +69,7 @@ void main() {
             objednano: 2,
             vRezervaci: 3,
             vydano: 2,
+            nevyrizenoSkladem: 1,
             cekaOd: DateTime(2025, 12, 24, 8, 36),
             objednanoUDodavatele: 5,
             dodanoOdDodavatele: 3,
@@ -93,7 +105,7 @@ void main() {
         // Záložka s počtem, vpravo od ní uloženky.
         final zalozka = find.byKey(const Key('nd-zalozka-material'));
         expect(
-          find.descendant(of: zalozka, matching: find.text('Materiál 8')),
+          find.descendant(of: zalozka, matching: find.text('Materiál 6/8')),
           findsOneWidget,
         );
         expect(
@@ -106,12 +118,12 @@ void main() {
         await tester.pumpAndSettle();
       } else {
         await naSekci(tester, 'material');
-        // Počet v menu: díly požádané na skladu. Pořadí: před uloženkami
+        // V menu k dispozici/celkem: 3 v rezervaci + 2 vydané + 1 skladem. Pořadí: před uloženkami
         // (menu svisle, na telefonu vodorovně).
         expect(
           find.descendant(
             of: find.byKey(const Key('sekce-material')),
-            matching: find.text('8'),
+            matching: find.text('6/8'),
           ),
           findsOneWidget,
         );
@@ -131,6 +143,13 @@ void main() {
       await tester.pumpAndSettle();
       Finder vKarte(Finder f) => find.descendant(of: karta, matching: f);
       expect(vKarte(find.text('ND celkem')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('material-celkem')),
+          matching: find.text('K dispozici na skladě 6'),
+        ),
+        findsOneWidget,
+      );
       expect(vKarte(find.text('BETA')), findsOneWidget);
       expect(vKarte(find.text('dílů')), findsNothing);
       expect(vKarte(find.textContaining('aktualizováno')), findsOneWidget);

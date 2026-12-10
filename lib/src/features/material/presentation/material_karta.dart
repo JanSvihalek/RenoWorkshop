@@ -235,6 +235,8 @@ class _Dlazdice extends StatelessWidget {
         key: const Key('material-celkem'),
         popisek: 'ND celkem',
         pocet: m.pozadano,
+        // V rezervaci + vydané + nevyřízené skladem (Jan 10. 12.).
+        poznamky: ['K dispozici na skladě ${m.kDispozici}'],
         text: palette.text,
         popisekBarva: palette.muted,
         pozadi: palette.card,

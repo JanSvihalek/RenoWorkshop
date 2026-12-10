@@ -9,6 +9,7 @@ import '../../../diagnostika/presentation/diagnostika_karta.dart';
 import '../../../fotodokumentace/presentation/controllers/fotky_providers.dart';
 import '../../../fotodokumentace/presentation/widgets/dokumenty_heliosu_karta.dart';
 import '../../../fotodokumentace/presentation/widgets/fotodokumentace_karta.dart';
+import '../../../material/domain/material_zakazky.dart';
 import '../../../material/presentation/material_karta.dart';
 import '../../../prijem/domain/entities/prijem.dart';
 import '../../../prijem/presentation/controllers/prijem_providers.dart';
@@ -36,6 +37,11 @@ String odznakPrijmu(Prijem? prijem) => switch (prijem?.stav) {
     '${prijem!.pocetVyplnenych}/${prijem.pocetPovinnych}',
 };
 
+/// Odznak Materiálu: k dispozici/celkem (Jan 10. 12. 2026) - v rezervaci
+/// + vydané + nevyřízené, které leží volné na skladě. Bez dílů jen 0.
+String odznakMaterialu(MaterialZakazky? m) =>
+    m == null || m.pozadano == 0 ? '0' : '${m.kDispozici}/${m.pozadano}';
+
 /// Počet dokumentů pro menu - fotky, dokumenty ve složce, protokoly
 /// diagnostiky a doklady z Heliosu.
 int pocetDokumentu(WidgetRef ref, String orderId) =>
@@ -44,8 +50,8 @@ int pocetDokumentu(WidgetRef ref, String orderId) =>
     (ref.watch(diagnostikaZakazkyProvider(orderId)).valueOrNull?.length ?? 0) +
     (ref.watch(dokumentyHeliosuProvider(orderId)).valueOrNull?.length ?? 0);
 
-/// Odznaky sekcí: počet závad, stav příjmu, počet dokumentů, dílů
-/// požádaných na skladu a aktivních uloženek. Pro menu původního detailu
+/// Odznaky sekcí: počet závad, stav příjmu, počet dokumentů, dostupné
+/// z dílů požádaných na skladu a počet aktivních uloženek. Pro menu původního detailu
 /// i záložky nového.
 Map<SekceDetailu, String> odznakySekci(
   WidgetRef ref,
@@ -57,8 +63,9 @@ Map<SekceDetailu, String> odznakySekci(
     ref.watch(prijemZakazkyProvider(orderId)).valueOrNull,
   ),
   SekceDetailu.dokumenty: '${pocetDokumentu(ref, orderId)}',
-  SekceDetailu.material:
-      '${ref.watch(materialZakazkyProvider(orderId)).valueOrNull?.pozadano ?? 0}',
+  SekceDetailu.material: odznakMaterialu(
+    ref.watch(materialZakazkyProvider(orderId)).valueOrNull,
+  ),
   SekceDetailu.ulozenky:
       '${ref.watch(ulozenkyZakazkyProvider(orderId)).valueOrNull?.where((u) => u.aktivni).length ?? 0}',
 };
