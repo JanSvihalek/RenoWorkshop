@@ -51,6 +51,10 @@ void main() {
             objednano: 2,
             vRezervaci: 3,
             vydano: 2,
+            cekaOd: DateTime(2025, 12, 24, 8, 36),
+            objednanoUDodavatele: 5,
+            dodanoOdDodavatele: 3,
+            dodanoPosledni: DateTime(2025, 12, 27, 7, 10),
             aktualizovano: DateTime(2026, 10, 14, 9, 40),
           ),
         };
@@ -114,9 +118,9 @@ void main() {
       await tester.ensureVisible(karta);
       await tester.pumpAndSettle();
       Finder vKarte(Finder f) => find.descendant(of: karta, matching: f);
-      expect(vKarte(find.text('Požádáno celkem')), findsOneWidget);
+      expect(vKarte(find.text('ND celkem')), findsOneWidget);
       expect(vKarte(find.text('BETA')), findsOneWidget);
-      expect(vKarte(find.text('dílů')), findsOneWidget);
+      expect(vKarte(find.text('dílů')), findsNothing);
       expect(vKarte(find.textContaining('aktualizováno')), findsOneWidget);
       for (final (klic, pocet) in [
         ('nevyrizeno', '1'),
@@ -132,6 +136,16 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(Key('material-pruh-$klic')), findsOneWidget);
+      }
+      // Od kdy se čeká a kolik objednaných přišlo - rok, protože není letošní.
+      for (final radek in ['Od 24. 12. 2025', 'Dodáno 3 z 5 · 27. 12. 2025']) {
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('material-objednano')),
+            matching: find.text(radek),
+          ),
+          findsOneWidget,
+        );
       }
     });
   }

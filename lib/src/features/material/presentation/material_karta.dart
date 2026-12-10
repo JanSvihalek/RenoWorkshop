@@ -26,12 +26,21 @@ final materialZakazkyProvider = FutureProvider.autoDispose
       }
     });
 
-/// „díl", „díly", „dílů" - slovo za číslem.
-String jednotkaDilu(int n) => n == 1
-    ? 'díl'
-    : n >= 2 && n <= 4
-    ? 'díly'
-    : 'dílů';
+/// Řádky pod číslem Objednáno (Jan 10. 12.): od kdy se čeká na nedodané
+/// („Od 24. 11.“) a kolik objednaných dílů už přišlo a kdy naposledy
+/// („Dodáno 3 z 5 · 26. 11.“). Jako na webu (`radkyObjednano`).
+List<String> radkyObjednano(MaterialZakazky m, {DateTime? ted}) {
+  String den(DateTime d) => AppDateFormat.dayMonthSmart(d, now: ted);
+  final posledni = m.dodanoPosledni;
+  final kdy = m.dodanoOdDodavatele > 0 && posledni != null
+      ? ' · ${den(posledni)}'
+      : '';
+  return [
+    if (m.objednano > 0 && m.cekaOd != null) 'Od ${den(m.cekaOd!)}',
+    if (m.objednanoUDodavatele > 0)
+      'Dodáno ${m.dodanoOdDodavatele} z ${m.objednanoUDodavatele}$kdy',
+  ];
+}
 
 /// Skupina dílů - dlaždice a úsek pruhu. Barvy jako pásma vytížení
 /// v plánovači a na webu (--vyt-*): červená, oranžová, modrá, zelená.
@@ -133,20 +142,18 @@ class MaterialKarta extends StatelessWidget {
     Widget text(String t) =>
         Text(t, style: AppTextStyles.cardBody.copyWith(color: palette.muted));
 
+    // Obyčejná karta bez zeleného podkladu - jako Závady/úkony (Jan 10. 12.).
     return DetailCard(
       key: const Key('material-karta'),
-      zHeliosu: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const Row(
             children: [
-              SectionLabel('MATERIÁL', barva: AppColors.heliosZelena(context)),
-              const SizedBox(width: Insets.sm),
+              SectionLabel('MATERIÁL'),
+              SizedBox(width: Insets.sm),
               // Zkušební verze - počty se ještě ověřují (Jan 10. 12.).
-              const _Beta(),
-              const Spacer(),
-              const HeliosZnacka(text: 'JEN KE ČTENÍ'),
+              _Beta(),
             ],
           ),
           const SizedBox(height: 2),
@@ -229,9 +236,8 @@ class _Dlazdice extends StatelessWidget {
     final dlazdice = [
       _Dlazdice1(
         key: const Key('material-celkem'),
-        popisek: 'Požádáno celkem',
+        popisek: 'ND celkem',
         pocet: m.pozadano,
-        jednotka: jednotkaDilu(m.pozadano),
         text: palette.text,
         popisekBarva: palette.muted,
         pozadi: palette.card,
@@ -242,6 +248,7 @@ class _Dlazdice extends StatelessWidget {
           key: Key('material-${s.name}'),
           popisek: s.nazev,
           pocet: s.pocet(m),
+          poznamky: s == _Skupina.objednano ? radkyObjednano(m) : const [],
           text: s.barvy(tmava).text,
           popisekBarva: s.barvy(tmava).text,
           pozadi: s.barvy(tmava).pozadi,
@@ -279,13 +286,15 @@ class _Dlazdice1 extends StatelessWidget {
     required this.text,
     required this.popisekBarva,
     required this.pozadi,
-    this.jednotka,
+    this.poznamky = const [],
     this.okraj,
   });
 
   final String popisek;
   final int pocet;
-  final String? jednotka;
+
+  /// Řádky pod číslem (u Objednáno „Od 24. 11.“, „Dodáno 3 z 5 · 26. 11.“).
+  final List<String> poznamky;
   final Color text;
   final Color popisekBarva;
   final Color pozadi;
@@ -320,9 +329,9 @@ class _Dlazdice1 extends StatelessWidget {
               color: text,
             ),
           ),
-          if (jednotka != null)
+          for (final p in poznamky)
             Text(
-              jednotka!,
+              p,
               style: AppTextStyles.metaSmall.copyWith(color: popisekBarva),
             ),
         ],

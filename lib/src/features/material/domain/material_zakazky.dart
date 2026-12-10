@@ -14,6 +14,8 @@ class MaterialZakazky {
     required this.vRezervaci,
     required this.vydano,
     this.cekaOd,
+    this.objednanoUDodavatele = 0,
+    this.dodanoOdDodavatele = 0,
     this.dodanoPosledni,
     this.aktualizovano,
   });
@@ -24,8 +26,13 @@ class MaterialZakazky {
   final int vRezervaci;
   final int vydano;
 
-  /// Nejstarší objednání dílu, který ještě nepřišel.
+  /// Od kdy se čeká - nejstarší odeslaná objednávka dodavateli
+  /// s nedodaným dílem.
   final DateTime? cekaOd;
+
+  /// Řádky objednávek dodavateli (bez neodeslaných) a z nich dodané.
+  final int objednanoUDodavatele;
+  final int dodanoOdDodavatele;
 
   /// Poslední naskladnění objednaných dílů.
   final DateTime? dodanoPosledni;
@@ -41,6 +48,8 @@ class MaterialZakazky {
         vRezervaci: _pocet(json['reserved']),
         vydano: _pocet(json['issued']),
         cekaOd: _cas(json['waitingSince']),
+        objednanoUDodavatele: _pocet(json['supplierOrdered']),
+        dodanoOdDodavatele: _pocet(json['supplierDelivered']),
         dodanoPosledni: _cas(json['lastDeliveredAt']),
         aktualizovano: _cas(json['updatedAt']),
       );

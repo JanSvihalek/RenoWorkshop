@@ -1145,6 +1145,9 @@ class MockServiceOrderDataSource
       vRezervaci: 3,
       vydano: 2,
       cekaOd: ted.subtract(const Duration(days: 2)),
+      objednanoUDodavatele: 5,
+      dodanoOdDodavatele: 3,
+      dodanoPosledni: ted.subtract(const Duration(days: 1)),
       aktualizovano: ted.subtract(const Duration(minutes: 3)),
     );
   }
