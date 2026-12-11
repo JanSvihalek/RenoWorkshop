@@ -9,6 +9,7 @@ import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_con
 import 'package:renoworkshop/src/features/material/domain/material_zakazky.dart';
 import 'package:renoworkshop/src/features/material/presentation/material_karta.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
+import 'package:renoworkshop/src/features/orders/presentation/novy_detail/info_panel.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
@@ -191,25 +192,21 @@ void main() {
         vDilech(find.text('2 objednáno · od 24. 12. 2025')),
         findsOneWidget,
       );
-      // Na telefonu kompaktně: stav v řádku s nadpisem a jen šipka.
-      expect(
-        vDilech(find.text('Materiál ›')),
-        telefon ? findsNothing : findsOneWidget,
-      );
-      expect(
-        vDilech(find.byIcon(Icons.chevron_right_rounded)),
-        telefon ? findsOneWidget : findsNothing,
-      );
+      // Jako ostatní údaje na každé šířce: popisek nahoře, stav pod ním,
+      // vpravo jen šipka, bez rámečku.
+      expect(vDilech(find.text('Materiál ›')), findsNothing);
+      expect(vDilech(find.byIcon(Icons.chevron_right_rounded)), findsOneWidget);
       expect(vDilech(find.byIcon(Icons.inventory_2_outlined)), findsOneWidget);
-      if (telefon) {
-        expect(
-          tester.getCenter(vDilech(find.text('Náhradní díly'))).dy,
-          moreOrLessEquals(
-            tester.getCenter(find.byKey(const Key('nd-dily-nadpis'))).dy,
-            epsilon: 2,
-          ),
-        );
-      }
+      expect(
+        tester.getCenter(find.byKey(const Key('nd-dily-nadpis'))).dy,
+        greaterThan(
+          tester.getBottomLeft(vDilech(find.text('Náhradní díly'))).dy,
+        ),
+      );
+      expect(
+        find.descendant(of: dily, matching: find.byType(Material)),
+        findsNothing,
+      );
       // Údaje s ikonou; na telefonu mřížka o dvou sloupcích (Zodpovídá
       // vedle Kde stojí), na tabletu pod sebou.
       expect(
@@ -222,6 +219,19 @@ void main() {
       final poradce = tester.getTopLeft(find.byKey(const Key('nd-poradce')));
       final misto = tester.getTopLeft(find.byKey(const Key('nd-kde-stoji')));
       if (telefon) {
+        // SPZ svisle uprostřed vedle modelu, VINu a barvy.
+        final barva = find.byKey(const Key('nd-barva'));
+        final vuz = find.ancestor(of: barva, matching: find.byType(Row)).last;
+        final spz = find.descendant(of: vuz, matching: find.byType(SpzStitek));
+        expect(spz, findsOneWidget);
+        expect(
+          tester.getCenter(spz).dy,
+          moreOrLessEquals(tester.getCenter(vuz).dy, epsilon: 1),
+        );
+        expect(
+          tester.getSize(vuz).height,
+          greaterThan(tester.getSize(spz).height + 10),
+        );
         expect(misto.dy, poradce.dy);
         expect(misto.dx, greaterThan(poradce.dx));
       } else {
@@ -231,7 +241,7 @@ void main() {
       // Pruh je opravdu vidět (dřív úseky měly výšku 0).
       expect(
         tester.getSize(find.byKey(const Key('nd-dily-pruh-objednano'))).height,
-        8,
+        6,
       );
       // Údaje bez rámečků, tlačítko vpravo, všechna stejně
       // široká (ne podle textu). Pracovník je zvlášť od skupiny.
@@ -304,15 +314,8 @@ void main() {
         ),
       );
       final nadpis = find.byKey(const Key('nd-dily-nadpis'));
-      // Na telefonu v řádku s popiskem krátce a na jeden řádek.
-      expect(
-        tester.widget<Text>(nadpis).data,
-        telefon ? 'Vše k dispozici' : 'Všech 12 dílů k dispozici',
-      );
+      expect(tester.widget<Text>(nadpis).data, 'Všech 12 dílů k dispozici');
       expect(find.text('10 v rezervaci · 2 vydáno'), findsOneWidget);
-      if (telefon) {
-        expect(tester.getSize(nadpis).height, lessThan(24));
-      }
     });
   }
 

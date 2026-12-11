@@ -237,8 +237,8 @@ class InfoPanel extends ConsumerWidget {
     );
     final spz = order.licensePlate.trim();
     final vuz = telefon
+        // SPZ svisle uprostřed vedle modelu, VINu a barvy (Jan 11. 12.).
         ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               kopirovatelne(
                 spz,
@@ -523,14 +523,8 @@ class InfoPanel extends ConsumerWidget {
         SizedBox(height: telefon ? 10 : 12),
         vuz,
         // Náhradní díly hned pod vozem na každé šířce (Jan 11. 12. 2026),
-        // zůstávají i při Skrýt údaje. Bez dílů nic.
-        DilyVHlavicce(
-          orderId: order.id,
-          onTap: onMaterial,
-          ted: dnes,
-          odsazeni: const EdgeInsets.only(top: 10),
-          kompaktni: telefon,
-        ),
+        // zůstávají i při Skrýt údaje. Bez dílů nic, i bez čáry nad nimi.
+        DilyVHlavicce(orderId: order.id, onTap: onMaterial, ted: dnes),
         // Skrýt / Zobrazit údaje - jako v původním detailu (volba na
         // účtu), schová řádky pod vozem.
         Align(
