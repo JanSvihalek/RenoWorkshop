@@ -601,6 +601,21 @@ class FakeServiceOrderDataSource
   /// „neměnit".
   String? posledniMisto;
 
+  /// Místa zapsaná samostatně, bez stavu ([zadejMisto]).
+  final zadanaMista = <String>[];
+
+  @override
+  Future<ServiceOrderDto?> zadejMisto(String orderId, String misto) async {
+    zadanaMista.add(misto);
+    final index = _indexOf(orderId);
+    if (index == -1) return null;
+    return _orders[index] = _orders[index].copyWith(
+      bay: misto,
+      bayAt: DateTime.now().toIso8601String(),
+      vymazatMisto: misto.isEmpty,
+    );
+  }
+
   /// Nabídka stavů, kterou fake vrací. Stačí pár položek - testy neověřují
   /// číselník, ale to, co se stane po výběru.
   static const nabidka = [

@@ -77,6 +77,22 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
     }
   }
 
+  /// Zapíše jen místo, kde vůz stojí - stav do průběhu se nepřidá.
+  /// Prázdný text místo smaže. Vrací `true` při úspěchu.
+  Future<bool> zadejMisto(String orderId, String misto) async {
+    state = const AsyncLoading();
+    try {
+      await _repository.zadejMisto(orderId, misto.trim());
+      _zaloguj('misto_zadano', orderId);
+      _obnovMimoDilnu(orderId);
+      state = const AsyncData(null);
+      return true;
+    } on ServiceOrderException catch (error, stackTrace) {
+      state = AsyncError(error.message, stackTrace);
+      return false;
+    }
+  }
+
   /// Přiřadí zakázce obálku s klíčem.
   ///
   /// Obálka jiné rozdělané zakázky nebo jiné pobočky vrátí [otazka] -

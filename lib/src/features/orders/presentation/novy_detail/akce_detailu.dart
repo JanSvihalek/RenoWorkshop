@@ -41,7 +41,7 @@ class AkceDetailu {
   /// Výběr skupiny (Příjem, Dílna).
   final VoidCallback? onSkupina;
 
-  /// Místo se zapisuje s dílenským stavem - otevře jeho okno.
+  /// Zadání místa, kde vůz stojí - jen místo, bez stavu do průběhu.
   final VoidCallback? onZadatMisto;
 
   final VoidCallback? onPriraditObalku;

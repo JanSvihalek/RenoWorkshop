@@ -395,6 +395,9 @@ class ServiceOrderDto {
     String? heliosStatus,
     String? bay,
     String? bayAt,
+
+    /// Smazané místo - `??` by jinak nechalo původní.
+    bool vymazatMisto = false,
     List<OrderNoteDto>? notes,
     List<WorkItemDto>? workItems,
     Map<String, dynamic>? assignee,
@@ -463,8 +466,8 @@ class ServiceOrderDto {
       keyEnvelope: vymazatObalku ? null : (keyEnvelope ?? this.keyEnvelope),
       keyEnvelopeBranch: keyEnvelopeBranch,
       serviceAdvisorName: serviceAdvisorName,
-      bay: bay ?? this.bay,
-      bayAt: bayAt ?? this.bayAt,
+      bay: vymazatMisto ? null : (bay ?? this.bay),
+      bayAt: vymazatMisto ? null : (bayAt ?? this.bayAt),
       bayBy: bayBy,
       notes: notes ?? this.notes,
       workItems: workItems ?? this.workItems,

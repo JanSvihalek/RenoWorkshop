@@ -47,6 +47,10 @@ abstract interface class ServiceOrderDataSource {
     String? ukonId,
   });
 
+  /// `PUT /orders/{id}/bay` - zapíše jen místo, kde vůz stojí, bez stavu
+  /// do průběhu. Prázdný text místo smaže.
+  Future<ServiceOrderDto?> zadejMisto(String orderId, String misto);
+
   /// `PUT /orders/{id}/repair-subject` - přepíše předmět opravy, prázdný
   /// text ho smaže.
   Future<ServiceOrderDto?> ulozPredmetOpravy(String orderId, String text);

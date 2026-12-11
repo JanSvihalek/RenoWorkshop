@@ -59,6 +59,10 @@ abstract interface class ServiceOrderRepository {
     String? ukonId,
   });
 
+  /// Zapíše jen místo, kde vůz stojí - bez stavu do průběhu. Prázdný
+  /// text místo smaže.
+  Future<ServiceOrder> zadejMisto(String orderId, String misto);
+
   /// Přepíše předmět opravy; prázdný text ho smaže.
   Future<ServiceOrder> ulozPredmetOpravy(String orderId, String text);
 

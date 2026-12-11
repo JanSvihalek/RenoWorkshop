@@ -446,7 +446,10 @@ class _DetailBody extends ConsumerWidget {
       jenCteni: !smi,
       onZpracovatel: smi ? () => _zmenZpracovatele(context, ref) : null,
       onSkupina: smi ? () => _zmenSkupinu(context, ref) : null,
-      onZadatMisto: smiStav ? () => _pridejStav(context, ref) : null,
+      // Jen místo, bez stavu do průběhu - vůz se často jen přeparkuje.
+      onZadatMisto: smiStav
+          ? () => zadatMistoZakazky(context, ref, order)
+          : null,
       onPrevzit: smi && !uzJeMoje
           ? () => ref
                 .read(orderActionsProvider.notifier)
@@ -729,7 +732,7 @@ class _DetailHeader extends ConsumerWidget {
   /// Výběr skupiny (Příjem, Dílna); `null` = jen čtení.
   final VoidCallback? onSkupina;
 
-  /// Místo se zapisuje s dílenským stavem - otevře jeho okno; `null` = jen
+  /// Zadání místa, kde vůz stojí (bez stavu do průběhu); `null` = jen
   /// čtení.
   final VoidCallback? onZadatMisto;
 
@@ -1519,7 +1522,7 @@ class _PruhUdaju extends ConsumerWidget {
             style: poTerminu == null ? pod : pod.copyWith(color: poTerminu),
           ),
       ]),
-      // Místo se zapisuje spolu s dílenským stavem - proto přes jeho okno.
+      // Místo jde zadat samo, bez stavu do průběhu (i s ním v okně stavu).
       bunka(
         'KDE STOJÍ',
         [

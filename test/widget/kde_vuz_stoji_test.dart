@@ -11,6 +11,9 @@ import 'package:renoworkshop/src/features/orders/presentation/screens/order_deta
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/fotky_providers.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/ziskani_fotek.dart';
+import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
+import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
+import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
 import 'package:image/image.dart' as img;
 
 import '../helpers/puvodni_detail.dart';
@@ -36,23 +39,36 @@ class _FalesnyFotoaparat implements ZiskaniFotek {
 }
 
 /// Kde vůz fyzicky stojí se zapisuje spolu s dílenským stavem - vůz se
-/// hýbe právě tehdy, když se mění, co se s ním děje.
+/// hýbe právě tehdy, když se mění, co se s ním děje. Od 11. 12. jde místo
+/// zadat i samo, bez stavu (tlačítko u Kde stojí).
 void main() {
   setUpAll(() => initializeDateFormatting('cs_CZ'));
 
   late FakeServiceOrderDataSource zdroj;
 
-  Future<void> otevriDetail(WidgetTester tester) async {
+  Future<void> otevriDetail(
+    WidgetTester tester, {
+    bool novy = false,
+    bool bezMista = false,
+  }) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    zdroj = FakeServiceOrderDataSource([buildOrderDto(id: 'ZK-26-0001')]);
+    final dto = buildOrderDto(id: 'ZK-26-0001');
+    zdroj = FakeServiceOrderDataSource([
+      bezMista ? dto.copyWith(vymazatMisto: true) : dto,
+    ]);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          puvodniDetail,
+          if (novy)
+            nastaveniUlozisteProvider.overrideWithValue(
+              PametoveNastaveni(const Nastaveni(novyDetail: true)),
+            )
+          else
+            puvodniDetail,
           serviceOrderDataSourceProvider.overrideWithValue(zdroj),
           ziskaniFotekProvider.overrideWithValue(_FalesnyFotoaparat()),
           // Bez izolátu - v testu se fotka jen propustí dál.
@@ -162,5 +178,70 @@ void main() {
 
     expect(find.byKey(const Key('fotka-mista')), findsNothing);
     expect(find.byKey(const Key('kde-vuz-stoji')), findsOneWidget);
+  });
+
+  /// Okno jen pro místo: stav do průběhu se nepřidá.
+  Future<void> zadejMisto(
+    WidgetTester tester,
+    String tlacitko,
+    String misto, {
+    bool sFotkou = false,
+  }) async {
+    await tester.ensureVisible(find.byKey(Key(tlacitko)));
+    await tester.tap(find.byKey(Key(tlacitko)));
+    await tester.pumpAndSettle();
+    expect(find.text('Kde vůz stojí'), findsOneWidget);
+    expect(find.text('Vyberte stav'), findsNothing);
+    await tester.enterText(find.byKey(const Key('misto-vozu')), misto);
+    await tester.pump();
+    if (sFotkou) {
+      await tester.tap(find.byKey(const Key('vyfotit-misto')));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.widgetWithText(FilledButton, 'Uložit'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('nový detail: Kde stojí zadá jen místo, bez stavu', (
+    tester,
+  ) async {
+    await otevriDetail(tester, novy: true);
+    final stavu = (await zdroj.fetchOrder('ZK-26-0001'))!.statusHistory.length;
+
+    await zadejMisto(tester, 'nd-kde-stoji-zmenit', 'Hala B', sFotkou: true);
+
+    expect(zdroj.zadanaMista, ['Hala B']);
+    expect(zdroj.posledniMisto, isNull);
+    final po = await zdroj.fetchOrder('ZK-26-0001');
+    expect(po!.statusHistory, hasLength(stavu));
+    expect(find.textContaining('Hala B'), findsWidgets);
+    expect(
+      zdroj.fotky['ZK-26-0001']!.single.kategorie,
+      KategorieFotky.umisteni,
+    );
+  });
+
+  testWidgets('původní detail: Zadat u Kde stojí zadá jen místo', (
+    tester,
+  ) async {
+    await otevriDetail(tester, bezMista: true);
+
+    await zadejMisto(tester, 'kde-stoji-zadat', 'Stání 7');
+
+    expect(zdroj.zadanaMista, ['Stání 7']);
+    expect(zdroj.posledniMisto, isNull);
+    expect(find.textContaining('Stání 7'), findsWidgets);
+  });
+
+  testWidgets('beze změny místa jde jen zavřít', (tester) async {
+    await otevriDetail(tester, novy: true);
+    await tester.ensureVisible(find.byKey(const Key('nd-kde-stoji-zmenit')));
+    await tester.tap(find.byKey(const Key('nd-kde-stoji-zmenit')));
+    await tester.pumpAndSettle();
+
+    final ulozit = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Uložit'),
+    );
+    expect(ulozit.onPressed, isNull);
   });
 }

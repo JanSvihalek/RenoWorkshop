@@ -229,6 +229,7 @@ class _PridatStavOknoState extends ConsumerState<_PridatStavOkno> {
         const SizedBox(height: Insets.xs),
         _FotkaMista(
           fotka: _fotka,
+          kdyNahraje: 'po uložení stavu',
           onVyfotit: _vyfotMisto,
           onSmazat: () => setState(() => _fotka = null),
         ),
@@ -258,11 +259,15 @@ class _PridatStavOknoState extends ConsumerState<_PridatStavOkno> {
 class _FotkaMista extends StatelessWidget {
   const _FotkaMista({
     required this.fotka,
+    required this.kdyNahraje,
     required this.onVyfotit,
     required this.onSmazat,
   });
 
   final Uint8List? fotka;
+
+  /// Do hlášky pod náhledem: „Fotka místa se nahraje [kdyNahraje]."
+  final String kdyNahraje;
   final VoidCallback onVyfotit;
   final VoidCallback onSmazat;
 
@@ -299,7 +304,7 @@ class _FotkaMista extends StatelessWidget {
         const SizedBox(width: Insets.base),
         Expanded(
           child: Text(
-            'Fotka místa se nahraje po uložení stavu.',
+            'Fotka místa se nahraje $kdyNahraje.',
             style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
           ),
         ),
@@ -433,6 +438,133 @@ Future<void> pridatStavZakazce(
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('${order.id} · stav přidán')));
+  }
+}
+
+/// Jen místo, kde vůz stojí - bez stavu do průběhu. Z tlačítka u údaje
+/// Kde stojí v hlavičce detailu: vůz se často jen přeparkuje a stav se
+/// kvůli tomu měnit nemá.
+Future<void> zadatMistoZakazky(
+  BuildContext context,
+  WidgetRef ref,
+  ServiceOrder order,
+) async {
+  final zadane = await showDialog<({String misto, Uint8List? fotka})>(
+    context: context,
+    builder: (_) => _MistoOkno(
+      misto: order.bay,
+      spz: order.licensePlate,
+      cisloZakazky: order.id,
+      autor: ref.read(currentEmployeeProvider)?.displayName ?? 'Dílna',
+    ),
+  );
+  if (zadane == null || !context.mounted) return;
+
+  // Beze změny místa se nic nezapisuje - jen se případně nahraje fotka.
+  if (zadane.misto != (order.bay ?? '')) {
+    final hotovo = await ref
+        .read(orderActionsProvider.notifier)
+        .zadejMisto(order.id, zadane.misto);
+    if (!hotovo) return;
+  }
+
+  final fotka = zadane.fotka;
+  if (fotka != null) {
+    await ref.read(nahravaniFotekProvider(order.id).notifier).pridej(
+      KategorieFotky.umisteni,
+      [fotka],
+    );
+  }
+
+  if (context.mounted) {
+    final text = zadane.misto.isEmpty && zadane.fotka == null
+        ? 'místo smazáno'
+        : 'místo zadáno';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('${order.id} · $text')));
+  }
+}
+
+class _MistoOkno extends ConsumerStatefulWidget {
+  const _MistoOkno({
+    this.misto,
+    required this.spz,
+    required this.cisloZakazky,
+    required this.autor,
+  });
+
+  final String? misto;
+  final String spz;
+  final String cisloZakazky;
+  final String autor;
+
+  @override
+  ConsumerState<_MistoOkno> createState() => _MistoOknoState();
+}
+
+class _MistoOknoState extends ConsumerState<_MistoOkno> {
+  late final _misto = TextEditingController(text: widget.misto ?? '');
+  Uint8List? _fotka;
+
+  @override
+  void initState() {
+    super.initState();
+    _misto.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _misto.dispose();
+    super.dispose();
+  }
+
+  /// Uložit jde, když se místo změnilo nebo je co nahrát.
+  bool get _lzeUlozit =>
+      _misto.text.trim() != (widget.misto ?? '') || _fotka != null;
+
+  @override
+  Widget build(BuildContext context) {
+    return OknoZapisu(
+      nadpis: 'Kde vůz stojí',
+      kam: 'k zakázce',
+      spz: widget.spz,
+      cisloZakazky: widget.cisloZakazky,
+      autor: widget.autor,
+      potvrdit: 'Uložit',
+      onPotvrdit: _lzeUlozit
+          ? () => Navigator.of(
+              context,
+            ).pop((misto: _misto.text.trim(), fotka: _fotka))
+          : null,
+      obsah: [
+        const PopisekPole('KDE VŮZ STOJÍ'),
+        PoleZapisu(
+          poleKey: const Key('misto-vozu'),
+          controller: _misto,
+          napoveda: 'Např. stání 4, lakovna',
+          maxDelka: 60,
+          autofocus: true,
+        ),
+        const SizedBox(height: Insets.xs),
+        _FotkaMista(
+          fotka: _fotka,
+          kdyNahraje: 'po uložení',
+          onVyfotit: _vyfotMisto,
+          onSmazat: () => setState(() => _fotka = null),
+        ),
+        const SizedBox(height: Insets.xs),
+        Text(
+          'Zapíše jen místo, stav do průběhu se nepřidá.',
+          style: AppTextStyles.metaSmall.copyWith(color: context.palette.muted),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _vyfotMisto() async {
+    final fotka = await ref.read(ziskaniFotekProvider).jednaFotka(context);
+    if (fotka != null && mounted) setState(() => _fotka = fotka);
   }
 }
 

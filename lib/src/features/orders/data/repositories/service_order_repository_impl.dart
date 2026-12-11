@@ -161,6 +161,11 @@ class ServiceOrderRepositoryImpl implements ServiceOrderRepository {
   }
 
   @override
+  Future<ServiceOrder> zadejMisto(String orderId, String misto) {
+    return _mutate(orderId, () => _dataSource.zadejMisto(orderId, misto));
+  }
+
+  @override
   Future<ServiceOrder> ulozPredmetOpravy(String orderId, String text) {
     return _mutate(orderId, () => _dataSource.ulozPredmetOpravy(orderId, text));
   }

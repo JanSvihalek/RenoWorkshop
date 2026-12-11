@@ -393,6 +393,22 @@ class MockServiceOrderDataSource
     return updated;
   }
 
+  @override
+  Future<ServiceOrderDto?> zadejMisto(String orderId, String misto) async {
+    final orders = await _ensureLoaded();
+    await _simulateLatency();
+    final index = _indexOf(orders, orderId);
+    if (index == -1) return null;
+
+    final updated = orders[index].copyWith(
+      bay: misto,
+      bayAt: DateTime.now().toIso8601String(),
+      vymazatMisto: misto.isEmpty,
+    );
+    orders[index] = updated;
+    return updated;
+  }
+
   /// Nabídka odpovídá výchozímu číselníku na serveru, ať ukázková data
   /// vypadají jako ostrá.
   static const _nabidka = [

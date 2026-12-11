@@ -174,6 +174,16 @@ class RestServiceOrderDataSource
   }
 
   @override
+  Future<ServiceOrderDto?> zadejMisto(String orderId, String misto) async {
+    final data = await _send(
+      'PUT',
+      'orders/${Uri.encodeComponent(orderId)}/bay',
+      body: {'bay': misto},
+    );
+    return data == null ? null : ServiceOrderDto.fromJson(_asMap(data));
+  }
+
+  @override
   Future<ServiceOrderDto?> ulozPredmetOpravy(
     String orderId,
     String text,
