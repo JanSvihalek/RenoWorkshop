@@ -90,7 +90,7 @@ class _NovyDetailState extends State<NovyDetail> {
                     right: false,
                     // Panel je skoro plný - když se nevejde, posouvá se.
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(16),
                       child: InfoPanel(
                         order: order,
                         akce: akce,
@@ -355,7 +355,34 @@ const _minimumTela = 160.0;
 
 class _TelefonState extends State<_Telefon> {
   final _hlavicka = GlobalKey();
+  final _rolovani = ScrollController();
   bool _sbaleno = false;
+
+  @override
+  void dispose() {
+    _rolovani.dispose();
+    super.dispose();
+  }
+
+  /// Náhradní díly v hlavičce: záložka Materiál je pod dlouhou hlavičkou
+  /// a nebylo by vidět, že se něco stalo - odrolovat hlavičku, ať jsou
+  /// nahoře záložky (Jan 11. 12. 2026). Stejně na webu.
+  void _naMaterial() {
+    widget.onMaterial();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_rolovani.hasClients) return;
+      final cil = _rolovani.position.maxScrollExtent;
+      if (MediaQuery.of(context).disableAnimations) {
+        _rolovani.jumpTo(cil);
+      } else {
+        _rolovani.animateTo(
+          cil,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
 
   bool _poRolovani(ScrollNotification n) {
     if (n.depth != 0) return false;
@@ -378,6 +405,7 @@ class _TelefonState extends State<_Telefon> {
             NotificationListener<ScrollNotification>(
               onNotification: _poRolovani,
               child: NestedScrollView(
+                controller: _rolovani,
                 headerSliverBuilder: (context, _) => [
                   SliverToBoxAdapter(
                     child: Container(
@@ -390,7 +418,7 @@ class _TelefonState extends State<_Telefon> {
                           order: widget.order,
                           akce: widget.akce,
                           telefon: true,
-                          onMaterial: widget.onMaterial,
+                          onMaterial: _naMaterial,
                         ),
                       ),
                     ),

@@ -9,7 +9,7 @@ import 'material_karta.dart';
 /// Náhradní díly v hlavičce nového detailu, pod vozem na telefonu, iPadu
 /// i webu (Jan 11. 12. 2026): kolik dílů se čeká, pruh jako v Materiálu
 /// a klepnutí otevře záložku Materiál. Bez dílů se neukazuje, BETA je jen
-/// v záložce. Na telefonu kompaktně: stav v řádku s nadpisem a šipka
+/// v záložce. Kompaktně na každé šířce: stav v řádku s popiskem a šipka
 /// (Jan 11. 12. 2026). Na webu `DilyVHlavicce.tsx`.
 class DilyVHlavicce extends ConsumerWidget {
   const DilyVHlavicce({
@@ -18,7 +18,6 @@ class DilyVHlavicce extends ConsumerWidget {
     required this.onTap,
     this.ted,
     this.odsazeni = EdgeInsets.zero,
-    this.kompaktni = false,
   });
 
   final String orderId;
@@ -27,9 +26,6 @@ class DilyVHlavicce extends ConsumerWidget {
 
   /// Okraj kolem - bez dílů se nekreslí ani ten.
   final EdgeInsets odsazeni;
-
-  /// Telefon: „Náhradní díly … čeká se na 3 ze 6 ›“ v jednom řádku.
-  final bool kompaktni;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,7 +39,7 @@ class DilyVHlavicce extends ConsumerWidget {
       text: 'Náhradní díly',
     );
     final nadpisStyl = AppTextStyles.cardBody.copyWith(
-      fontSize: 15,
+      fontSize: 13.5,
       fontWeight: FontWeight.w700,
       // Zelená pro tmavý podklad - panel je tmavý vždy.
       color: souhrn.vse ? BarvyNovehoDetailu.tmave.zelena : b.panelJantar,
@@ -70,46 +66,25 @@ class DilyVHlavicce extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (kompaktni)
-                  Row(
-                    children: [
-                      const Flexible(child: popisek),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          souhrn.nadpis,
-                          key: const Key('nd-dily-nadpis'),
-                          textAlign: TextAlign.end,
-                          style: nadpisStyl.copyWith(fontSize: 13.5),
-                        ),
+                Row(
+                  children: [
+                    const Flexible(child: popisek),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        souhrn.nadpis,
+                        key: const Key('nd-dily-nadpis'),
+                        textAlign: TextAlign.end,
+                        style: nadpisStyl,
                       ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        size: 20,
-                        color: b.panelAkcent,
-                      ),
-                    ],
-                  )
-                else ...[
-                  Row(
-                    children: [
-                      Expanded(child: popisek),
-                      Text(
-                        'Materiál ›',
-                        style: AppTextStyles.metaSmall.copyWith(
-                          color: b.panelAkcent,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    souhrn.nadpis,
-                    key: const Key('nd-dily-nadpis'),
-                    style: nadpisStyl,
-                  ),
-                ],
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: b.panelAkcent,
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 6),
                 PruhMaterialu(
                   material: m,

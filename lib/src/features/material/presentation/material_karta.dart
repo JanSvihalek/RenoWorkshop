@@ -442,7 +442,10 @@ class PruhMaterialu extends StatelessWidget {
         borderRadius: BorderRadius.circular(vyska / 2),
         child: SizedBox(
           height: vyska,
+          // Stretch: úsek (ColoredBox bez obsahu) by jinak měl výšku 0
+          // a pruh nebyl vidět (do 2.12.5 v záložce ani v hlavičce).
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (i, s) in useky.indexed) ...[
                 if (i > 0) const SizedBox(width: 2),

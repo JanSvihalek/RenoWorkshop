@@ -8,6 +8,7 @@ import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.
 import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:renoworkshop/src/features/material/domain/material_zakazky.dart';
 import 'package:renoworkshop/src/features/material/presentation/material_karta.dart';
+import 'package:renoworkshop/src/features/orders/presentation/novy_detail/info_panel.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
@@ -188,25 +189,24 @@ void main() {
         vDilech(find.text('2 objednáno · od 24. 12. 2025')),
         findsOneWidget,
       );
-      // Na telefonu kompaktně: stav v řádku s nadpisem a jen šipka.
-      expect(
-        vDilech(find.text('Materiál ›')),
-        telefon ? findsNothing : findsOneWidget,
-      );
-      expect(
-        vDilech(find.byIcon(Icons.chevron_right_rounded)),
-        telefon ? findsOneWidget : findsNothing,
-      );
+      // Kompaktně na každé šířce: stav v řádku s popiskem a jen šipka.
+      expect(vDilech(find.text('Materiál ›')), findsNothing);
+      expect(vDilech(find.byIcon(Icons.chevron_right_rounded)), findsOneWidget);
       expect(vDilech(find.byIcon(Icons.inventory_2_outlined)), findsOneWidget);
-      if (telefon) {
-        expect(
-          tester.getCenter(vDilech(find.text('Náhradní díly'))).dy,
-          moreOrLessEquals(
-            tester.getCenter(find.byKey(const Key('nd-dily-nadpis'))).dy,
-            epsilon: 2,
-          ),
-        );
-      }
+      expect(
+        tester.getCenter(vDilech(find.text('Náhradní díly'))).dy,
+        moreOrLessEquals(
+          tester.getCenter(find.byKey(const Key('nd-dily-nadpis'))).dy,
+          epsilon: 2,
+        ),
+      );
+      // SPZ vedle modelu i na tabletu (panel se na iPadu nevešel).
+      expect(
+        tester.getTopLeft(find.byKey(const Key('nd-vin'))).dx,
+        greaterThan(tester.getTopRight(find.byType(SpzStitek).first).dx),
+      );
+      // Obálka bez „klíč bez obálky“ - říká totéž co Nepřiřazena.
+      expect(find.text('klíč bez obálky'), findsNothing);
       // Údaje s ikonou; na telefonu mřížka o dvou sloupcích (Zodpovídá
       // vedle Kde stojí), na tabletu pod sebou.
       expect(
@@ -225,11 +225,26 @@ void main() {
         expect(misto.dy, greaterThan(poradce.dy));
       }
       expect(vDilech(find.text('BETA')), findsNothing);
-      expect(find.byKey(const Key('nd-dily-pruh-objednano')), findsOneWidget);
+      // Pruh je opravdu vidět (dřív úseky měly výšku 0).
+      expect(
+        tester.getSize(find.byKey(const Key('nd-dily-pruh-objednano'))).height,
+        8,
+      );
       expect(find.byKey(const Key('material-karta')), findsNothing);
       await tester.tap(dily);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('material-karta')), findsOneWidget);
+      if (telefon) {
+        // Hlavička se odrolovala - záložky jsou nahoře, karta pod nimi.
+        expect(
+          tester.getTopLeft(find.byKey(const Key('nd-zalozka-material'))).dy,
+          lessThan(200),
+        );
+        expect(
+          tester.getTopLeft(find.byKey(const Key('material-karta'))).dy,
+          lessThan(844),
+        );
+      }
     });
   }
 
@@ -315,7 +330,10 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byKey(Key('material-pruh-$klic')), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(Key('material-pruh-$klic'))).height,
+          10,
+        );
       }
       // Dlaždice v řádku stejně vysoké, i když má Objednáno víc řádků.
       double vyska(String klic) =>
