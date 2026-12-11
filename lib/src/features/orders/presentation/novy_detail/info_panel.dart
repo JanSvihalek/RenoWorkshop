@@ -380,14 +380,14 @@ class InfoPanel extends ConsumerWidget {
             TlacitkoPanelu(
               key: const Key('nd-kde-stoji-zmenit'),
               maly: telefon,
-              vBloku: true,
+              vUdaji: true,
               text: order.bay == null ? 'Zadat' : 'Změnit',
               onTap: zadat,
             ),
         ],
       ),
-      // Skupina a člověk jako dva údaje, každý ve vlastním rámečku
-      // s tlačítkem (Jan 11. 12. 2026, dřív pod sebou v jednom údaji).
+      // Skupina a člověk jako dva údaje, každý se svým tlačítkem (Jan
+      // 11. 12. 2026, dřív pod sebou v jednom údaji).
       _Udaj(
         key: const Key('nd-zpracovava'),
         ikona: Icons.build_outlined,
@@ -399,7 +399,7 @@ class InfoPanel extends ConsumerWidget {
             TlacitkoPanelu(
               key: const Key('nd-skupina-zmenit'),
               maly: telefon,
-              vBloku: true,
+              vUdaji: true,
               text: order.skupina == null ? 'Zadat' : 'Změnit',
               tooltip: 'Skupina (Příjem, Dílna)',
               onTap: skupina,
@@ -418,7 +418,7 @@ class InfoPanel extends ConsumerWidget {
             TlacitkoPanelu(
               key: const Key('nd-zpracovatel-zmenit'),
               maly: telefon,
-              vBloku: true,
+              vUdaji: true,
               text: kdo == null ? 'Zadat' : 'Předat',
               tooltip: 'Kdo zakázku zpracovává',
               onTap: zpracovatel,
@@ -445,7 +445,7 @@ class InfoPanel extends ConsumerWidget {
             TlacitkoPanelu(
               key: const Key('nd-obalka-priradit'),
               maly: telefon,
-              vBloku: true,
+              vUdaji: true,
               text: 'Přiřadit',
               onTap: priradit,
             )
@@ -453,7 +453,7 @@ class InfoPanel extends ConsumerWidget {
             TlacitkoPanelu(
               key: const Key('nd-obalka-uvolnit'),
               maly: telefon,
-              vBloku: true,
+              vUdaji: true,
               text: 'Uvolnit',
               onTap: uvolnit,
             ),
@@ -566,25 +566,23 @@ class InfoPanel extends ConsumerWidget {
           // 11. 12. 2026), na tabletu pod sebou.
           if (telefon)
             for (var i = 0; i < radky.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 8),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: radky[i]),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: i + 1 < radky.length
-                          ? radky[i + 1]
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ),
+              if (i > 0) const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: radky[i]),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: i + 1 < radky.length
+                        ? radky[i + 1]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ]
           else
             for (final (i, r) in radky.indexed) ...[
-              if (i > 0) const SizedBox(height: 6),
+              if (i > 0) const SizedBox(height: 10),
               r,
             ],
         ],
@@ -594,10 +592,9 @@ class InfoPanel extends ConsumerWidget {
   }
 }
 
-/// Jeden údaj v panelu: ikona s popiskem, hodnota (a řádek pod ní),
-/// tlačítka vpravo. Na tabletu tlačítka vedle popisku i hodnoty, na
-/// telefonu je údaj buňkou mřížky o dvou sloupcích (Jan 11. 12. 2026) -
-/// popisek nad hodnotou, malé tlačítko vedle hodnoty.
+/// Jeden údaj v panelu: ikona s popiskem, pod ním hodnota (a řádek pod
+/// ní), tlačítko vpravo vedle hodnoty. Na telefonu je údaj buňkou mřížky
+/// o dvou sloupcích (Jan 11. 12. 2026) s menším tlačítkem.
 class _Udaj extends StatelessWidget {
   const _Udaj({
     super.key,
@@ -654,59 +651,22 @@ class _Udaj extends StatelessWidget {
           ),
       ],
     );
-    // Údaj s tlačítkem v rámečku, ať je jasné, k čemu tlačítko patří
-    // (Jan 11. 12. 2026). Na telefonu tlačítko přes šířku pod hodnotou,
-    // dole v buňce (buňky v řádku mřížky jsou stejně vysoké).
-    final blok = akce.isNotEmpty;
-    final Widget obsah;
-    if (telefon) {
-      obsah = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              nadpis,
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  ?uvod,
-                  Expanded(child: hodnoty),
-                ],
-              ),
-            ],
-          ),
-          for (final a in akce) ...[const SizedBox(height: 6), a],
-        ],
-      );
-    } else {
-      obsah = Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ?uvod,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [nadpis, hodnoty],
-            ),
-          ),
-          for (final a in akce) ...[const SizedBox(width: 6), a],
-        ],
-      );
-    }
-    if (!blok) return obsah;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        color: b.panelTlacitko,
-        borderRadius: BorderRadius.circular(
-          RozmeryNovehoDetailu.zaobleniTlacitka,
+    // Bez rámečků (Jan 11. 12. 2026: rušivé) - popisek nahoře, hodnota
+    // a tlačítko pod ním v jednom řádku, tlačítka všechna stejně široká.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        nadpis,
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            ?uvod,
+            Expanded(child: hodnoty),
+            for (final a in akce) ...[const SizedBox(width: 6), a],
+          ],
         ),
-        border: Border.all(color: b.panelLinka),
-      ),
-      child: obsah,
+      ],
     );
   }
 }
@@ -876,7 +836,7 @@ class TlacitkoPanelu extends StatelessWidget {
     this.vysoke = false,
     this.obrysove = false,
     this.maly = false,
-    this.vBloku = false,
+    this.vUdaji = false,
     this.tooltip,
   });
 
@@ -899,8 +859,13 @@ class TlacitkoPanelu extends StatelessWidget {
   /// Menší - v buňce mřížky na telefonu (Jan 11. 12. 2026).
   final bool maly;
 
-  /// V rámečku údaje (podklad je barvy tlačítka) - světlejší podklad.
-  final bool vBloku;
+  /// U údaje v panelu (Kde stojí, Zpracovává…) - všechna stejně široká,
+  /// ne podle textu (Jan 11. 12. 2026).
+  final bool vUdaji;
+
+  /// Šířka tlačítek u údajů - vejde se Přiřadit i Uvolnit.
+  static const sirkaUUdaje = 84.0;
+  static const sirkaUUdajeMala = 72.0;
   final String? tooltip;
 
   @override
@@ -909,9 +874,7 @@ class TlacitkoPanelu extends StatelessWidget {
     final styl = TextButton.styleFrom(
       foregroundColor: b.panelText,
       disabledForegroundColor: b.panelTextTlumeny.withValues(alpha: 0.6),
-      backgroundColor: obrysove
-          ? Colors.transparent
-          : (vBloku ? b.panelLinka : b.panelTlacitko),
+      backgroundColor: obrysove ? Colors.transparent : b.panelTlacitko,
       minimumSize: Size(
         vysoke ? 0 : (maly ? 36 : 44),
         vysoke ? 44 : (maly ? 32 : 36),
@@ -946,7 +909,11 @@ class TlacitkoPanelu extends StatelessWidget {
             child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
           );
     final popis = tooltip ?? (jenIkona ? text : null);
-    return popis == null ? tlacitko : Tooltip(message: popis, child: tlacitko);
+    final sirka = vUdaji ? (maly ? sirkaUUdajeMala : sirkaUUdaje) : null;
+    final hotove = sirka == null
+        ? tlacitko
+        : SizedBox(width: sirka, child: tlacitko);
+    return popis == null ? hotove : Tooltip(message: popis, child: hotove);
   }
 }
 

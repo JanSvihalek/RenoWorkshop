@@ -233,8 +233,9 @@ void main() {
         tester.getSize(find.byKey(const Key('nd-dily-pruh-objednano'))).height,
         8,
       );
-      // Údaje s tlačítkem v rámečku: na telefonu tlačítko přes šířku pod
-      // hodnotou, na tabletu vpravo. Pracovník je zvlášť od skupiny.
+      // Údaje bez rámečků, tlačítko vpravo vedle hodnoty, všechna stejně
+      // široká (ne podle textu). Pracovník je zvlášť od skupiny.
+      final sirky = <double>{};
       for (final (udaj, tlacitko) in [
         ('nd-kde-stoji', 'nd-kde-stoji-zmenit'),
         ('nd-zpracovava', 'nd-skupina-zmenit'),
@@ -243,15 +244,11 @@ void main() {
       ]) {
         final bunka = tester.getRect(find.byKey(Key(udaj)));
         final t = tester.getRect(find.byKey(Key(tlacitko)));
-        expect(bunka.contains(t.center), isTrue, reason: udaj);
-        if (telefon) {
-          expect(t.width, greaterThan(bunka.width - 30), reason: udaj);
-          expect(t.bottom, moreOrLessEquals(bunka.bottom - 8, epsilon: 1));
-        } else {
-          expect(t.right, moreOrLessEquals(bunka.right - 11, epsilon: 1));
-          expect(t.width, lessThan(bunka.width / 2), reason: udaj);
-        }
+        expect(t.right, moreOrLessEquals(bunka.right, epsilon: 0.5));
+        expect(t.top, greaterThan(bunka.top + 10), reason: udaj);
+        sirky.add(t.width);
       }
+      expect(sirky, hasLength(1));
       expect(find.text('klíč bez obálky'), findsNothing);
       expect(find.byKey(const Key('material-karta')), findsNothing);
       await tester.tap(dily);
