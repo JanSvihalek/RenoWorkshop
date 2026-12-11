@@ -564,9 +564,34 @@ class InfoPanel extends ConsumerWidget {
           cara(),
           // Na telefonu mřížka o dvou sloupcích - kratší hlavička (Jan
           // 11. 12. 2026), na tabletu pod sebou.
+          // Mezi řádky mřížky čára pod každým sloupcem zvlášť (Jan
+          // 11. 12. 2026, jako v návrhu).
           if (telefon)
             for (var i = 0; i < radky.length; i += 2) ...[
-              if (i > 0) const SizedBox(height: 10),
+              if (i > 0)
+                Padding(
+                  key: Key('nd-udaj-cara-$i'),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: b.panelLinka,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: b.panelLinka,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -581,8 +606,14 @@ class InfoPanel extends ConsumerWidget {
               ),
             ]
           else
+            // Mezi údaji čára (Jan 11. 12. 2026, jako v návrhu).
             for (final (i, r) in radky.indexed) ...[
-              if (i > 0) const SizedBox(height: 10),
+              if (i > 0)
+                Padding(
+                  key: Key('nd-udaj-cara-$i'),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1, thickness: 1, color: b.panelLinka),
+                ),
               r,
             ],
         ],
@@ -651,8 +682,24 @@ class _Udaj extends StatelessWidget {
           ),
       ],
     );
-    // Bez rámečků (Jan 11. 12. 2026: rušivé) - popisek nahoře, hodnota
-    // a tlačítko pod ním v jednom řádku, tlačítka všechna stejně široká.
+    // Bez rámečků (Jan 11. 12. 2026: rušivé), tlačítka všechna stejně
+    // široká. Na tabletu tlačítko svisle uprostřed vedle popisku
+    // i hodnoty, na telefonu popisek nahoře a pod ním hodnota s tlačítkem.
+    if (!telefon) {
+      return Row(
+        children: [
+          ?uvod,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [nadpis, const SizedBox(height: 2), hodnoty],
+            ),
+          ),
+          for (final a in akce) ...[const SizedBox(width: 8), a],
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

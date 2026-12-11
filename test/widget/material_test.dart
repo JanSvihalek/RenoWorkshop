@@ -233,7 +233,7 @@ void main() {
         tester.getSize(find.byKey(const Key('nd-dily-pruh-objednano'))).height,
         8,
       );
-      // Údaje bez rámečků, tlačítko vpravo vedle hodnoty, všechna stejně
+      // Údaje bez rámečků, tlačítko vpravo, všechna stejně
       // široká (ne podle textu). Pracovník je zvlášť od skupiny.
       final sirky = <double>{};
       for (final (udaj, tlacitko) in [
@@ -245,10 +245,30 @@ void main() {
         final bunka = tester.getRect(find.byKey(Key(udaj)));
         final t = tester.getRect(find.byKey(Key(tlacitko)));
         expect(t.right, moreOrLessEquals(bunka.right, epsilon: 0.5));
-        expect(t.top, greaterThan(bunka.top + 10), reason: udaj);
+        if (telefon) {
+          // Pod popiskem, vedle hodnoty.
+          expect(t.top, greaterThan(bunka.top + 10), reason: udaj);
+        } else {
+          // Svisle uprostřed vedle popisku i hodnoty.
+          expect(t.center.dy, moreOrLessEquals(bunka.center.dy, epsilon: 1));
+        }
         sirky.add(t.width);
       }
       expect(sirky, hasLength(1));
+      // Mezi údaji čáry (na telefonu mezi řádky mřížky, pod každým
+      // sloupcem zvlášť).
+      final cary = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('nd-udaj-cara-'),
+      );
+      expect(cary, findsWidgets);
+      if (telefon) {
+        expect(
+          find.descendant(of: cary.first, matching: find.byType(Divider)),
+          findsNWidgets(2),
+        );
+      }
       expect(find.text('klíč bez obálky'), findsNothing);
       expect(find.byKey(const Key('material-karta')), findsNothing);
       await tester.tap(dily);
