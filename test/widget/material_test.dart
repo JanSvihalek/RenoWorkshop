@@ -8,7 +8,6 @@ import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.
 import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:renoworkshop/src/features/material/domain/material_zakazky.dart';
 import 'package:renoworkshop/src/features/material/presentation/material_karta.dart';
-import 'package:renoworkshop/src/features/orders/presentation/novy_detail/info_panel.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
@@ -118,6 +117,7 @@ void main() {
     WidgetTester tester, {
     required bool novy,
     required bool telefon,
+    MaterialZakazky? material,
   }) async {
     tester.view.physicalSize = telefon
         ? const Size(390, 844)
@@ -126,19 +126,21 @@ void main() {
     addTearDown(tester.view.reset);
     final zdroj = FakeServiceOrderDataSource([buildOrderDto()])
       ..material = {
-        'ZK-26-0001': MaterialZakazky(
-          pozadano: 8,
-          nevyrizeno: 1,
-          objednano: 2,
-          vRezervaci: 3,
-          vydano: 2,
-          nevyrizenoSkladem: 1,
-          cekaOd: DateTime(2025, 12, 24, 8, 36),
-          objednanoUDodavatele: 5,
-          dodanoOdDodavatele: 3,
-          dodanoPosledni: DateTime(2025, 12, 27, 7, 10),
-          aktualizovano: DateTime(2026, 10, 14, 9, 40),
-        ),
+        'ZK-26-0001':
+            material ??
+            MaterialZakazky(
+              pozadano: 8,
+              nevyrizeno: 1,
+              objednano: 2,
+              vRezervaci: 3,
+              vydano: 2,
+              nevyrizenoSkladem: 1,
+              cekaOd: DateTime(2025, 12, 24, 8, 36),
+              objednanoUDodavatele: 5,
+              dodanoOdDodavatele: 3,
+              dodanoPosledni: DateTime(2025, 12, 27, 7, 10),
+              aktualizovano: DateTime(2026, 10, 14, 9, 40),
+            ),
       };
     await tester.pumpWidget(
       ProviderScope(
@@ -189,24 +191,25 @@ void main() {
         vDilech(find.text('2 objednáno · od 24. 12. 2025')),
         findsOneWidget,
       );
-      // Kompaktně na každé šířce: stav v řádku s popiskem a jen šipka.
-      expect(vDilech(find.text('Materiál ›')), findsNothing);
-      expect(vDilech(find.byIcon(Icons.chevron_right_rounded)), findsOneWidget);
+      // Na telefonu kompaktně: stav v řádku s nadpisem a jen šipka.
+      expect(
+        vDilech(find.text('Materiál ›')),
+        telefon ? findsNothing : findsOneWidget,
+      );
+      expect(
+        vDilech(find.byIcon(Icons.chevron_right_rounded)),
+        telefon ? findsOneWidget : findsNothing,
+      );
       expect(vDilech(find.byIcon(Icons.inventory_2_outlined)), findsOneWidget);
-      expect(
-        tester.getCenter(vDilech(find.text('Náhradní díly'))).dy,
-        moreOrLessEquals(
-          tester.getCenter(find.byKey(const Key('nd-dily-nadpis'))).dy,
-          epsilon: 2,
-        ),
-      );
-      // SPZ vedle modelu i na tabletu (panel se na iPadu nevešel).
-      expect(
-        tester.getTopLeft(find.byKey(const Key('nd-vin'))).dx,
-        greaterThan(tester.getTopRight(find.byType(SpzStitek).first).dx),
-      );
-      // Obálka bez „klíč bez obálky“ - říká totéž co Nepřiřazena.
-      expect(find.text('klíč bez obálky'), findsNothing);
+      if (telefon) {
+        expect(
+          tester.getCenter(vDilech(find.text('Náhradní díly'))).dy,
+          moreOrLessEquals(
+            tester.getCenter(find.byKey(const Key('nd-dily-nadpis'))).dy,
+            epsilon: 2,
+          ),
+        );
+      }
       // Údaje s ikonou; na telefonu mřížka o dvou sloupcích (Zodpovídá
       // vedle Kde stojí), na tabletu pod sebou.
       expect(
@@ -244,6 +247,34 @@ void main() {
           tester.getTopLeft(find.byKey(const Key('material-karta'))).dy,
           lessThan(844),
         );
+      }
+    });
+  }
+
+  for (final telefon in [false, true]) {
+    testWidgets('nový detail${telefon ? ' na telefonu' : ''}: všechny díly '
+        'k dispozici', (tester) async {
+      await otevriDetail(
+        tester,
+        novy: true,
+        telefon: telefon,
+        material: const MaterialZakazky(
+          pozadano: 12,
+          nevyrizeno: 0,
+          objednano: 0,
+          vRezervaci: 10,
+          vydano: 2,
+        ),
+      );
+      final nadpis = find.byKey(const Key('nd-dily-nadpis'));
+      // Na telefonu v řádku s popiskem krátce a na jeden řádek.
+      expect(
+        tester.widget<Text>(nadpis).data,
+        telefon ? 'Vše k dispozici' : 'Všech 12 dílů k dispozici',
+      );
+      expect(find.text('10 v rezervaci · 2 vydáno'), findsOneWidget);
+      if (telefon) {
+        expect(tester.getSize(nadpis).height, lessThan(24));
       }
     });
   }

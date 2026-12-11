@@ -90,7 +90,7 @@ class _NovyDetailState extends State<NovyDetail> {
                     right: false,
                     // Panel je skoro plný - když se nevejde, posouvá se.
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(20),
                       child: InfoPanel(
                         order: order,
                         akce: akce,

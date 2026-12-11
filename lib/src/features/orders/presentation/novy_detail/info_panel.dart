@@ -59,9 +59,8 @@ class InfoPanel extends ConsumerWidget {
       color: b.panelText,
     );
     // Údaje blíž k sobě (Jan 8. 12. 2026) - mezery jako na webu.
-    // Na tabletu hustěji - panel se na iPadu nevešel (Jan 11. 12. 2026).
     Widget cara() => Padding(
-      padding: EdgeInsets.symmetric(vertical: telefon ? 10 : 6),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Divider(height: 1, thickness: 1, color: b.panelLinka),
     );
 
@@ -237,26 +236,39 @@ class InfoPanel extends ConsumerWidget {
       ),
     );
     final spz = order.licensePlate.trim();
-    // SPZ vlevo, model a VIN vedle ní - na každé šířce (Jan 11. 12. 2026,
-    // dřív na tabletu velká SPZ na vlastním řádku; panel se nevešel).
-    final vuz = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        kopirovatelne(
-          spz,
-          'SPZ zkopírována',
-          SpzStitek(spz: order.licensePlate, velky: false),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          // VIN hned pod modelem - všude stejně (Jan 8. 12. 2026).
-          child: Column(
+    final vuz = telefon
+        ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [model, vin, ...vuzRadky],
-          ),
-        ),
-      ],
-    );
+            children: [
+              kopirovatelne(
+                spz,
+                'SPZ zkopírována',
+                SpzStitek(spz: order.licensePlate, velky: false),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                // VIN hned pod modelem - všude stejně (Jan 8. 12. 2026).
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [model, vin, ...vuzRadky],
+                ),
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              kopirovatelne(
+                spz,
+                'SPZ zkopírována',
+                SpzStitek(spz: order.licensePlate),
+              ),
+              const SizedBox(height: 8),
+              model,
+              vin,
+              ...vuzRadky,
+            ],
+          );
 
     // --- Zákazník -------------------------------------------------------
     final kontakt = order.prebirajici;
@@ -429,7 +441,7 @@ class InfoPanel extends ConsumerWidget {
             ? null
             : CisloObalky(obalka: obalka, barva: b.panelText, velikost: 22),
         barvaHodnoty: obalka == null ? b.panelJantar : null,
-        // Bez „klíč bez obálky“ - říká totéž co Nepřiřazena (Jan 11. 12.).
+        pod: obalka == null ? 'klíč bez obálky' : null,
         telefon: telefon,
         akce: [
           if ((obalka, akce.onPriraditObalku, akce.onUvolnitObalku) case (
@@ -513,7 +525,7 @@ class InfoPanel extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         zakazka,
-        const SizedBox(height: 10),
+        SizedBox(height: telefon ? 10 : 12),
         vuz,
         // Náhradní díly hned pod vozem na každé šířce (Jan 11. 12. 2026),
         // zůstávají i při Skrýt údaje. Bez dílů nic.
@@ -522,6 +534,7 @@ class InfoPanel extends ConsumerWidget {
           onTap: onMaterial,
           ted: dnes,
           odsazeni: const EdgeInsets.only(top: 10),
+          kompaktni: telefon,
         ),
         // Skrýt / Zobrazit údaje - jako v původním detailu (volba na
         // účtu), schová řádky pod vozem.
@@ -574,11 +587,11 @@ class InfoPanel extends ConsumerWidget {
             ]
           else
             for (final (i, r) in radky.indexed) ...[
-              if (i > 0) const SizedBox(height: 4),
+              if (i > 0) const SizedBox(height: 6),
               r,
             ],
         ],
-        if (spodek != null) ...[SizedBox(height: telefon ? 18 : 12), spodek],
+        if (spodek != null) ...[const SizedBox(height: 18), spodek],
       ],
     );
   }
