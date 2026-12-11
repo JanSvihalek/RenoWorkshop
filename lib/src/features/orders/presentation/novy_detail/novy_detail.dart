@@ -62,6 +62,8 @@ class _NovyDetailState extends State<NovyDetail> {
       vybrana: _vybrana,
       onVyber: (s) => setState(() => _vybrana = s),
     );
+    // Náhradní díly v hlavičce otevřou záložku Materiál.
+    void naMaterial() => setState(() => _vybrana = SekceDetailu.material);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -89,7 +91,11 @@ class _NovyDetailState extends State<NovyDetail> {
                     // Panel je skoro plný - když se nevejde, posouvá se.
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(20),
-                      child: InfoPanel(order: order, akce: akce),
+                      child: InfoPanel(
+                        order: order,
+                        akce: akce,
+                        onMaterial: naMaterial,
+                      ),
                     ),
                   ),
                 ),
@@ -114,6 +120,7 @@ class _NovyDetailState extends State<NovyDetail> {
           akce: akce,
           zalozky: zalozky,
           obsah: obsah,
+          onMaterial: naMaterial,
         );
       },
     );
@@ -330,12 +337,14 @@ class _Telefon extends StatefulWidget {
     required this.akce,
     required this.zalozky,
     required this.obsah,
+    required this.onMaterial,
   });
 
   final ServiceOrder order;
   final AkceDetailu akce;
   final Widget zalozky;
   final Widget obsah;
+  final VoidCallback onMaterial;
 
   @override
   State<_Telefon> createState() => _TelefonState();
@@ -381,6 +390,7 @@ class _TelefonState extends State<_Telefon> {
                           order: widget.order,
                           akce: widget.akce,
                           telefon: true,
+                          onMaterial: widget.onMaterial,
                         ),
                       ),
                     ),

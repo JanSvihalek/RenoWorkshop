@@ -7,6 +7,7 @@ import 'package:renoworkshop/src/features/akce/presentation/akce_providers.dart'
 import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.dart';
 import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:renoworkshop/src/features/material/domain/material_zakazky.dart';
+import 'package:renoworkshop/src/features/material/presentation/material_karta.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
@@ -48,6 +49,197 @@ void main() {
     expect(m.aktualizovano, DateTime(2026, 12, 10, 14, 5));
   });
 
+  test('hlavička: předložka, kolik se čeká, vše k dispozici, bez dílů nic', () {
+    expect(
+      [1, 2, 5, 6, 7, 8, 12, 15, 21, 36, 58, 100, 250, 1000].map(predlozkaZ),
+      [
+        'z',
+        'ze',
+        'z',
+        'ze',
+        'ze',
+        'z',
+        'ze',
+        'z',
+        'ze',
+        'ze',
+        'z',
+        'ze',
+        'ze',
+        'z',
+      ],
+    );
+    final ted = DateTime(2026, 12, 11);
+    final m = MaterialZakazky(
+      pozadano: 6,
+      nevyrizeno: 1,
+      objednano: 0,
+      vRezervaci: 3,
+      vydano: 2,
+      nevyrizenoSkladem: 1,
+      kDispozici: 6,
+    );
+    expect(souhrnDilu(m, ted: ted), (
+      nadpis: 'Všech 6 dílů k dispozici',
+      radek: '3 v rezervaci · 2 vydáno · 1 na skladě',
+      vse: true,
+    ));
+    final ceka = MaterialZakazky(
+      pozadano: 6,
+      nevyrizeno: 2,
+      objednano: 2,
+      vRezervaci: 1,
+      vydano: 1,
+      nevyrizenoSkladem: 1,
+      cekaOd: DateTime(2026, 11, 24),
+    );
+    expect(souhrnDilu(ceka, ted: ted), (
+      nadpis: 'Čeká se na 3 ze 6',
+      radek: '1 nevyřízeno · 2 objednáno · od 24. 11.',
+      vse: false,
+    ));
+    expect(
+      souhrnDilu(
+        const MaterialZakazky(
+          pozadano: 0,
+          nevyrizeno: 0,
+          objednano: 0,
+          vRezervaci: 0,
+          vydano: 0,
+        ),
+      ),
+      isNull,
+    );
+    expect(souhrnDilu(null), isNull);
+  });
+
+  Future<void> otevriDetail(
+    WidgetTester tester, {
+    required bool novy,
+    required bool telefon,
+  }) async {
+    tester.view.physicalSize = telefon
+        ? const Size(390, 844)
+        : const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final zdroj = FakeServiceOrderDataSource([buildOrderDto()])
+      ..material = {
+        'ZK-26-0001': MaterialZakazky(
+          pozadano: 8,
+          nevyrizeno: 1,
+          objednano: 2,
+          vRezervaci: 3,
+          vydano: 2,
+          nevyrizenoSkladem: 1,
+          cekaOd: DateTime(2025, 12, 24, 8, 36),
+          objednanoUDodavatele: 5,
+          dodanoOdDodavatele: 3,
+          dodanoPosledni: DateTime(2025, 12, 27, 7, 10),
+          aktualizovano: DateTime(2026, 10, 14, 9, 40),
+        ),
+      };
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          nastaveniUlozisteProvider.overrideWithValue(
+            PametoveNastaveni(Nastaveni(novyDetail: novy)),
+          ),
+          authRepositoryProvider.overrideWithValue(
+            PlaceholderAuthRepository(
+              ssoDelay: Duration.zero,
+              biometricDelay: Duration.zero,
+            ),
+          ),
+          serviceOrderDataSourceProvider.overrideWithValue(zdroj),
+          dnesProvider.overrideWithValue(DateTime(2026, 10, 14)),
+        ],
+        child: const RenoWorkshopApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Přihlásit se přes Microsoft'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1AA 1111'));
+    await tester.pumpAndSettle();
+  }
+
+  for (final telefon in [false, true]) {
+    testWidgets('nový detail${telefon ? ' na telefonu' : ''}: náhradní díly '
+        'v hlavičce pod vozem, klepnutí otevře Materiál', (tester) async {
+      await otevriDetail(tester, novy: true, telefon: telefon);
+      final dily = find.byKey(const Key('nd-dily'));
+      expect(dily, findsOneWidget);
+      // Pod vozem (barva je poslední řádek vozu), nad Skrýt údaje.
+      expect(
+        tester.getTopLeft(dily).dy,
+        greaterThan(tester.getBottomLeft(find.byKey(const Key('nd-barva'))).dy),
+      );
+      expect(
+        tester.getBottomLeft(dily).dy,
+        lessThanOrEqualTo(
+          tester.getTopLeft(find.byKey(const Key('nd-skryt-udaje'))).dy,
+        ),
+      );
+      Finder vDilech(Finder f) => find.descendant(of: dily, matching: f);
+      // 8 − 6 k dispozici = 2, obojí objednané.
+      expect(vDilech(find.text('Čeká se na 2 z 8')), findsOneWidget);
+      expect(
+        vDilech(find.text('2 objednáno · od 24. 12. 2025')),
+        findsOneWidget,
+      );
+      // Na telefonu kompaktně: stav v řádku s nadpisem a jen šipka.
+      expect(
+        vDilech(find.text('Materiál ›')),
+        telefon ? findsNothing : findsOneWidget,
+      );
+      expect(
+        vDilech(find.byIcon(Icons.chevron_right_rounded)),
+        telefon ? findsOneWidget : findsNothing,
+      );
+      expect(vDilech(find.byIcon(Icons.inventory_2_outlined)), findsOneWidget);
+      if (telefon) {
+        expect(
+          tester.getCenter(vDilech(find.text('Náhradní díly'))).dy,
+          moreOrLessEquals(
+            tester.getCenter(find.byKey(const Key('nd-dily-nadpis'))).dy,
+            epsilon: 2,
+          ),
+        );
+      }
+      // Údaje s ikonou; na telefonu mřížka o dvou sloupcích (Zodpovídá
+      // vedle Kde stojí), na tabletu pod sebou.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('nd-kde-stoji')),
+          matching: find.byIcon(Icons.place_outlined),
+        ),
+        findsOneWidget,
+      );
+      final poradce = tester.getTopLeft(find.byKey(const Key('nd-poradce')));
+      final misto = tester.getTopLeft(find.byKey(const Key('nd-kde-stoji')));
+      if (telefon) {
+        expect(misto.dy, poradce.dy);
+        expect(misto.dx, greaterThan(poradce.dx));
+      } else {
+        expect(misto.dy, greaterThan(poradce.dy));
+      }
+      expect(vDilech(find.text('BETA')), findsNothing);
+      expect(find.byKey(const Key('nd-dily-pruh-objednano')), findsOneWidget);
+      expect(find.byKey(const Key('material-karta')), findsNothing);
+      await tester.tap(dily);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('material-karta')), findsOneWidget);
+    });
+  }
+
+  testWidgets('původní detail: náhradní díly v hlavičce nejsou', (
+    tester,
+  ) async {
+    await otevriDetail(tester, novy: false, telefon: false);
+    expect(find.byKey(const Key('nd-dily')), findsNothing);
+  });
+
   for (final (novy, telefon) in [
     (false, false),
     (true, false),
@@ -56,50 +248,7 @@ void main() {
     testWidgets('${novy ? 'nový' : 'původní'} detail'
         '${telefon ? ' na telefonu' : ''}: záložka před uloženkami, '
         'celkem a skupiny', (tester) async {
-      tester.view.physicalSize = telefon
-          ? const Size(390, 844)
-          : const Size(1280, 1600);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final zdroj = FakeServiceOrderDataSource([buildOrderDto()])
-        ..material = {
-          'ZK-26-0001': MaterialZakazky(
-            pozadano: 8,
-            nevyrizeno: 1,
-            objednano: 2,
-            vRezervaci: 3,
-            vydano: 2,
-            nevyrizenoSkladem: 1,
-            cekaOd: DateTime(2025, 12, 24, 8, 36),
-            objednanoUDodavatele: 5,
-            dodanoOdDodavatele: 3,
-            dodanoPosledni: DateTime(2025, 12, 27, 7, 10),
-            aktualizovano: DateTime(2026, 10, 14, 9, 40),
-          ),
-        };
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            nastaveniUlozisteProvider.overrideWithValue(
-              PametoveNastaveni(Nastaveni(novyDetail: novy)),
-            ),
-            authRepositoryProvider.overrideWithValue(
-              PlaceholderAuthRepository(
-                ssoDelay: Duration.zero,
-                biometricDelay: Duration.zero,
-              ),
-            ),
-            serviceOrderDataSourceProvider.overrideWithValue(zdroj),
-            dnesProvider.overrideWithValue(DateTime(2026, 10, 14)),
-          ],
-          child: const RenoWorkshopApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Přihlásit se přes Microsoft'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('1AA 1111'));
-      await tester.pumpAndSettle();
+      await otevriDetail(tester, novy: novy, telefon: telefon);
 
       if (novy) {
         // Záložka s počtem, vpravo od ní uloženky.

@@ -42,6 +42,62 @@ List<String> radkyObjednano(MaterialZakazky m, {DateTime? ted}) {
   ];
 }
 
+/// Předložka před číslem: „ze 6“ (šesti), „z 5“ (pěti) - podle toho, jak
+/// se číslo čte. Ze před dvou, tří, čtyř, šesti, sedmi (i desítkami
+/// a stovkami z nich) a před sta. Jako na webu (`predlozkaZ`).
+String predlozkaZ(int n) {
+  var k = n.abs();
+  while (k >= 1000) {
+    k ~/= 1000;
+  }
+  if (k >= 100) {
+    if (k < 200) return 'ze';
+    k ~/= 100;
+  } else if (k >= 20) {
+    k ~/= 10;
+  }
+  return const {2, 3, 4, 6, 7, 12, 13, 14, 16, 17}.contains(k) ? 'ze' : 'z';
+}
+
+/// Text prvku Náhradní díly v hlavičce nového detailu (Jan 11. 12. 2026):
+/// na kolik dílů se čeká (nevyřízené, které nejsou na skladě, a objednané
+/// u dodavatele) a z kolika, nebo že jsou všechny k dispozici. Bez dílů
+/// null. Jako na webu (`souhrnDilu`).
+({String nadpis, String radek, bool vse})? souhrnDilu(
+  MaterialZakazky? m, {
+  DateTime? ted,
+}) {
+  if (m == null || m.pozadano == 0) return null;
+  final ceka = (m.pozadano - m.kDispozici).clamp(0, m.pozadano);
+  if (ceka == 0) {
+    final n = m.pozadano;
+    return (
+      nadpis: n == 1
+          ? 'Díl je k dispozici'
+          : n < 5
+          ? 'Všechny $n díly k dispozici'
+          : 'Všech $n dílů k dispozici',
+      radek: [
+        if (m.vRezervaci > 0) '${m.vRezervaci} v rezervaci',
+        if (m.vydano > 0) '${m.vydano} vydáno',
+        if (m.nevyrizenoSkladem > 0) '${m.nevyrizenoSkladem} na skladě',
+      ].join(' · '),
+      vse: true,
+    );
+  }
+  final nevyrizeno = (ceka - m.objednano).clamp(0, ceka);
+  return (
+    nadpis: 'Čeká se na $ceka ${predlozkaZ(m.pozadano)} ${m.pozadano}',
+    radek: [
+      if (nevyrizeno > 0) '$nevyrizeno nevyřízeno',
+      if (m.objednano > 0) '${m.objednano} objednáno',
+      if (m.objednano > 0 && m.cekaOd != null)
+        'od ${AppDateFormat.dayMonthSmart(m.cekaOd!, now: ted)}',
+    ].join(' · '),
+    vse: false,
+  );
+}
+
 /// Skupina dílů - dlaždice a úsek pruhu. Barvy jako pásma vytížení
 /// v plánovači a na webu (--vyt-*): červená, oranžová, modrá, zelená.
 enum _Skupina {
@@ -181,7 +237,7 @@ class MaterialKarta extends StatelessWidget {
           else ...[
             _Dlazdice(material: m),
             const SizedBox(height: Insets.md),
-            _Pruh(material: m),
+            PruhMaterialu(material: m),
           ],
         ],
       ),
@@ -351,15 +407,29 @@ class _Dlazdice1 extends StatelessWidget {
   }
 }
 
-/// Pruh v poměru skupin - prázdné skupiny v něm nejsou.
-class _Pruh extends StatelessWidget {
-  const _Pruh({required this.material});
+/// Pruh v poměru skupin - prázdné skupiny v něm nejsou. V záložce
+/// Materiál i v hlavičce nového detailu ([DilyVHlavicce]).
+class PruhMaterialu extends StatelessWidget {
+  const PruhMaterialu({
+    super.key,
+    required this.material,
+    this.tmava,
+    this.vyska = 10,
+    this.klic = 'material-pruh',
+  });
 
   final MaterialZakazky material;
 
+  /// Barvy pro tmavý podklad - v tmavém panelu hlavičky vždy.
+  final bool? tmava;
+  final double vyska;
+
+  /// Začátek klíčů úseků (`<klic>-<skupina>`).
+  final String klic;
+
   @override
   Widget build(BuildContext context) {
-    final tmava = context.isDarkMode;
+    final tmava = this.tmava ?? context.isDarkMode;
     final useky = [
       for (final s in _Skupina.values)
         if (s.pocet(material) > 0) s,
@@ -369,15 +439,15 @@ class _Pruh extends StatelessWidget {
         for (final s in _Skupina.values) '${s.nazev} ${s.pocet(material)}',
       ].join(', '),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(vyska / 2),
         child: SizedBox(
-          height: 10,
+          height: vyska,
           child: Row(
             children: [
               for (final (i, s) in useky.indexed) ...[
                 if (i > 0) const SizedBox(width: 2),
                 Expanded(
-                  key: Key('material-pruh-${s.name}'),
+                  key: Key('$klic-${s.name}'),
                   flex: s.pocet(material),
                   child: ColoredBox(color: s.barvy(tmava).pruh),
                 ),
