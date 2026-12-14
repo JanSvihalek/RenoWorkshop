@@ -12,6 +12,8 @@ import '../../../auth/domain/entities/employee.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../auth/presentation/controllers/stav_serveru.dart';
 import '../../../novinky/novinky.dart';
+import '../../../pruvodce/data/pruvodce_data_source.dart';
+import '../../../pruvodce/presentation/pruvodce_screen.dart';
 import '../../../orders/domain/entities/order_filter.dart';
 import '../../../orders/presentation/controllers/orders_providers.dart';
 import '../../../orders/presentation/widgets/filtr_lista.dart'
@@ -930,6 +932,18 @@ class _OAplikaci extends ConsumerWidget {
               key: const Key('co-je-noveho'),
               onPressed: () => ukazNovinky(context, novinky),
               child: const Text('Zobrazit'),
+            ),
+          ),
+        // Video je na službě - ukázková data ho nemají.
+        if (ref.watch(serviceOrderDataSourceProvider)
+            case final PruvodceDataSource zdroj)
+          _Radek(
+            titul: 'Průvodce aplikací',
+            popis: 'Krátké video o tom, jak aplikaci používat.',
+            vpravo: TextButton(
+              key: const Key('pruvodce-aplikaci'),
+              onPressed: () => ukazPruvodce(context, zdroj),
+              child: const Text('Přehrát'),
             ),
           ),
         const _RadekServeru(),

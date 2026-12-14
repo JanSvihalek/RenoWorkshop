@@ -37,6 +37,7 @@ import '../../../monitoring/domain/monitoring.dart';
 import '../../../reporty/domain/reporty.dart';
 import '../../../novinky/novinky.dart';
 import '../../../zakaznik/odkaz_zakaznika.dart';
+import '../../../pruvodce/data/pruvodce_data_source.dart';
 import '../../../uzivatele/data/uzivatele_data_source.dart';
 import '../../../uzivatele/domain/uzivatele.dart';
 import '../dtos/service_order_dto.dart';
@@ -69,6 +70,7 @@ class RestServiceOrderDataSource
         LogyDataSource,
         NovinkyDataSource,
         OdkazZakaznikaDataSource,
+        PruvodceDataSource,
         OdesilaniUdalosti {
   RestServiceOrderDataSource({
     required Uri baseUrl,
@@ -911,6 +913,22 @@ class RestServiceOrderDataSource
   }
 
   @override
+  Future<Uint8List> stahniPruvodce() async {
+    final data = await _send(
+      'GET',
+      'guide/video',
+      binarni: true,
+      timeout: const Duration(minutes: 3),
+    );
+    if (data is! Uint8List) {
+      throw const ServiceOrderException(
+        'Video průvodce zatím na serveru není.',
+      );
+    }
+    return data;
+  }
+
+  @override
   Future<Uint8List> stahniFotku(String id) async {
     final data = await _send(
       'GET',
@@ -1162,11 +1180,13 @@ class RestServiceOrderDataSource
           kod: 'unknown_envelope',
         );
       }
-      // Volající rozliší chybějící zakázku, vozidlo nebo obálku podle null.
+      // Volající rozliší chybějící zakázku, vozidlo, obálku nebo video
+      // průvodce podle null.
       if (path.startsWith('orders/') ||
           path.startsWith('vehicles/') ||
           path.startsWith('photos/') ||
-          path.startsWith('envelopes/')) {
+          path.startsWith('envelopes/') ||
+          path.startsWith('guide/')) {
         return null;
       }
       throw const ServiceOrderException('Požadovaný zdroj nebyl nalezen.');
