@@ -482,7 +482,7 @@ class _Polozka extends StatelessWidget {
               )
             else
               nazev,
-            if (p.mimoPlan) const _StitekMimoPlan(),
+            if (p.ukon != null) const StitekPlanovace(),
             if (zruseno)
               Container(
                 key: const Key('osa-zruseno'),
@@ -650,25 +650,34 @@ class _Polozka extends StatelessWidget {
   }
 }
 
-class _StitekMimoPlan extends StatelessWidget {
-  const _StitekMimoPlan();
+/// Nenápadný štítek úkonu z plánovače - jen obrys a tlumený text, ať neruší
+/// stav kroku. Nový detail předává své barvy.
+class StitekPlanovace extends StatelessWidget {
+  const StitekPlanovace({super.key, this.okraj, this.text});
+
+  final Color? okraj;
+  final Color? text;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: palette.muted2,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        'MIMO PLÁN',
-        style: AppTextStyles.monoLabel.copyWith(
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: palette.card,
+    return Tooltip(
+      message: 'Úkon z plánovače',
+      child: Container(
+        key: const Key('stitek-planovac'),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        decoration: BoxDecoration(
+          border: Border.all(color: okraj ?? palette.hairline2),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          'Plánovač',
+          style: AppTextStyles.metaSmall.copyWith(
+            fontSize: 11,
+            height: 16 / 11,
+            fontWeight: FontWeight.w500,
+            color: text ?? palette.muted,
+          ),
         ),
       ),
     );

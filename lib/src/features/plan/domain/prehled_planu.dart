@@ -1392,3 +1392,116 @@ class BodOsy {
   }
   return (body: body, modraDo: modraDo);
 }
+
+/// Úkon na časové ose zakázky.
+typedef RadekOsyZakazky = ({
+  UkonPlanu ukon,
+  StavPruhu stav,
+  SkutecnostUkonu skutecnost,
+});
+
+/// Časová osa zakázky v panelu plánovače (návrh 15. 12. 2026): všechny
+/// úkony zakázky na jedné ose od pondělí prvního úkonu do neděle týdne,
+/// kdy končí plán, termín, skutečnost nebo (u rozdělané zakázky) dnešek.
+/// Pruhy jako v plánovači ([skutecnostUkonu]), dny stejně široké. Souhrn:
+/// termín dokončení, konec plánu s rezervou proti termínu a počty úkonů.
+/// Stejně jako na webu (`osaZakazky` v plan/logika.ts).
+class OsaZakazky {
+  const OsaZakazky({
+    required this.od,
+    required this.do_,
+    required this.termin,
+    required this.konecPlanu,
+    required this.pocty,
+    required this.radky,
+  });
+
+  /// Půlnoc prvního dne osy (pondělí).
+  final DateTime od;
+
+  /// Půlnoc po posledním dni osy (po neděli).
+  final DateTime do_;
+  final DateTime? termin;
+
+  /// Poslední den plánu (konec posledního úkonu).
+  final DateTime konecPlanu;
+  final ({int hotovo, int bezi, int ceka}) pocty;
+  final List<RadekOsyZakazky> radky;
+
+  /// Dny osy - pozadí víkendů a pondělí v záhlaví.
+  List<DateTime> get dny => [
+    for (var d = od; d.isBefore(do_); d = DateTime(d.year, d.month, d.day + 1))
+      d,
+  ];
+
+  /// Dny od konce plánu do termínu; záporné = plán končí po termínu.
+  int? get rezerva => termin == null ? null : dnuMezi(konecPlanu, termin!);
+
+  /// Poloha okamžiku na ose (0-1).
+  double podil(DateTime t) =>
+      (t.difference(od).inMinutes / do_.difference(od).inMinutes).clamp(
+        0.0,
+        1.0,
+      );
+}
+
+OsaZakazky? osaZakazky(PolozkaPlanu polozka, DateTime ted) {
+  final plan = polozka.plan;
+  if (plan == null || plan.ukony.isEmpty) return null;
+  final ukony = [...plan.ukony]
+    ..sort(
+      (a, b) => a.od.compareTo(b.od) != 0
+          ? a.od.compareTo(b.od)
+          : a.do_.compareTo(b.do_) != 0
+          ? a.do_.compareTo(b.do_)
+          : a.id.compareTo(b.id),
+    );
+  final radky = [
+    for (final u in ukony)
+      (
+        ukon: u,
+        stav: stavPruhu(polozka, u),
+        skutecnost: skutecnostUkonu(polozka, u, ted),
+      ),
+  ];
+  DateTime denZ(DateTime t) => DateTime(t.year, t.month, t.day);
+  final termin = switch (polozka.zakazka?.dueAt) {
+    final t? => denZ(t),
+    null => null,
+  };
+  final konecPlanu = denZ(
+    ukony.map((u) => u.do_).reduce((a, b) => b.isAfter(a) ? b : a),
+  );
+  var prvni = denZ(ukony.first.od);
+  for (final r in radky) {
+    final d = r.skutecnost.prvniDen;
+    if (d.isBefore(prvni)) prvni = d;
+  }
+  final posledni = [
+    konecPlanu,
+    ?termin,
+    if (polozka.aktivni) denZ(ted),
+    for (final r in radky) r.skutecnost.posledniDen,
+  ].reduce((a, b) => b.isAfter(a) ? b : a);
+  final od = pondeli(prvni);
+  final konecTydne = pondeli(posledni);
+  return OsaZakazky(
+    od: od,
+    do_: DateTime(konecTydne.year, konecTydne.month, konecTydne.day + 7),
+    termin: termin,
+    konecPlanu: konecPlanu,
+    pocty: (
+      hotovo: radky.where((r) => r.stav == StavPruhu.hotovo).length,
+      bezi: radky.where((r) => r.stav == StavPruhu.probiha).length,
+      ceka: radky.where((r) => r.stav == StavPruhu.planovano).length,
+    ),
+    radky: radky,
+  );
+}
+
+/// „bez rezervy“, „rezerva 2 dny“, „3 dny po termínu“.
+String textRezervy(int rezerva) => rezerva == 0
+    ? 'bez rezervy'
+    : rezerva > 0
+    ? 'rezerva ${pocetDni(rezerva)}'
+    : '${pocetDni(-rezerva)} po termínu';

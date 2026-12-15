@@ -70,12 +70,12 @@ class BarvyNovehoDetailu {
   final Color poznamkaPozadi;
   final Color vlajka;
 
-  /// Štítek „Mimo plán“.
+  /// Jantarový štítek kroku (dříve i „Mimo plán“).
   final Color mimoPlanPozadi;
   final Color mimoPlanText;
 
   /// Červený štítek kroku - nezahájeno nebo přes plán, řešit teď.
-  /// Jantarový štítek má barvy Mimo plán.
+  /// Jantarový štítek má barvy mimoPlan*.
   final Color cervenaPozadi;
   final Color cervenaText;
 

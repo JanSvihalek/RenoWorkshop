@@ -537,12 +537,12 @@ class _Vodorovne extends ConsumerWidget {
                           color: probiha ? b.primarniText : b.textSekundarni,
                         ),
                       ),
-                    if (bod.krok?.mimoPlan ?? false)
-                      Text(
-                        'mimo plán',
-                        style: AppTextStyles.metaSmall.copyWith(
-                          fontSize: 11,
-                          color: b.mimoPlanText,
+                    if (bod.krok?.ukon != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: StitekPlanovace(
+                          okraj: b.okrajKarty,
+                          text: b.textSekundarni,
                         ),
                       ),
                     if (_stitek(bod, order, dnes) case final stitek?)
@@ -768,12 +768,12 @@ class _Svisle extends ConsumerWidget {
                                         : null,
                                   ),
                                 ),
-                              if (bod.krok?.mimoPlan ?? false)
-                                Text(
-                                  'mimo plán',
-                                  style: AppTextStyles.metaSmall.copyWith(
-                                    fontSize: 11,
-                                    color: b.mimoPlanText,
+                              if (bod.krok?.ukon != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: StitekPlanovace(
+                                    okraj: b.okrajKarty,
+                                    text: b.textSekundarni,
                                   ),
                                 ),
                               if (_stitek(bod, order, dnes) case final stitek?)

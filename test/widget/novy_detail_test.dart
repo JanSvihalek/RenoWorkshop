@@ -581,6 +581,21 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Úkony z plánovače mají nenápadný štítek Plánovač, Přijato ne.
+      expect(
+        find.descendant(
+          of: prubeh,
+          matching: find.byKey(const Key('stitek-planovac')),
+        ),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('nd-karta-kroku')),
+          matching: find.text('Plánovač'),
+        ),
+        findsOneWidget,
+      );
       // Starou osu nový detail nemá.
       expect(find.byKey(const Key('osa-prubehu')), findsNothing);
 

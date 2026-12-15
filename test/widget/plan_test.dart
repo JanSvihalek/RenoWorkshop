@@ -135,6 +135,30 @@ void main() {
         do_: DateTime(2026, 10, 16),
       );
       expect(pruhyVOse([a, b], dny).linek, 1);
+
+      // Časová osa zakázky: od pondělí prvního úkonu do neděle týdne
+      // posledního (rozdělaná - i s dneškem), počty podle stavu.
+      final osa = osaZakazky(
+        PolozkaPlanu(
+          zakazkaId: 'Z1',
+          spz: '',
+          model: '',
+          zakaznik: '',
+          plan: PlanKlempirny.zUkonu([b, a]),
+        ),
+        DateTime(2026, 10, 14, 10),
+      )!;
+      expect(osa.od, DateTime(2026, 10, 12));
+      expect(osa.do_, DateTime(2026, 10, 19));
+      expect(osa.dny, hasLength(7));
+      expect([for (final r in osa.radky) r.ukon.id], [1, 2]);
+      expect(osa.konecPlanu, DateTime(2026, 10, 16));
+      expect(osa.rezerva, isNull);
+      expect(osa.pocty, (hotovo: 0, bezi: 0, ceka: 2));
+      expect(osa.podil(DateTime(2026, 10, 15, 12)), closeTo(3.5 / 7, 1e-9));
+      expect(textRezervy(0), 'bez rezervy');
+      expect(textRezervy(2), 'rezerva 2 dny');
+      expect(textRezervy(-5), '5 dní po termínu');
       final s = pruhyVOse(
         [a, b],
         dny,
@@ -1016,6 +1040,86 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('časová osa zakázky: ikona v řádku, v Kompaktní podržení', (
+    tester,
+  ) async {
+    await spust(
+      tester,
+      zakazky: [
+        buildOrderDto(
+          utvar: '11215',
+          canPlanBodyshop: true,
+          statusCode: null,
+          status: '',
+          bodyshopPlan: plan(
+            '2026-10-12',
+            '2026-11-04',
+            ukony: [
+              ukon(1, '2026-10-12', '2026-10-13', typ: 'demontaz'),
+              // Za tři týdny - v týdnu plánovače není, na ose ano.
+              ukon(2, '2026-11-03', '2026-11-04', typ: 'lakovna'),
+            ],
+          ),
+        ),
+      ],
+    );
+    await otevriPlanovac(tester);
+    // Standardní: ikona vidět, otevře panel se všemi úkony.
+    await tester.tap(find.byKey(const Key('plan-osa-ZK-26-0001')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('osa-zakazky')), findsOneWidget);
+    expect(find.byKey(const Key('osa-zakazky-radek-1')), findsOneWidget);
+    expect(find.byKey(const Key('osa-zakazky-radek-2')), findsOneWidget);
+    expect(find.byKey(const Key('osa-zakazky-pocty')), findsOneWidget);
+    expect(find.text('2 čeká'), findsOneWidget);
+    // Demontáž nezačala (po plánu) - štítek i na ose.
+    expect(find.byKey(const Key('osa-zakazky-cip-1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('osa-zakazky-zavrit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('osa-zakazky')), findsNothing);
+
+    // Kompaktní: ikona bez myši schovaná, osu otevře podržení buňky.
+    await tester.tap(find.text('Kompaktní'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('plan-osa-ZK-26-0001')), findsNothing);
+    await tester.longPress(find.byKey(const Key('plan-zakazka-ZK-26-0001')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('osa-zakazky')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('časová osa zakázky na telefonu přes celou obrazovku', (
+    tester,
+  ) async {
+    await spust(
+      tester,
+      velikost: const Size(400, 860),
+      zakazky: [
+        buildOrderDto(
+          utvar: '11215',
+          canPlanBodyshop: true,
+          bodyshopPlan: plan('2026-10-12', '2026-10-14', kod: '416'),
+        ),
+      ],
+    );
+    await otevriPlanovac(tester);
+    await tester.pumpAndSettle();
+    final bunka = find.byKey(const Key('plan-zakazka-ZK-26-0001'));
+    await tester.ensureVisible(bunka);
+    await tester.pumpAndSettle();
+    // Na SPZ - štítek termínu má na podržení svou bublinu.
+    await tester.longPressAt(
+      tester.getTopLeft(bunka) + Offset(30, tester.getSize(bunka).height / 2),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(find.byKey(const Key('osa-zakazky'))).width,
+      closeTo(400, 1),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('hustota řádků a řazení v hlavičce Zakázka', (tester) async {
     await spust(
       tester,
@@ -1130,6 +1234,8 @@ void main() {
     expect(ulozeny['status'], 'naplanovano');
     expect(find.text('LAKOVNA  14.–16. 10.', findRichText: true), findsNothing);
     expect(find.text('14.–16. 10. 2026'), findsOneWidget);
+    // Úkon z plánovače má nenápadný štítek Plánovač.
+    expect(find.byKey(const Key('stitek-planovac')), findsOneWidget);
     // Zaplánování stav nezapíše - úkon čeká na Zahájit.
     expect(find.byKey(const Key('plan-zahajit-1')), findsOneWidget);
     expect(

@@ -231,7 +231,7 @@ String _kdy(DateTime kdy, DateTime dnes) =>
     ? AppDateFormat.time(kdy)
     : AppDateFormat.dateTime(kdy);
 
-/// Krok běží: „Právě probíhá“ (+ Mimo plán), název, od kdy a kdo, Dokončit.
+/// Krok běží: „Právě probíhá“ (+ Plánovač), název, od kdy a kdo, Dokončit.
 class _Bezi extends ConsumerWidget {
   const _Bezi({required this.order, required this.akce, required this.krok});
 
@@ -300,23 +300,8 @@ class _Bezi extends ConsumerWidget {
                 ),
               ],
             ),
-            if (krok.mimoPlan)
-              Container(
-                key: const Key('nd-mimo-plan'),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: b.mimoPlanPozadi,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  'Mimo plán',
-                  style: AppTextStyles.metaSmall.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: b.mimoPlanText,
-                  ),
-                ),
-              ),
+            if (krok.ukon != null)
+              StitekPlanovace(okraj: b.okrajKarty, text: b.textSekundarni),
           ],
         ),
         const SizedBox(height: 6),

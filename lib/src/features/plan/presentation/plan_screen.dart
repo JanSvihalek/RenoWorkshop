@@ -24,6 +24,8 @@ import 'okno_planu.dart';
 import 'plan_karta.dart';
 import 'plan_providers.dart';
 
+part 'osa_zakazky.dart';
+
 const _dnyTydne = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 
 /// „Po 12. 10."
@@ -1537,6 +1539,14 @@ class _Radek extends ConsumerWidget {
             termin: termin,
             barva: barvaTerminu,
           );
+    // Celá časová osa zakázky v panelu - jen se zaplánovanými úkony.
+    final VoidCallback? osa = plan == null
+        ? null
+        : () => otevritOsuZakazky(
+            context,
+            zakazkaId: polozka.zakazkaId,
+            onOpenOrder: onOpenOrder,
+          );
     // Klepnutí na den přidá úkon s tím dnem předvyplněným.
     void pridej(DateTime den) => naplanovatKlempirnu(
       context,
@@ -1566,122 +1576,129 @@ class _Radek extends ConsumerWidget {
                       left: BorderSide(color: barvaTerminu.text, width: 4),
                     ),
                   ),
-            child: InkWell(
-              key: Key('plan-zakazka-${polozka.zakazkaId}'),
-              onTap: detail ? () => onOpenOrder(polozka.zakazkaId) : null,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Insets.base),
-                child: hustota == HustotaPlanu.compact
-                    // Jeden řádek: SPZ · model · kód laku · termín zkráceně.
-                    ? Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              vuz,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.metaSmall.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: palette.text,
-                              ),
-                            ),
-                          ),
-                          ...barva,
-                          if (termin != null) ...[
-                            const SizedBox(width: Insets.sm),
-                            Tooltip(
-                              message:
-                                  'Předpokládaný termín dokončení '
-                                  '${AppDateFormat.date(termin.termin)}',
+            child: _BunkaSOsou(
+              zakazkaId: polozka.zakazkaId,
+              kompaktni: hustota == HustotaPlanu.compact,
+              onOsa: osa,
+              child: InkWell(
+                key: Key('plan-zakazka-${polozka.zakazkaId}'),
+                onTap: detail ? () => onOpenOrder(polozka.zakazkaId) : null,
+                // V Kompaktní je ikona osy jen pod myší - na dotyk podržení.
+                onLongPress: hustota == HustotaPlanu.compact ? osa : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Insets.base),
+                  child: hustota == HustotaPlanu.compact
+                      // Jeden řádek: SPZ · model · kód laku · termín zkráceně.
+                      ? Row(
+                          children: [
+                            Expanded(
                               child: Text(
-                                kratkyTermin(termin),
-                                key: Key('plan-termin-${polozka.zakazkaId}'),
-                                style: AppTextStyles.metaSmall.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: barvaTerminu?.text ?? palette.muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  vuz,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.cardBody.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: palette.text,
-                                  ),
-                                ),
-                              ),
-                              ...barva,
-                            ],
-                          ),
-                          Text(
-                            '${polozka.zakazkaId} · ${polozka.zakaznik}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.metaSmall.copyWith(
-                              color: palette.muted,
-                            ),
-                          ),
-                          if (polozka.zakazka case final zakazka?
-                              when podrobna) ...[
-                            // VIN a kdo zodpovídá - jeden řádek, co se nevejde,
-                            // je v detailu zakázky.
-                            if (_vozARuce(zakazka) case final text?)
-                              Text(
-                                text,
-                                key: Key('plan-vuz-${polozka.zakazkaId}'),
+                                vuz,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.metaSmall.copyWith(
-                                  fontSize: 11,
-                                  color: palette.muted,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.text,
                                 ),
                               ),
-                          ],
-                          if (podrobna) ...[
-                            if (terminText != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: terminText,
+                            ),
+                            ...barva,
+                            if (termin != null) ...[
+                              const SizedBox(width: Insets.sm),
+                              Tooltip(
+                                message:
+                                    'Předpokládaný termín dokončení '
+                                    '${AppDateFormat.date(termin.termin)}',
+                                child: Text(
+                                  kratkyTermin(termin),
+                                  key: Key('plan-termin-${polozka.zakazkaId}'),
+                                  style: AppTextStyles.metaSmall.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: barvaTerminu?.text ?? palette.muted,
+                                  ),
+                                ),
                               ),
-                            if (polozka.zakazka case final zakazka?) ...[
-                              const SizedBox(height: 4),
-                              _StavDilny(zakazka: zakazka, smi: smi),
                             ],
-                          ] else ...[
-                            // Standardní: štítek dílenského stavu a termín vedle sebe.
-                            const SizedBox(height: 4),
+                          ],
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Row(
                               children: [
-                                if (polozka.zakazka case final zakazka?)
-                                  Flexible(
-                                    child: _StavDilny(
-                                      zakazka: zakazka,
-                                      smi: smi,
-                                      jenZnacka: true,
+                                Flexible(
+                                  child: Text(
+                                    vuz,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.cardBody.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.text,
                                     ),
                                   ),
-                                if (terminText != null) ...[
-                                  const SizedBox(width: Insets.sm),
-                                  Flexible(child: terminText),
-                                ],
+                                ),
+                                ...barva,
                               ],
                             ),
+                            Text(
+                              '${polozka.zakazkaId} · ${polozka.zakaznik}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.metaSmall.copyWith(
+                                color: palette.muted,
+                              ),
+                            ),
+                            if (polozka.zakazka case final zakazka?
+                                when podrobna) ...[
+                              // VIN a kdo zodpovídá - jeden řádek, co se nevejde,
+                              // je v detailu zakázky.
+                              if (_vozARuce(zakazka) case final text?)
+                                Text(
+                                  text,
+                                  key: Key('plan-vuz-${polozka.zakazkaId}'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.metaSmall.copyWith(
+                                    fontSize: 11,
+                                    color: palette.muted,
+                                  ),
+                                ),
+                            ],
+                            if (podrobna) ...[
+                              if (terminText != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: terminText,
+                                ),
+                              if (polozka.zakazka case final zakazka?) ...[
+                                const SizedBox(height: 4),
+                                _StavDilny(zakazka: zakazka, smi: smi),
+                              ],
+                            ] else ...[
+                              // Standardní: štítek dílenského stavu a termín vedle sebe.
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  if (polozka.zakazka case final zakazka?)
+                                    Flexible(
+                                      child: _StavDilny(
+                                        zakazka: zakazka,
+                                        smi: smi,
+                                        jenZnacka: true,
+                                      ),
+                                    ),
+                                  if (terminText != null) ...[
+                                    const SizedBox(width: Insets.sm),
+                                    Flexible(child: terminText),
+                                  ],
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
+                        ),
+                ),
               ),
             ),
           ),
