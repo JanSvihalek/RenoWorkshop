@@ -29,6 +29,8 @@ import '../widgets/tabulka_zakazek.dart';
 import '../../../settings/domain/entities/nastaveni.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../../plan/presentation/prepinac_aplikaci.dart';
+import '../../../../core/chyby/zobrazeni_chyby.dart';
+import '../../../../core/widgets/hlaska_chyby.dart';
 
 /// Hlavní obrazovka: všechny zakázky na dílně (ne "moje vozidlo").
 class OrdersListScreen extends ConsumerStatefulWidget {
@@ -231,6 +233,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _ListError(
                 message: '$error',
+                zobrazeni: zobrazeniChyby(error),
                 onRetry: () => ref.invalidate(ordersStreamProvider),
                 // Mimo firemní síť se nenačte nic - aspoň ukázka appky.
                 onUkazkovaData: ref.watch(pouzivaApiProvider)
@@ -1107,10 +1110,15 @@ class _ListError extends StatelessWidget {
     required this.message,
     required this.onRetry,
     this.onUkazkovaData,
+    this.zobrazeni,
   });
 
   final String message;
   final VoidCallback onRetry;
+
+  /// Formátovaná hláška ze služby (zastaralá verze…) - místo obecného
+  /// „Zakázky se nepodařilo načíst“ a šedého textu.
+  final ZobrazeniChyby? zobrazeni;
 
   /// Přepne na ukázková data; `null` = tlačítko se neukáže.
   final VoidCallback? onUkazkovaData;
@@ -1124,18 +1132,22 @@ class _ListError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 34, color: palette.muted),
-            const SizedBox(height: Insets.base),
-            Text(
-              'Zakázky se nepodařilo načíst',
-              style: AppTextStyles.sectionTitle.copyWith(color: palette.text),
-            ),
-            const SizedBox(height: Insets.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
-            ),
+            if (zobrazeni case final z?)
+              HlaskaChyby(z)
+            else ...[
+              Icon(Icons.cloud_off_outlined, size: 34, color: palette.muted),
+              const SizedBox(height: Insets.base),
+              Text(
+                'Zakázky se nepodařilo načíst',
+                style: AppTextStyles.sectionTitle.copyWith(color: palette.text),
+              ),
+              const SizedBox(height: Insets.xs),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
+              ),
+            ],
             const SizedBox(height: Insets.xl),
             FilledButton(onPressed: onRetry, child: const Text('Zkusit znovu')),
             if (onUkazkovaData != null) ...[

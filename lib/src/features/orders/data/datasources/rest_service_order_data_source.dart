@@ -42,6 +42,7 @@ import '../../../uzivatele/data/uzivatele_data_source.dart';
 import '../../../uzivatele/domain/uzivatele.dart';
 import '../dtos/service_order_dto.dart';
 import 'service_order_data_source.dart';
+import '../../../../core/chyby/zobrazeni_chyby.dart';
 
 /// Zdroj dat nad REST API RenoWorkshopu (služba na RENDCAPP).
 ///
@@ -1209,6 +1210,7 @@ class RestServiceOrderDataSource
       throw ServiceOrderException(
         _chybaZTela(odpoved) ?? 'Chyba serveru ($kod).',
         kod: _kodZTela(odpoved),
+        zobrazeni: _zobrazeniZTela(odpoved),
       );
     }
     if (odpoved.bodyBytes.isEmpty) return null;
@@ -1232,6 +1234,19 @@ class RestServiceOrderDataSource
       }
     } on FormatException {
       // Bez JSON těla kód není.
+    }
+    return null;
+  }
+
+  /// Formátovaná hláška (`{"error": {"display": {...}}}`), nebo `null`.
+  ZobrazeniChyby? _zobrazeniZTela(http.Response odpoved) {
+    try {
+      final telo = jsonDecode(utf8.decode(odpoved.bodyBytes));
+      if (telo is Map && telo['error'] is Map) {
+        return ZobrazeniChyby.zJson((telo['error'] as Map)['display']);
+      }
+    } on FormatException {
+      // Bez JSON těla formátovaná hláška není.
     }
     return null;
   }

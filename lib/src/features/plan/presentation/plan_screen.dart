@@ -26,6 +26,8 @@ import 'kapacita_screen.dart';
 import 'okno_planu.dart';
 import 'plan_karta.dart';
 import 'plan_providers.dart';
+import '../../../core/chyby/zobrazeni_chyby.dart';
+import '../../../core/widgets/hlaska_chyby.dart';
 
 part 'osa_zakazky.dart';
 
@@ -105,6 +107,7 @@ class PlanScreen extends ConsumerWidget {
                         text: chyba is ServiceOrderException
                             ? chyba.message
                             : 'Plán se nepodařilo načíst.',
+                        zobrazeni: zobrazeniChyby(chyba),
                         onZnovu: () => ref.invalidate(planKlempirnyProvider),
                       ),
                       data: (p) => _Obsah(
@@ -2442,9 +2445,12 @@ class _Prazdno extends StatelessWidget {
 }
 
 class _Chyba extends StatelessWidget {
-  const _Chyba({super.key, required this.text, this.onZnovu});
+  const _Chyba({super.key, required this.text, this.onZnovu, this.zobrazeni});
 
   final String text;
+
+  /// Formátovaná hláška ze služby - místo šedého [text].
+  final ZobrazeniChyby? zobrazeni;
 
   /// Bez něj tlačítko Zkusit znovu chybí (plánovač bez přístupu).
   final VoidCallback? onZnovu;
@@ -2458,11 +2464,14 @@ class _Chyba extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.cardBody.copyWith(color: palette.muted),
-            ),
+            if (zobrazeni case final z?)
+              HlaskaChyby(z)
+            else
+              Text(
+                text,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.cardBody.copyWith(color: palette.muted),
+              ),
             if (onZnovu != null)
               TextButton(onPressed: onZnovu, child: const Text('Zkusit znovu')),
           ],

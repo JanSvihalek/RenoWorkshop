@@ -574,6 +574,42 @@ void main() {
       );
     });
 
+    test('zastaralá aplikace: formátovaná hláška ze služby (426)', () async {
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'error': {
+              'code': 'app_outdated',
+              'message': 'ZASTARALÁ VERZE APLIKACE',
+              'display': {
+                'tone': 'danger',
+                'icon': 'update',
+                'title': 'Zastaralá verze aplikace',
+                'text': 'Tato verze už nefunguje.\n**Aktualizujte aplikaci.**',
+              },
+            },
+          }),
+          426,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      await expectLater(
+        () => _zdroj(client).fetchOrders(),
+        throwsA(
+          isA<ServiceOrderException>()
+              .having((e) => e.kod, 'kód', 'app_outdated')
+              .having((e) => e.message, 'zpráva', 'ZASTARALÁ VERZE APLIKACE')
+              .having(
+                (e) => e.zobrazeni?.nadpis,
+                'nadpis',
+                'Zastaralá verze aplikace',
+              )
+              .having((e) => e.zobrazeni?.ikona, 'ikona', 'update'),
+        ),
+      );
+    });
+
     test('neznámá zakázka vrací null, ne výjimku', () async {
       final client = MockClient((request) async => http.Response('', 404));
 

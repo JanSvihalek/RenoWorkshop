@@ -72,7 +72,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -88,7 +88,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -115,7 +115,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
         state = const AsyncData(null);
         return (hotovo: false, otazka: error.message, chyba: null);
       }
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return (hotovo: false, otazka: null, chyba: error.message);
     }
   }
@@ -130,7 +130,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -154,7 +154,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return null;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return error.message;
     }
   }
@@ -169,7 +169,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return null;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return error.message;
     }
   }
@@ -203,7 +203,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -218,7 +218,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -245,7 +245,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -265,7 +265,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       _obnovMimoDilnu(orderId);
       state = const AsyncData(null);
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
     }
   }
 
@@ -278,7 +278,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -294,7 +294,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -313,7 +313,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -336,7 +336,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -351,7 +351,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -366,7 +366,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -393,7 +393,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }
@@ -408,7 +408,7 @@ class OrderActionsController extends Notifier<AsyncValue<void>> {
       state = const AsyncData(null);
       return true;
     } on ServiceOrderException catch (error, stackTrace) {
-      state = AsyncError(error.message, stackTrace);
+      state = AsyncError(error, stackTrace);
       return false;
     }
   }

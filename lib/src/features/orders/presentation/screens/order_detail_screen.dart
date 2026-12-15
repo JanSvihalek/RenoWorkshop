@@ -43,6 +43,8 @@ import '../widgets/predmet_opravy_card.dart';
 import '../widgets/zavady_card.dart';
 import '../widgets/skupina_sheet.dart';
 import '../widgets/zpracovatel_sheet.dart';
+import '../../../../core/chyby/zobrazeni_chyby.dart';
+import '../../../../core/widgets/hlaska_chyby.dart';
 
 /// Detail zakázky: stav, časová osa, fotodokumentace, poznámky, závady.
 class OrderDetailScreen extends ConsumerWidget {
@@ -82,12 +84,11 @@ class OrderDetailScreen extends ConsumerWidget {
     final orderAsync = ref.watch(orderByIdProvider(orderId));
 
     // Chybu zápisu ukážeme jednou, ať uživatel neztratí kontext obrazovky.
+    // Formátovanou hlášku ze služby oknem s OK, ostatní lištou dole.
     ref.listen(orderActionsProvider, (previous, next) {
       final error = next.error;
       if (error != null && previous?.error != error) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('$error')));
+        ukazChybuZapisu(context, error);
       }
     });
 
@@ -95,7 +96,11 @@ class OrderDetailScreen extends ConsumerWidget {
       backgroundColor: palette.background,
       body: orderAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _DetailMessage(message: '$error', onBack: onBack),
+        error: (error, _) => _DetailMessage(
+          message: '$error',
+          zobrazeni: zobrazeniChyby(error),
+          onBack: onBack,
+        ),
         data: (order) {
           if (order == null) {
             return _DetailMessage(
@@ -1872,10 +1877,17 @@ class _PridatStavOdkaz extends StatelessWidget {
 }
 
 class _DetailMessage extends StatelessWidget {
-  const _DetailMessage({required this.message, required this.onBack});
+  const _DetailMessage({
+    required this.message,
+    required this.onBack,
+    this.zobrazeni,
+  });
 
   final String message;
   final VoidCallback onBack;
+
+  /// Formátovaná hláška ze služby - místo ikony a [message].
+  final ZobrazeniChyby? zobrazeni;
 
   @override
   Widget build(BuildContext context) {
@@ -1887,13 +1899,17 @@ class _DetailMessage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.search_off_rounded, size: 34, color: palette.muted),
-              const SizedBox(height: Insets.base),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.cardBody.copyWith(color: palette.text),
-              ),
+              if (zobrazeni case final z?)
+                HlaskaChyby(z)
+              else ...[
+                Icon(Icons.search_off_rounded, size: 34, color: palette.muted),
+                const SizedBox(height: Insets.base),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.cardBody.copyWith(color: palette.text),
+                ),
+              ],
               const SizedBox(height: Insets.xl),
               FilledButton(
                 onPressed: onBack,

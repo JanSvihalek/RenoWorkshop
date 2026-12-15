@@ -3,6 +3,7 @@ import '../entities/plan_klempirny.dart';
 import '../entities/dilensky_stav.dart';
 import '../entities/service_order.dart';
 import '../entities/zpracovatel.dart';
+import '../../../../core/chyby/zobrazeni_chyby.dart';
 
 /// Kontrakt datové vrstvy pro servisní zakázky.
 ///
@@ -166,16 +167,22 @@ abstract interface class ServiceOrderRepository {
 
 /// Chyba datové vrstvy prezentovatelná uživateli.
 class ServiceOrderException implements Exception {
-  const ServiceOrderException(this.message, {this.kod});
+  const ServiceOrderException(this.message, {this.kod, this.zobrazeni});
 
   final String message;
+
+  /// Formátovaná hláška ze služby (`error.display`) - nadpis, tón, ikona,
+  /// tučná část. Bez ní se ukazuje [message].
+  final ZobrazeniChyby? zobrazeni;
 
   /// Kód chyby ze serveru (`envelope_in_use`…), když ho poslal. Podle něj
   /// aplikace pozná otázku od chyby - viz [otazkyObalky].
   final String? kod;
 
+  /// Jen text pro uživatele - chyba se ukazuje přes `'$error'` (seznam
+  /// zakázek, lišta v detailu) a název třídy do ní nepatří (15. 12. 2026).
   @override
-  String toString() => 'ServiceOrderException: $message';
+  String toString() => message;
 }
 
 class ServiceOrderNotFoundException extends ServiceOrderException {
