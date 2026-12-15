@@ -1572,60 +1572,38 @@ class _Radek extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Insets.base),
                 child: hustota == HustotaPlanu.compact
-                    // SPZ · model · kód laku · termín zkráceně, pod tím
-                    // drobně číslo zakázky - vůz může mít víc zakázek.
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    // Jeden řádek: SPZ · model · kód laku · termín zkráceně.
+                    ? Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  vuz,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.metaSmall.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: palette.text,
-                                    height: 1.2,
-                                  ),
-                                ),
+                          Expanded(
+                            child: Text(
+                              vuz,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.metaSmall.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: palette.text,
                               ),
-                              ...barva,
-                              if (termin != null) ...[
-                                const SizedBox(width: Insets.sm),
-                                Tooltip(
-                                  message:
-                                      'Předpokládaný termín dokončení '
-                                      '${AppDateFormat.date(termin.termin)}',
-                                  child: Text(
-                                    kratkyTermin(termin),
-                                    key: Key(
-                                      'plan-termin-${polozka.zakazkaId}',
-                                    ),
-                                    style: AppTextStyles.metaSmall.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color:
-                                          barvaTerminu?.text ?? palette.muted,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          Text(
-                            polozka.zakazkaId,
-                            key: Key('plan-cislo-${polozka.zakazkaId}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.metaSmall.copyWith(
-                              fontSize: 10.5,
-                              color: palette.muted,
-                              height: 1.2,
                             ),
                           ),
+                          ...barva,
+                          if (termin != null) ...[
+                            const SizedBox(width: Insets.sm),
+                            Tooltip(
+                              message:
+                                  'Předpokládaný termín dokončení '
+                                  '${AppDateFormat.date(termin.termin)}',
+                              child: Text(
+                                kratkyTermin(termin),
+                                key: Key('plan-termin-${polozka.zakazkaId}'),
+                                style: AppTextStyles.metaSmall.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: barvaTerminu?.text ?? palette.muted,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       )
                     : Column(

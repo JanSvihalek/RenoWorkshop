@@ -580,16 +580,16 @@ ZmenaKroku? posledniZmena(PolozkaOsy p) {
   return posledni;
 }
 
-/// Úkon v plánovači proti skutečnosti (Jan 15. 12. 2026, podle návrhu):
-/// čas mimo plán má pruh jemně šrafovaný v barvě stavu (nikdy červeně) -
-/// probíhá / nezahájeno přes plán od konce plánu do teď, hotovo se
-/// zpožděním od konce plánu do dokončení, začalo dřív od začátku práce do
-/// začátku plánu. Úsek před pozdním začátkem (od začátku plánu do
-/// zahájení) šedě. Hranice plánu uvnitř pruhu má rysku. Štítek: červeně
-/// jen nad 1 den (přes plán, nezahájeno), do 1 dne přes plán šedě,
-/// nezahájeno jantarově; začalo později a hotovo se zpožděním šedě (i
-/// u ukončené zakázky - historie). Do vytížení se čas mimo plán nepočítá.
-/// Stejně jako na webu (`skutecnostUkonu` v plan/logika.ts).
+/// Úkon v plánovači proti skutečnosti (Jan 15. 12. 2026, podle návrhu): čas
+/// mimo plán má pruh jemně šrafovaný v barvě stavu (nikdy červeně) - probíhá /
+/// nezahájeno přes plán od konce plánu do teď, hotovo se zpožděním od konce
+/// plánu do dokončení, začalo dřív od začátku práce do začátku plánu. Úsek před
+/// pozdním začátkem (od začátku plánu do zahájení) šedě. Kde šrafa uvnitř pruhu
+/// začíná nebo končí, je ryska. Štítek: červeně jen nad 1 den (přes plán,
+/// nezahájeno), do 1 dne přes plán šedě, nezahájeno jantarově; začalo později a
+/// hotovo se zpožděním šedě (i u ukončené zakázky - historie). Do vytížení se
+/// čas mimo plán nepočítá. Stejně jako na webu (`skutecnostUkonu` v
+/// plan/logika.ts).
 class SkutecnostUkonu {
   const SkutecnostUkonu({
     required this.zacatek,
@@ -611,7 +611,8 @@ class SkutecnostUkonu {
   /// Šrafované úseky.
   final List<SrafaUkonu> srafy;
 
-  /// Hranice plánu uvnitř pruhu - ryska.
+  /// Kde šrafa uvnitř pruhu začíná nebo končí (přechod plánu
+  /// a skutečnosti) - ryska.
   final List<DateTime> hranice;
 
   /// Štítek jako v průběhu opravy ([stitekKroku]) - do bubliny.
@@ -663,17 +664,19 @@ SkutecnostUkonu skutecnostUkonu(
   }) {
     final z = zacatek ?? zacatekPlanu;
     final k = konec ?? konecPlanu;
+    final platne = [
+      for (final s in srafy)
+        if (s.do_.isAfter(s.od)) s,
+    ];
+    // Okraje šraf uvnitř pruhu, každý jednou.
+    final okraje = {
+      for (final s in platne) ...[s.od, s.do_],
+    }.where((t) => t.isAfter(z) && t.isBefore(k)).toList()..sort();
     return SkutecnostUkonu(
       zacatek: z,
       konec: k,
-      srafy: [
-        for (final s in srafy)
-          if (s.do_.isAfter(s.od)) s,
-      ],
-      hranice: [
-        for (final h in [zacatekPlanu, konecPlanu])
-          if (h.isAfter(z) && h.isBefore(k)) h,
-      ],
+      srafy: platne,
+      hranice: okraje,
       stitek: stitek,
       cip: cip,
     );

@@ -1002,12 +1002,14 @@ void main() {
     );
     await otevriPlanovac(tester);
     // Začala o den později (šedě před startem) a skončila 4 h po plánu -
-    // pruh do dokončení, šrafa od konce plánu, ryska, šedý čip.
+    // pruh do dokončení, šrafa od konce plánu, ryska na začátku práce
+    // i na konci plánu, šedý čip.
     expect(find.byKey(const Key('plan-cip-1')), findsOneWidget);
     expect(find.text('+4 h'), findsOneWidget);
     expect(find.byKey(const Key('plan-sraf-1-pred-0')), findsOneWidget);
     expect(find.byKey(const Key('plan-sraf-1-mimo-1')), findsOneWidget);
     expect(find.byKey(const Key('plan-hranice-1-0')), findsOneWidget);
+    expect(find.byKey(const Key('plan-hranice-1-1')), findsOneWidget);
     // Bez červených a jantarových štítků - je to historie.
     expect(find.byKey(const Key('plan-pozde-1')), findsNothing);
     expect(find.byKey(const Key('plan-nezahajeno-1')), findsNothing);
