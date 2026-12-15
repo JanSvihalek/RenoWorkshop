@@ -78,8 +78,8 @@ AkceKroku akceKroku(
   );
 }
 
-/// Otevře plánovač s touhle zakázkou: SPZ (bez ní číslo zakázky)
-/// v hledání, plánovač zakázky a týden, kdy se na voze dělá - dnešní, je-li
+/// Otevře plánovač s touhle zakázkou: číslo zakázky v hledání (SPZ by
+/// našla i další zakázky téhož vozu), plánovač zakázky a týden, kdy se na voze dělá - dnešní, je-li
 /// plán právě teď, jinak začátek plánu. Hledaný text se na účet neukládá;
 /// smazáním je zpět celý plán.
 void otevritPlanovacZakazky(
@@ -98,10 +98,9 @@ void otevritPlanovacZakazky(
   if (order.pobockaPlanu?.code case final kod?) {
     ref.read(planPobockaProvider.notifier).state = kod;
   }
-  final hledat = order.licensePlate.trim().isNotEmpty
-      ? order.licensePlate.trim()
-      : order.id;
-  ref.read(planFiltrProvider.notifier).update((f) => f.copyWith(query: hledat));
+  ref
+      .read(planFiltrProvider.notifier)
+      .update((f) => f.copyWith(query: order.id));
   context.push(cestaPlanovace);
 }
 

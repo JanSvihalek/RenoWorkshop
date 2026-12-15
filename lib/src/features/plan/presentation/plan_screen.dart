@@ -1239,31 +1239,80 @@ class _RadekDetailu extends StatelessWidget {
   }
 }
 
-/// Barvy pruhů podle stavu úkonu.
-({Color pozadi, Color okraj, Color text}) _barvyPruhu(
+/// Barvy pruhů podle stavu úkonu (návrh 15. 12. 2026) - [sraf] = linky
+/// šrafy na čase mimo plán, [ikona] = tečka. Stejné má web (plan.css).
+({Color pozadi, Color okraj, Color text, Color ikona, Color sraf}) _barvyPruhu(
   BuildContext context,
   StavPruhu stav,
 ) {
   final palette = context.palette;
   final tmava = context.isDarkMode;
-  final zelena = tmava ? const Color(0xFF81C784) : AppColors.heliosGreen;
   return switch (stav) {
     StavPruhu.planovano => (
-      pozadi: palette.background,
-      okraj: palette.hairline2,
+      pozadi: tmava ? const Color(0xFF132A38) : Colors.white,
+      okraj: tmava ? const Color(0x3DFFFFFF) : const Color(0xFFC5CDD6),
       text: palette.text,
+      ikona: const Color(0xFF8A96A3),
+      sraf: tmava ? const Color(0x33C8D4E0) : const Color(0x3D5B6675),
     ),
     StavPruhu.probiha => (
-      pozadi: AppColors.accent.withValues(alpha: 0.12),
-      okraj: AppColors.accent,
-      text: palette.text,
+      pozadi: tmava ? const Color(0xFF16314D) : const Color(0xFFEEF5FE),
+      okraj: tmava ? const Color(0xFF3A6EA8) : const Color(0xFF9DBDE8),
+      text: tmava ? const Color(0xFFB5D3F7) : const Color(0xFF174F96),
+      ikona: tmava ? const Color(0xFF4599FE) : const Color(0xFF1F6FD1),
+      sraf: tmava ? const Color(0x4278AFF5) : const Color(0x381F6FD1),
     ),
     StavPruhu.hotovo => (
-      pozadi: zelena.withValues(alpha: 0.1),
-      okraj: zelena.withValues(alpha: 0.5),
-      text: zelena,
+      pozadi: tmava ? const Color(0xFF17372A) : const Color(0xFFDDF3E5),
+      okraj: tmava ? const Color(0xFF3D7A55) : const Color(0xFF8CC7A1),
+      text: tmava ? const Color(0xFF9FDCB5) : const Color(0xFF1E6B3C),
+      ikona: tmava ? const Color(0xFF9FDCB5) : const Color(0xFF1E6B3C),
+      sraf: tmava ? const Color(0x3D8CD2A5) : const Color(0x3D1E6B3C),
     ),
   };
+}
+
+/// Šedý úsek před pozdním začátkem a ryska na hranici plánu.
+({Color pozadi, Color sraf, Color hranice}) _barvyMimoPlan(
+  BuildContext context,
+) => context.isDarkMode
+    ? (
+        pozadi: const Color(0xFF172B37),
+        sraf: const Color(0x2EC8D4E0),
+        hranice: const Color(0x73E6F0FA),
+      )
+    : (
+        pozadi: const Color(0xFFF7F9FB),
+        sraf: const Color(0x385B6675),
+        hranice: const Color(0x520E1B2C),
+      );
+
+/// Tenké linky 135° (1,5 px, rozestup 7 px) přes podklad - čas mimo plán.
+class _Srafa extends CustomPainter {
+  const _Srafa({required this.barva, this.pozadi});
+
+  final Color barva;
+  final Color? pozadi;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final obdelnik = Offset.zero & size;
+    if (pozadi case final p?) canvas.drawRect(obdelnik, Paint()..color = p);
+    canvas.save();
+    canvas.clipRect(obdelnik);
+    final cara = Paint()
+      ..color = barva
+      ..strokeWidth = 1.5;
+    // Kolmo 8,5 px mezi středy čar = vodorovně 8,5 · √2.
+    const krok = 8.5 * math.sqrt2;
+    for (var x = -size.height; x < size.width; x += krok) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), cara);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Srafa old) => old.barva != barva || old.pozadi != pozadi;
 }
 
 /// Co která barva pruhu znamená.
@@ -1347,6 +1396,54 @@ class _Legenda extends StatelessWidget {
             ],
           ),
         Row(
+          key: const Key('plan-legenda-mimo-plan'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 20,
+              height: 11,
+              decoration: BoxDecoration(
+                color: _barvyPruhu(context, StavPruhu.probiha).pozadi,
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(
+                  color: _barvyPruhu(context, StavPruhu.probiha).okraj,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: CustomPaint(
+                  painter: _Srafa(
+                    barva: _barvyPruhu(context, StavPruhu.probiha).sraf,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: Insets.xs),
+            Text(
+              'Mimo plán',
+              style: AppTextStyles.metaSmall.copyWith(color: palette.text),
+            ),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 2,
+              height: 13,
+              decoration: BoxDecoration(
+                color: _barvyMimoPlan(context).hranice,
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+            const SizedBox(width: Insets.xs),
+            Text(
+              'Hranice plánu',
+              style: AppTextStyles.metaSmall.copyWith(color: palette.text),
+            ),
+          ],
+        ),
+        Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(width: 1.5, height: 13, color: palette.text),
@@ -1394,7 +1491,7 @@ class _Radek extends ConsumerWidget {
     final dnes = ref.watch(dnesProvider);
     final ted = ref.watch(tedProvider);
     final plan = polozka.plan;
-    // Skutečnost proti plánu - prodloužení a šrafy (skutecnostUkonu).
+    // Skutečnost proti plánu - čas mimo plán a štítky (skutecnostUkonu).
     final skutecnost = {
       for (final u in plan?.ukony ?? const <UkonPlanu>[])
         u.id: skutecnostUkonu(polozka, u, ted),
@@ -1402,6 +1499,7 @@ class _Radek extends ConsumerWidget {
     final (:pruhy, :linek) = pruhyVOse(
       plan?.ukony ?? const [],
       dny,
+      zacatek: (u) => skutecnost[u.id]!.prvniDen,
       konec: (u) => skutecnost[u.id]!.posledniDen,
     );
     double xCasu(DateTime t) => _xCasuVOse(dny, sirky, t);
@@ -1474,18 +1572,43 @@ class _Radek extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Insets.base),
                 child: hustota == HustotaPlanu.compact
-                    // Jeden řádek: SPZ · model · kód laku · termín zkráceně.
+                    // Jeden řádek: SPZ · model · číslo zakázky · kód laku ·
+                    // termín zkráceně. Číslo drobně - vůz může mít víc
+                    // zakázek.
                     ? Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              vuz,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.metaSmall.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: palette.text,
-                              ),
+                            child: Row(
+                              children: [
+                                // Na telefonu je místa málo - zkrátí se obojí,
+                                // SPZ má přednost.
+                                Flexible(
+                                  flex: 3,
+                                  child: Text(
+                                    vuz,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.metaSmall.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.text,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: Insets.sm),
+                                Flexible(
+                                  flex: 2,
+                                  child: Text(
+                                    polozka.zakazkaId,
+                                    key: Key('plan-cislo-${polozka.zakazkaId}'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.metaSmall.copyWith(
+                                      fontSize: 11,
+                                      color: palette.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           ...barva,
@@ -1666,11 +1789,31 @@ class _Radek extends ConsumerWidget {
                       final useknutyZprava = s.konec.isAfter(konecOsy);
                       // Konec v půlnoci (konec plánu) - mezera jako mezi
                       // dny; konec teď / při dokončení přesně na čase.
+                      // Useknutý zleva rovně u kraje, levý okraj za ním.
                       final vPulnoc = s.konec.hour == 0 && s.konec.minute == 0;
-                      final vlevo = xCasu(s.zacatek) + 4;
+                      final vlevo = useknutyZleva ? -1.0 : xCasu(s.zacatek) + 4;
                       final vpravo =
                           xCasu(s.konec) - (vPulnoc || useknutyZprava ? 4 : 0);
                       final sirka = math.max(vpravo - vlevo, 8.0);
+                      // Úseky v pruhu (od jeho levého kraje), jen viditelné.
+                      double vPruhu(DateTime t) =>
+                          (xCasu(t) - vlevo).clamp(0.0, sirka);
+                      final srafy = [
+                        for (final u in s.srafy)
+                          if (vPruhu(u.do_) - vPruhu(u.od) > 1.5)
+                            (
+                              od: vPruhu(u.od),
+                              do_: u.do_.isBefore(s.konec)
+                                  ? vPruhu(u.do_)
+                                  : sirka,
+                              predStartem: u.predStartem,
+                            ),
+                      ];
+                      final hranice = [
+                        for (final h in s.hranice)
+                          if (h.isAfter(dny.first) && h.isBefore(konecOsy))
+                            vPruhu(h),
+                      ];
                       return Positioned(
                         left: vlevo,
                         width: sirka,
@@ -1683,6 +1826,8 @@ class _Radek extends ConsumerWidget {
                           stav: stavPruhu(polozka, p.ukon),
                           stitek: s.stitek,
                           cip: s.cip,
+                          srafy: srafy,
+                          hranice: hranice,
                           podrobna: podrobna,
                           sKodem: podrobna && sirka >= _sirkaProKod,
                           useknutyZleva: useknutyZleva,
@@ -1740,6 +1885,8 @@ class _Pruh extends ConsumerWidget {
     required this.useknutyZprava,
     this.stitek,
     this.cip,
+    this.srafy = const [],
+    this.hranice = const [],
     this.smi = true,
     this.podrobna = true,
   });
@@ -1747,6 +1894,12 @@ class _Pruh extends ConsumerWidget {
   final PolozkaPlanu polozka;
   final UkonPlanu ukon;
   final StavPruhu stav;
+
+  /// Šrafované úseky v pixelech od levého kraje pruhu.
+  final List<({double od, double do_, bool predStartem})> srafy;
+
+  /// Hranice plánu v pixelech od levého kraje pruhu - ryska.
+  final List<double> hranice;
 
   /// Podrobná hustota: kód laku a poznámka v pruhu, jinak typ a hodiny.
   final bool podrobna;
@@ -1768,19 +1921,20 @@ class _Pruh extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final barvy = _barvyPruhu(context, stav);
-    final poznamka = ukon.poznamka.trim();
-    final hotovo = stav == StavPruhu.hotovo;
-    const r = Radius.circular(8);
+    final mimoPlan = _barvyMimoPlan(context);
+    const r = Radius.circular(6);
     final tvar = BorderRadius.horizontal(
       left: useknutyZleva ? Radius.zero : r,
       right: useknutyZprava ? Radius.zero : r,
     );
-    final klicCipu = switch ((stav, cip?.uroven)) {
-      (StavPruhu.planovano, UrovenStitku.cervena) =>
+    final klicCipu = switch ((stav, cip?.text)) {
+      (StavPruhu.planovano, final t?) when t.startsWith('nezahájeno') =>
         'plan-nezahajeno-${ukon.id}',
-      (StavPruhu.probiha, UrovenStitku.cervena) => 'plan-pres-plan-${ukon.id}',
+      (StavPruhu.probiha, final t?) when t.startsWith('přes plán') =>
+        'plan-pres-plan-${ukon.id}',
       _ => 'plan-cip-${ukon.id}',
     };
+    final obsah = _obsah(context, barvy, klicCipu);
 
     final pruh = Material(
       color: barvy.pozadi,
@@ -1803,99 +1957,40 @@ class _Pruh extends ConsumerWidget {
                 zakazka: polozka.zakazka,
               )
             : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Insets.sm),
-          child: Row(
-            children: [
-              if (hotovo)
-                Icon(Icons.check_circle_rounded, size: 15, color: barvy.text)
-              else
-                Container(
-                  width: 11,
-                  height: 11,
+        child: Stack(
+          children: [
+            // Čas mimo plán šrafovaně, pod textem.
+            for (final (i, u) in srafy.indexed)
+              Positioned(
+                key: Key(
+                  'plan-sraf-${ukon.id}-${u.predStartem ? 'pred' : 'mimo'}-$i',
+                ),
+                left: u.od,
+                width: u.do_ - u.od,
+                top: 0,
+                bottom: 0,
+                child: CustomPaint(
+                  painter: u.predStartem
+                      ? _Srafa(barva: mimoPlan.sraf, pozadi: mimoPlan.pozadi)
+                      : _Srafa(barva: barvy.sraf),
+                ),
+              ),
+            for (final (i, x) in hranice.indexed)
+              Positioned(
+                key: Key('plan-hranice-${ukon.id}-$i'),
+                left: x - 1,
+                width: 2,
+                top: 4,
+                bottom: 4,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: stav == StavPruhu.probiha ? barvy.okraj : null,
-                    border: Border.all(
-                      color: stav == StavPruhu.planovano
-                          ? context.palette.muted
-                          : barvy.okraj,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              const SizedBox(width: Insets.xs),
-              // Kód laku jen na lakovně - jinde by překážel názvu úkonu.
-              if (polozka.kodLaku case final kod?
-                  when sKodem && ukon.typ.jeLakovna) ...[
-                // Na krátkém pruhu se raději zmenší, než aby přetekl.
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: KodLaku(kod: kod, naPruhu: true),
-                  ),
-                ),
-                const SizedBox(width: Insets.sm),
-              ],
-              Expanded(
-                child: Text(
-                  poznamka.isEmpty || !podrobna
-                      ? ukon.typ.nazev
-                      : '${ukon.typ.nazev} · $poznamka',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.metaSmall.copyWith(
-                    fontSize: podrobna ? null : 11.5,
-                    color: barvy.text,
-                    fontWeight: FontWeight.w600,
+                    color: mimoPlan.hranice,
+                    borderRadius: BorderRadius.circular(1),
                   ),
                 ),
               ),
-              if (ukon.aw case final aw? when !podrobna) ...[
-                const SizedBox(width: Insets.xs),
-                Text(
-                  '${hodinyText(aw / awZaHodinu)} h',
-                  key: Key('plan-delka-${ukon.id}'),
-                  style: AppTextStyles.metaSmall.copyWith(
-                    fontSize: 10.5,
-                    color: barvy.text.withValues(alpha: 0.75),
-                  ),
-                ),
-              ],
-              if (cip case final c?) ...[
-                const SizedBox(width: Insets.xs),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: _CipPruhu(
-                      key: Key(klicCipu),
-                      text: c.text,
-                      uroven: c.uroven,
-                    ),
-                  ),
-                ),
-              ],
-              if (ukon.aw == null && !hotovo) ...[
-                const SizedBox(width: Insets.xs),
-                // Na krátkém pruhu se raději zkrátí.
-                Flexible(
-                  child: Text(
-                    'doplnit AW',
-                    key: Key('plan-bez-aw-${ukon.id}'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.metaSmall.copyWith(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFFC98200),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+            Positioned.fill(child: obsah),
+          ],
         ),
       ),
     );
@@ -1907,11 +2002,112 @@ class _Pruh extends ConsumerWidget {
     };
     return bublina == null ? pruh : Tooltip(message: bublina, child: pruh);
   }
+
+  /// Ikona, název, hodiny a štítky v řádku.
+  Widget _obsah(
+    BuildContext context,
+    ({Color pozadi, Color okraj, Color text, Color ikona, Color sraf}) barvy,
+    String klicCipu,
+  ) {
+    final poznamka = ukon.poznamka.trim();
+    final hotovo = stav == StavPruhu.hotovo;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Insets.sm),
+      child: Row(
+        children: [
+          if (hotovo)
+            Icon(Icons.check_rounded, size: 15, color: barvy.ikona)
+          else
+            Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: stav == StavPruhu.probiha ? barvy.ikona : null,
+                border: Border.all(color: barvy.ikona, width: 1.5),
+              ),
+            ),
+          const SizedBox(width: Insets.xs),
+          // Kód laku jen na lakovně - jinde by překážel názvu úkonu.
+          if (polozka.kodLaku case final kod?
+              when sKodem && ukon.typ.jeLakovna) ...[
+            // Na krátkém pruhu se raději zmenší, než aby přetekl.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: KodLaku(kod: kod, naPruhu: true),
+              ),
+            ),
+            const SizedBox(width: Insets.sm),
+          ],
+          Expanded(
+            child: Text(
+              poznamka.isEmpty || !podrobna
+                  ? ukon.typ.nazev
+                  : '${ukon.typ.nazev} · $poznamka',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.metaSmall.copyWith(
+                fontSize: podrobna ? null : 11.5,
+                color: barvy.text,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (ukon.aw case final aw? when !podrobna) ...[
+            const SizedBox(width: Insets.xs),
+            Text(
+              '${hodinyText(aw / awZaHodinu)} h',
+              key: Key('plan-delka-${ukon.id}'),
+              style: AppTextStyles.metaSmall.copyWith(
+                fontSize: 10.5,
+                color: context.isDarkMode
+                    ? const Color(0xFF9AA7B5)
+                    : const Color(0xFF5B6675),
+              ),
+            ),
+          ],
+          if (cip case final c?) ...[
+            const SizedBox(width: Insets.xs),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: _CipPruhu(
+                  key: Key(klicCipu),
+                  text: c.text,
+                  uroven: c.uroven,
+                ),
+              ),
+            ),
+          ],
+          if (ukon.aw == null && !hotovo) ...[
+            const SizedBox(width: Insets.xs),
+            // Na krátkém pruhu se raději zkrátí.
+            Flexible(
+              child: Text(
+                'doplnit AW',
+                key: Key('plan-bez-aw-${ukon.id}'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.metaSmall.copyWith(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFFC98200),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
-/// Čip na pruhu - červené „přes plán +5 h“ / „nezahájeno · 1 den po
-/// plánu“, jantarové „začalo o 1 den později“, šedé u hotového. Barvy jako
-/// štítky v průběhu opravy.
+/// Čip na pruhu - červeně jen nad 1 den („přes plán +4 dny“, „nezahájeno
+/// · 2 dny po plánu“), jantarově nezahájeno do 1 dne, jinak šedě („přes
+/// plán +6 h“, „začalo o 1 den později“, „+3 h“). Stejně jako web.
 class _CipPruhu extends StatelessWidget {
   const _CipPruhu({super.key, required this.text, required this.uroven});
 
@@ -1921,7 +2117,6 @@ class _CipPruhu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tmavy = context.isDarkMode;
-    final palette = context.palette;
     final (pozadi, barva) = switch (uroven) {
       UrovenStitku.cervena =>
         tmavy
@@ -1931,19 +2126,22 @@ class _CipPruhu extends StatelessWidget {
         tmavy
             ? (const Color(0xFF4A3A14), const Color(0xFFFFE7BA))
             : (const Color(0xFFFFE7BA), const Color(0xFF6B4300)),
-      UrovenStitku.seda => (palette.hairline, palette.muted),
+      UrovenStitku.seda =>
+        tmavy
+            ? (const Color(0xFF26343F), const Color(0xFFC9D3DC))
+            : (const Color(0xFFEDF0F3), const Color(0xFF3A4655)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: pozadi,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         text,
         maxLines: 1,
         style: AppTextStyles.metaSmall.copyWith(
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
           color: barva,
         ),
