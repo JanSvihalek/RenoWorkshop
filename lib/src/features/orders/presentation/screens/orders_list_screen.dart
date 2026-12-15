@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router.dart';
 import '../../../akce/presentation/akce_panel.dart';
 import '../../../akce/presentation/kampane_panel.dart';
 import '../../../../core/layout/rozlozeni.dart';
@@ -1037,9 +1039,9 @@ class _TlacitkoHeliosu extends StatelessWidget {
   }
 }
 
-/// Avatar v hlavičce otevře rychlou volbu vzhledu - světlý na slunci
-/// před dílnou, tmavý večer v hale, bez chození do nastavení.
-class _MenuUzivatele extends ConsumerWidget {
+/// Avatar v hlavičce otevře Nastavení - jako na webu (Jan 15. 12. 2026).
+/// Vzhled se přepíná tam, rychlá nabídka u avataru zrušena.
+class _MenuUzivatele extends StatelessWidget {
   const _MenuUzivatele({
     required this.jmeno,
     required this.email,
@@ -1053,58 +1055,20 @@ class _MenuUzivatele extends ConsumerWidget {
   final double velikost;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
-    final vzhled = ref.watch(nastaveniProvider).vzhled;
-
-    return PopupMenuButton<RezimVzhledu>(
-      key: const Key('menu-uzivatele'),
-      tooltip: 'Vzhled',
-      position: PopupMenuPosition.under,
-      onSelected: (rezim) =>
-          ref.read(nastaveniProvider.notifier).zmenVzhled(rezim),
-      itemBuilder: (_) => [
-        if (jmeno != null)
-          PopupMenuItem<RezimVzhledu>(
-            enabled: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  jmeno!,
-                  style: AppTextStyles.cardBody.copyWith(
-                    color: palette.text,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (email != null)
-                  Text(
-                    email!,
-                    style: AppTextStyles.metaSmall.copyWith(
-                      color: palette.muted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        if (jmeno != null) const PopupMenuDivider(),
-        PopupMenuItem<RezimVzhledu>(
-          enabled: false,
-          height: 28,
-          child: Text(
-            'VZHLED',
-            style: AppTextStyles.overline.copyWith(color: palette.muted),
-          ),
+  Widget build(BuildContext context) {
+    final popis = ['Nastavení', ?jmeno, ?email].join('\n');
+    return Tooltip(
+      message: popis,
+      child: Semantics(
+        button: true,
+        label: 'Nastavení',
+        child: InkWell(
+          key: const Key('menu-uzivatele'),
+          customBorder: const CircleBorder(),
+          onTap: () => context.go(AppRoutes.settings),
+          child: _EmployeeAvatar(initials: initials, velikost: velikost),
         ),
-        for (final rezim in RezimVzhledu.values)
-          CheckedPopupMenuItem<RezimVzhledu>(
-            key: Key('vzhled-${rezim.name}'),
-            value: rezim,
-            checked: rezim == vzhled,
-            child: Text(rezim.label),
-          ),
-      ],
-      child: _EmployeeAvatar(initials: initials, velikost: velikost),
+      ),
     );
   }
 }

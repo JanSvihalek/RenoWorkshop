@@ -98,12 +98,29 @@ void main() {
     expect(find.text('Nedostupný'), findsOneWidget);
   });
 
-  testWidgets('vzhled jde přepnout z hlavičky zakázek', (tester) async {
+  testWidgets('iniciály v hlavičce zakázek otevřou Nastavení', (tester) async {
     await spust(tester);
+    expect(find.byKey(const Key('nastaveni-stav-serveru')), findsNothing);
 
     await tester.tap(find.byKey(const Key('menu-uzivatele')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('vzhled-tmavy')));
+
+    // Rychlá nabídka vzhledu u avataru je pryč (15. 12. 2026).
+    expect(find.byKey(const Key('vzhled-tmavy')), findsNothing);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('nastaveni-stav-serveru')),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.byKey(const Key('nastaveni-stav-serveru')), findsOneWidget);
+  });
+
+  testWidgets('vzhled jde přepnout v Nastavení', (tester) async {
+    await spust(tester);
+    await tester.tap(find.byKey(const Key('menu-uzivatele')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(RezimVzhledu.tmavy.label));
     await tester.pumpAndSettle();
 
     expect(uloziste.nacti().vzhled, RezimVzhledu.tmavy);
