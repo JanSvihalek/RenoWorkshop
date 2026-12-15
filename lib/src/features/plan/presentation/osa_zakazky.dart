@@ -158,7 +158,7 @@ class _OsaZakazkyPanel extends ConsumerWidget {
                     : ListView(
                         padding: const EdgeInsets.only(right: 8),
                         children: [
-                          _SouhrnOsy(osa: osa),
+                          _SouhrnOsy(osa: osa, ted: ted),
                           const SizedBox(height: Insets.md),
                           _OsaUkonu(polozka: polozka, osa: osa, ted: ted),
                           const SizedBox(height: Insets.md),
@@ -173,8 +173,8 @@ class _OsaZakazkyPanel extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         'Rozsah osy podle zakázky: '
-                        '${_denMesic(osa.od)} – '
-                        '${_denMesic(osa.do_.subtract(const Duration(days: 1)))}',
+                        '${denMesicRok(osa.od, ted)} – '
+                        '${denMesicRok(DateTime(osa.do_.year, osa.do_.month, osa.do_.day - 1), ted)}',
                         style: AppTextStyles.metaSmall.copyWith(
                           color: palette.muted,
                         ),
@@ -198,13 +198,16 @@ class _OsaZakazkyPanel extends ConsumerWidget {
   }
 }
 
-String _denMesic(DateTime d) => '${d.day}. ${d.month}.';
-
 /// Termín dokončení, konec plánu s rezervou a počty úkonů.
 class _SouhrnOsy extends StatelessWidget {
-  const _SouhrnOsy({required this.osa});
+  const _SouhrnOsy({required this.osa, required this.ted});
 
   final OsaZakazky osa;
+  final DateTime ted;
+
+  /// Den v jiném roce s rokem - termín zadaný o rok vedle je vidět hned.
+  String _sNazvem(DateTime d) =>
+      d.year == ted.year ? denSNazvem(d) : '${denSNazvem(d)} ${d.year}';
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +243,7 @@ class _SouhrnOsy extends StatelessWidget {
       karta(
         'Termín dokončení',
         Text(
-          osa.termin == null ? 'nezadán' : denSNazvem(osa.termin!),
+          osa.termin == null ? 'nezadán' : _sNazvem(osa.termin!),
           key: const Key('osa-zakazky-termin'),
         ),
       ),
@@ -249,7 +252,7 @@ class _SouhrnOsy extends StatelessWidget {
         Text.rich(
           key: const Key('osa-zakazky-konec'),
           TextSpan(
-            text: denSNazvem(osa.konecPlanu),
+            text: _sNazvem(osa.konecPlanu),
             children: [
               if (rezerva != null)
                 TextSpan(
@@ -304,8 +307,10 @@ class _SouhrnOsy extends StatelessWidget {
   }
 }
 
-/// Záhlaví s pondělky, teď a termínem; pod ním řádek za každý úkon.
-class _OsaUkonu extends ConsumerWidget {
+/// Záhlaví s popisky dnů, teď a termínem; pod ním řádek za každý úkon.
+/// Hustota mřížky podle šířky dne ([mrizkaOsy]); den užší než 6 px - osa
+/// se posouvá do stran (úkony vlevo stojí) a po otevření stojí na teď.
+class _OsaUkonu extends ConsumerStatefulWidget {
   const _OsaUkonu({
     required this.polozka,
     required this.osa,
@@ -317,35 +322,86 @@ class _OsaUkonu extends ConsumerWidget {
   final DateTime ted;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_OsaUkonu> createState() => _OsaUkonuState();
+}
+
+class _OsaUkonuState extends ConsumerState<_OsaUkonu> {
+  final _posun = ScrollController();
+  var _posunuto = false;
+
+  PolozkaPlanu get polozka => widget.polozka;
+
+  @override
+  void dispose() {
+    _posun.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final palette = context.palette;
+    final osa = widget.osa;
+    final ted = widget.ted;
     final smi = ref.watch(smiPlanovatProvider(polozka.pobockaKod));
     final dny = osa.dny;
     final tedNaOse = !ted.isBefore(osa.od) && ted.isBefore(osa.do_);
-    final konecTerminu = switch (osa.termin) {
-      final t? => DateTime(t.year, t.month, t.day + 1),
-      null => null,
-    };
-    final terminNaOse = konecTerminu != null && !konecTerminu.isAfter(osa.do_);
+    final termin = osa.termin;
+    final konecTerminu = termin != null && osa.terminNaOse
+        ? DateTime(termin.year, termin.month, termin.day + 1)
+        : null;
+    final tmava = context.isDarkMode;
+    final linkaSlaba = tmava
+        ? const Color(0x0DFFFFFF)
+        : const Color(0xFFEEF0F3);
+    final linkaSilna = tmava
+        ? const Color(0x1FFFFFFF)
+        : const Color(0xFFDDE2E8);
     return LayoutBuilder(
       builder: (context, c) {
         final nazvy = c.maxWidth < 420 ? 110.0 : 150.0;
-        final sirka = c.maxWidth - nazvy;
+        final misto = c.maxWidth - nazvy;
+        final mrizka = mrizkaOsy(dny, misto);
+        final sirka = mrizka.posuvna ? dny.length * mrizka.pxDen : misto;
         final sirkaDne = sirka / dny.length;
         double x(DateTime t) => osa.podil(t) * sirka;
 
-        // Víkendy a čáry teď / termín přes celý řádek.
+        // Posuvná osa po otevření stojí na teď.
+        if (mrizka.posuvna && !_posunuto) {
+          _posunuto = true;
+          if (tedNaOse) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!_posun.hasClients) return;
+              _posun.jumpTo(
+                (x(ted) - misto / 2).clamp(
+                  0.0,
+                  _posun.position.maxScrollExtent,
+                ),
+              );
+            });
+          }
+        }
+
+        // Mřížka, víkendy a čáry teď / termín přes celý řádek.
         List<Widget> pozadi() => [
-          for (final (i, d) in dny.indexed)
-            if (jeVikend(d))
-              Positioned(
-                left: i * sirkaDne,
-                width: sirkaDne,
-                top: 0,
-                bottom: 0,
-                child: ColoredBox(color: palette.background),
-              ),
-          if (terminNaOse)
+          if (mrizka.vikendy)
+            for (final (i, d) in dny.indexed)
+              if (jeVikend(d))
+                Positioned(
+                  left: i * sirkaDne,
+                  width: sirkaDne,
+                  top: 0,
+                  bottom: 0,
+                  child: ColoredBox(color: palette.background),
+                ),
+          for (final l in mrizka.linky)
+            Positioned(
+              left: l.i * sirkaDne,
+              width: 1,
+              top: 0,
+              bottom: 0,
+              child: ColoredBox(color: l.silna ? linkaSilna : linkaSlaba),
+            ),
+          if (konecTerminu != null)
             Positioned(
               left: x(konecTerminu) - 0.75,
               width: 1.5,
@@ -365,124 +421,168 @@ class _OsaUkonu extends ConsumerWidget {
             ),
         ];
 
-        Widget znacka(String text, double vlevo, {required bool termin}) {
-          final styl = AppTextStyles.metaSmall.copyWith(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w700,
-            color: termin ? const Color(0xFFB8740A) : palette.card,
-          );
-          return Positioned(
-            // Teď na střed čáry, termín končí na čáře.
-            left: termin ? null : math.max(0, vlevo - 14),
-            right: termin ? math.max(0, sirka - vlevo) : null,
-            bottom: 3,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: termin ? palette.card : palette.text,
-                border: termin
-                    ? Border.all(color: const Color(0xFFE8A93A))
-                    : null,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: Text(text, style: styl),
+        Widget stitek(String text, {required bool termin}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          decoration: BoxDecoration(
+            color: termin ? palette.card : palette.text,
+            border: termin ? Border.all(color: const Color(0xFFE8A93A)) : null,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            text,
+            style: AppTextStyles.metaSmall.copyWith(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: termin ? const Color(0xFFB8740A) : palette.card,
             ),
-          );
-        }
+          ),
+        );
+        final popisek = AppTextStyles.metaSmall.copyWith(
+          fontSize: 11,
+          color: palette.muted,
+        );
+        final okrajHlavicky = BoxDecoration(
+          border: Border.symmetric(
+            horizontal: BorderSide(color: palette.hairline),
+          ),
+        );
+        final okrajRadku = BoxDecoration(
+          border: Border(bottom: BorderSide(color: palette.hairline)),
+        );
 
-        return Column(
-          key: const Key('osa-zakazky-osa'),
-          children: [
-            Container(
-              height: 48,
-              decoration: BoxDecoration(
-                border: Border.symmetric(
-                  horizontal: BorderSide(color: palette.hairline),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  SizedBox(
-                    width: nazvy,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        'Úkon',
-                        style: AppTextStyles.metaSmall.copyWith(
-                          color: palette.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: sirka,
-                    height: 48,
-                    child: Stack(
-                      clipBehavior: Clip.none,
+        final hlavickaCasu = Container(
+          height: 48,
+          width: sirka,
+          decoration: okrajHlavicky,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (final p in mrizka.popisky)
+                if (p.denni)
+                  Positioned(
+                    left: p.i * sirkaDne,
+                    width: sirkaDne,
+                    top: 4,
+                    child: Column(
                       children: [
-                        for (final (i, d) in dny.indexed)
-                          if (d.weekday == DateTime.monday)
-                            Positioned(
-                              left: i * sirkaDne,
-                              top: 4,
-                              child: Container(
-                                padding: const EdgeInsets.only(left: 3),
-                                decoration: BoxDecoration(
-                                  border: Border(
-                                    left: BorderSide(color: palette.hairline2),
-                                  ),
-                                ),
-                                child: Text(
-                                  'Po ${_denMesic(d)}',
-                                  style: AppTextStyles.metaSmall.copyWith(
-                                    fontSize: 11,
-                                    color: palette.muted,
-                                  ),
-                                ),
-                              ),
+                        for (final cast in p.text.split(' '))
+                          Text(
+                            cast,
+                            style: popisek.copyWith(
+                              fontSize: 10.5,
+                              height: 1.15,
                             ),
-                        if (terminNaOse)
-                          znacka(
-                            'termín ${_denMesic(osa.termin!)}',
-                            x(konecTerminu),
-                            termin: true,
                           ),
-                        if (tedNaOse) znacka('teď', x(ted), termin: false),
                       ],
                     ),
+                  )
+                else
+                  Positioned(
+                    left: p.i * sirkaDne,
+                    top: 4,
+                    child: Container(
+                      padding: const EdgeInsets.only(left: 3),
+                      decoration: BoxDecoration(
+                        border: Border(left: BorderSide(color: linkaSilna)),
+                      ),
+                      child: Text(p.text, style: popisek),
+                    ),
                   ),
-                ],
-              ),
-            ),
+              // Teď na střed čáry, termín končí na čáře.
+              if (konecTerminu != null)
+                Positioned(
+                  right: math.max(0, sirka - x(konecTerminu)),
+                  bottom: 3,
+                  child: stitek(
+                    'termín ${denMesicRok(termin!, ted)}',
+                    termin: true,
+                  ),
+                ),
+              // Termín daleko po úkonech jen štítkem na pravém kraji;
+              // daleko před nimi jen v souhrnu (vlevo by se tloukl s teď).
+              if (termin != null &&
+                  !osa.terminNaOse &&
+                  !termin.isBefore(osa.do_))
+                Positioned(
+                  key: const Key('osa-zakazky-termin-mimo'),
+                  right: 0,
+                  bottom: 3,
+                  child: stitek(
+                    'termín ${denMesicRok(termin, ted)} →',
+                    termin: true,
+                  ),
+                ),
+              if (tedNaOse)
+                Positioned(
+                  left: math.max(0, x(ted) - 14),
+                  bottom: 3,
+                  child: stitek('teď', termin: false),
+                ),
+            ],
+          ),
+        );
+
+        Widget cas = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            hlavickaCasu,
             for (final r in osa.radky)
               Container(
-                key: Key('osa-zakazky-radek-${r.ukon.id}'),
                 height: 34,
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: palette.hairline)),
-                ),
-                child: Row(
+                width: sirka,
+                decoration: okrajRadku,
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
                   children: [
-                    SizedBox(
-                      width: nazvy,
-                      child: _NazevUkonuOsy(radek: r),
-                    ),
-                    SizedBox(
-                      width: sirka,
-                      height: 34,
-                      child: Stack(
-                        clipBehavior: Clip.hardEdge,
-                        children: [
-                          ...pozadi(),
-                          ..._pruhOsy(context, ref, r, x, sirka, smi: smi),
-                        ],
-                      ),
-                    ),
+                    ...pozadi(),
+                    ..._pruhOsy(context, ref, r, x, sirka, smi: smi),
                   ],
                 ),
               ),
+          ],
+        );
+        if (mrizka.posuvna) {
+          cas = SingleChildScrollView(
+            key: const Key('osa-zakazky-posun'),
+            controller: _posun,
+            scrollDirection: Axis.horizontal,
+            child: cas,
+          );
+        }
+
+        return Row(
+          key: const Key('osa-zakazky-osa'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: nazvy,
+              child: Column(
+                children: [
+                  Container(
+                    height: 48,
+                    decoration: okrajHlavicky,
+                    alignment: Alignment.bottomLeft,
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      'Úkon',
+                      style: AppTextStyles.metaSmall.copyWith(
+                        color: palette.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  for (final r in osa.radky)
+                    Container(
+                      key: Key('osa-zakazky-radek-${r.ukon.id}'),
+                      height: 34,
+                      decoration: okrajRadku,
+                      alignment: Alignment.centerLeft,
+                      child: _NazevUkonuOsy(radek: r),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(child: cas),
           ],
         );
       },

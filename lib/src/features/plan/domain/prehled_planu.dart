@@ -1401,8 +1401,10 @@ typedef RadekOsyZakazky = ({
 });
 
 /// Časová osa zakázky v panelu plánovače (návrh 15. 12. 2026): všechny
-/// úkony zakázky na jedné ose od pondělí prvního úkonu do neděle týdne,
-/// kdy končí plán, termín, skutečnost nebo (u rozdělané zakázky) dnešek.
+/// úkony zakázky na jedné ose od dne před prvním úkonem (nebo dneškem) do
+/// dvou dnů po posledním (nebo dnešku - jen u rozdělané zakázky). Termín
+/// dokončení osu prodlouží jen, je-li nejvýš 14 dní od úkonů; vzdálený
+/// (často překlep) je jen štítkem na kraji záhlaví, ať se dny nesesypou.
 /// Pruhy jako v plánovači ([skutecnostUkonu]), dny stejně široké. Souhrn:
 /// termín dokončení, konec plánu s rezervou proti termínu a počty úkonů.
 /// Stejně jako na webu (`osaZakazky` v plan/logika.ts).
@@ -1411,24 +1413,28 @@ class OsaZakazky {
     required this.od,
     required this.do_,
     required this.termin,
+    required this.terminNaOse,
     required this.konecPlanu,
     required this.pocty,
     required this.radky,
   });
 
-  /// Půlnoc prvního dne osy (pondělí).
+  /// Půlnoc prvního dne osy.
   final DateTime od;
 
-  /// Půlnoc po posledním dni osy (po neděli).
+  /// Půlnoc po posledním dni osy.
   final DateTime do_;
   final DateTime? termin;
+
+  /// Termín je na ose; jinak jen štítek na kraji záhlaví.
+  final bool terminNaOse;
 
   /// Poslední den plánu (konec posledního úkonu).
   final DateTime konecPlanu;
   final ({int hotovo, int bezi, int ceka}) pocty;
   final List<RadekOsyZakazky> radky;
 
-  /// Dny osy - pozadí víkendů a pondělí v záhlaví.
+  /// Dny osy - mřížka, víkendy a popisky v záhlaví.
   List<DateTime> get dny => [
     for (var d = od; d.isBefore(do_); d = DateTime(d.year, d.month, d.day + 1))
       d,
@@ -1465,30 +1471,40 @@ OsaZakazky? osaZakazky(PolozkaPlanu polozka, DateTime ted) {
       ),
   ];
   DateTime denZ(DateTime t) => DateTime(t.year, t.month, t.day);
+  DateTime posun(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+  DateTime min(DateTime a, DateTime b) => b.isBefore(a) ? b : a;
+  DateTime max(DateTime a, DateTime b) => b.isAfter(a) ? b : a;
   final termin = switch (polozka.zakazka?.dueAt) {
     final t? => denZ(t),
     null => null,
   };
-  final konecPlanu = denZ(
-    ukony.map((u) => u.do_).reduce((a, b) => b.isAfter(a) ? b : a),
-  );
-  var prvni = denZ(ukony.first.od);
-  for (final r in radky) {
-    final d = r.skutecnost.prvniDen;
-    if (d.isBefore(prvni)) prvni = d;
+  final konecPlanu = denZ(ukony.map((u) => u.do_).reduce(max));
+  // Úkony včetně skutečnosti (začal dřív, běží přes plán).
+  final prvniUkon = radky
+      .map((r) => r.skutecnost.prvniDen)
+      .fold(denZ(ukony.first.od), min);
+  final posledniUkon = radky
+      .map((r) => r.skutecnost.posledniDen)
+      .fold(konecPlanu, max);
+  final terminNaOse =
+      termin != null &&
+      !termin.isAfter(posun(posledniUkon, _terminNaOseDni)) &&
+      !termin.isBefore(posun(prvniUkon, -_terminNaOseDni));
+  var prvni = prvniUkon;
+  var posledni = posledniUkon;
+  if (polozka.aktivni) {
+    prvni = min(prvni, denZ(ted));
+    posledni = max(posledni, denZ(ted));
   }
-  final posledni = [
-    konecPlanu,
-    ?termin,
-    if (polozka.aktivni) denZ(ted),
-    for (final r in radky) r.skutecnost.posledniDen,
-  ].reduce((a, b) => b.isAfter(a) ? b : a);
-  final od = pondeli(prvni);
-  final konecTydne = pondeli(posledni);
+  if (terminNaOse) {
+    prvni = min(prvni, termin);
+    posledni = max(posledni, termin);
+  }
   return OsaZakazky(
-    od: od,
-    do_: DateTime(konecTydne.year, konecTydne.month, konecTydne.day + 7),
+    od: posun(prvni, -1),
+    do_: posun(posledni, 3),
     termin: termin,
+    terminNaOse: terminNaOse,
     konecPlanu: konecPlanu,
     pocty: (
       hotovo: radky.where((r) => r.stav == StavPruhu.hotovo).length,
@@ -1498,6 +1514,86 @@ OsaZakazky? osaZakazky(PolozkaPlanu polozka, DateTime ted) {
     radky: radky,
   );
 }
+
+/// Termín dál od úkonů osu zakázky neprodlouží.
+const _terminNaOseDni = 14;
+
+/// Mřížka a popisky osy zakázky podle šířky dne (návrh 15. 12. 2026):
+/// od 28 px popisek a linka každý den, od 8 px popisek jen u pondělí
+/// (denní linky slabé, týdenní výraznější), pod 8 px jen týdenní linky
+/// a popisky po týdnu, dvou týdnech nebo měsících aspoň 56 px od sebe,
+/// bez víkendů. Den nikdy užší než 6 px - pak se osa posouvá do stran.
+/// Stejně jako na webu (`mrizkaOsy` v plan/logika.ts).
+typedef MrizkaOsy = ({
+  /// Šířka dne v px.
+  double pxDen,
+
+  /// Osa je širší než místo - posouvá se do stran.
+  bool posuvna,
+
+  /// Index dne v [OsaZakazky.dny]; `denni` = dvouřádkový popisek dne.
+  List<({int i, String text, bool denni})> popisky,
+
+  /// Linky na začátku dne; silná = týdenní (pondělí).
+  List<({int i, bool silna})> linky,
+  bool vikendy,
+});
+
+const minPxDne = 6.0;
+const _odstupPopisku = 56.0;
+const _zkratkyDnu = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+
+MrizkaOsy mrizkaOsy(List<DateTime> dny, double sirka) {
+  final vypocet = dny.isEmpty ? 0.0 : sirka / dny.length;
+  final posuvna = vypocet < minPxDne;
+  final pxDen = posuvna ? minPxDne : vypocet;
+  bool jePondeli(DateTime d) => d.weekday == DateTime.monday;
+  String denMesic(DateTime d) => '${d.day}. ${d.month}.';
+  final linky = [
+    for (final (i, d) in dny.indexed)
+      if (i > 0 && (pxDen >= 8 || jePondeli(d))) (i: i, silna: jePondeli(d)),
+  ];
+  final popisky = <({int i, String text, bool denni})>[];
+  if (pxDen >= 28) {
+    for (final (i, d) in dny.indexed) {
+      popisky.add((
+        i: i,
+        text: '${_zkratkyDnu[d.weekday - 1]} ${d.day}.',
+        denni: true,
+      ));
+    }
+  } else if (pxDen * 7 >= _odstupPopisku) {
+    for (final (i, d) in dny.indexed) {
+      if (jePondeli(d)) popisky.add((i: i, text: denMesic(d), denni: false));
+    }
+  } else if (pxDen * 14 >= _odstupPopisku) {
+    var lichy = false;
+    for (final (i, d) in dny.indexed) {
+      if (!jePondeli(d)) continue;
+      if (!lichy) popisky.add((i: i, text: denMesic(d), denni: false));
+      lichy = !lichy;
+    }
+  } else {
+    var posledni = -1 << 30;
+    for (final (i, d) in dny.indexed) {
+      if (d.day != 1 || (i - posledni) * pxDen < _odstupPopisku) continue;
+      popisky.add((i: i, text: denMesic(d), denni: false));
+      posledni = i;
+    }
+  }
+  return (
+    pxDen: pxDen,
+    posuvna: posuvna,
+    popisky: popisky,
+    linky: linky,
+    vikendy: pxDen >= 8,
+  );
+}
+
+/// „30. 12.“, v jiném roce než teď „30. 12. 2027“.
+String denMesicRok(DateTime d, DateTime ted) => d.year == ted.year
+    ? '${d.day}. ${d.month}.'
+    : '${d.day}. ${d.month}. ${d.year}';
 
 /// „bez rezervy“, „rezerva 2 dny“, „3 dny po termínu“.
 String textRezervy(int rezerva) => rezerva == 0

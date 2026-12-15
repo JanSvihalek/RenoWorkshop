@@ -136,8 +136,8 @@ void main() {
       );
       expect(pruhyVOse([a, b], dny).linek, 1);
 
-      // Časová osa zakázky: od pondělí prvního úkonu do neděle týdne
-      // posledního (rozdělaná - i s dneškem), počty podle stavu.
+      // Časová osa zakázky: den před prvním úkonem až dva dny po
+      // posledním (rozdělaná - i s dneškem), počty podle stavu.
       final osa = osaZakazky(
         PolozkaPlanu(
           zakazkaId: 'Z1',
@@ -148,14 +148,54 @@ void main() {
         ),
         DateTime(2026, 10, 14, 10),
       )!;
-      expect(osa.od, DateTime(2026, 10, 12));
+      expect(osa.od, DateTime(2026, 10, 11));
       expect(osa.do_, DateTime(2026, 10, 19));
-      expect(osa.dny, hasLength(7));
+      expect(osa.dny, hasLength(8));
+      expect(osa.terminNaOse, isFalse);
       expect([for (final r in osa.radky) r.ukon.id], [1, 2]);
       expect(osa.konecPlanu, DateTime(2026, 10, 16));
       expect(osa.rezerva, isNull);
       expect(osa.pocty, (hotovo: 0, bezi: 0, ceka: 2));
-      expect(osa.podil(DateTime(2026, 10, 15, 12)), closeTo(3.5 / 7, 1e-9));
+      expect(osa.podil(DateTime(2026, 10, 15, 12)), closeTo(4.5 / 8, 1e-9));
+      expect(denMesicRok(DateTime(2027, 12, 30), dnes), '30. 12. 2027');
+      expect(denMesicRok(DateTime(2026, 12, 30), dnes), '30. 12.');
+
+      // Mřížka podle šířky dne: 14 dní od pondělí 2. 11.
+      final dva = [for (var i = 0; i < 14; i++) DateTime(2026, 11, 2 + i)];
+      final siroka = mrizkaOsy(dva, 420);
+      expect(siroka.posuvna, isFalse);
+      expect(siroka.popisky, hasLength(14));
+      expect(siroka.popisky.first, (i: 0, text: 'Po 2.', denni: true));
+      expect(siroka.linky, hasLength(13));
+      expect(
+        [
+          for (final l in siroka.linky)
+            if (l.silna) l.i,
+        ],
+        [7],
+      );
+      expect(siroka.vikendy, isTrue);
+      final stredni = mrizkaOsy(dva, 140);
+      expect(stredni.popisky, [
+        (i: 0, text: '2. 11.', denni: false),
+        (i: 7, text: '9. 11.', denni: false),
+      ]);
+      expect(stredni.linky, hasLength(13));
+      // Rok na 430 px: drží 6 px a posouvá se, jen týdenní linky, popisky
+      // po dvou týdnech aspoň 56 px od sebe.
+      final rok = [for (var i = 0; i < 365; i++) DateTime(2026, 11, 2 + i)];
+      final uzka = mrizkaOsy(rok, 430);
+      expect(uzka.posuvna, isTrue);
+      expect(uzka.pxDen, 6);
+      expect(uzka.vikendy, isFalse);
+      expect(uzka.linky.every((l) => l.silna), isTrue);
+      expect([for (final p in uzka.popisky.take(2)) p.i], [0, 14]);
+      for (var k = 1; k < uzka.popisky.length; k++) {
+        expect(
+          (uzka.popisky[k].i - uzka.popisky[k - 1].i) * uzka.pxDen,
+          greaterThanOrEqualTo(56),
+        );
+      }
       expect(textRezervy(0), 'bez rezervy');
       expect(textRezervy(2), 'rezerva 2 dny');
       expect(textRezervy(-5), '5 dní po termínu');
@@ -1074,6 +1114,10 @@ void main() {
     expect(find.text('2 čeká'), findsOneWidget);
     // Demontáž nezačala (po plánu) - štítek i na ose.
     expect(find.byKey(const Key('osa-zakazky-cip-1')), findsOneWidget);
+    // Termín (26. 8.) daleko před úkony osu neroztáhne - jen v souhrnu.
+    expect(find.byKey(const Key('osa-zakazky-termin-mimo')), findsNothing);
+    expect(find.text('St 26. 8.'), findsOneWidget);
+    expect(find.byKey(const Key('osa-zakazky-posun')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const Key('osa-zakazky-zavrit')));
     await tester.pumpAndSettle();
@@ -1086,6 +1130,45 @@ void main() {
     await tester.longPress(find.byKey(const Key('plan-zakazka-ZK-26-0001')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('osa-zakazky')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('časová osa zakázky přes rok se posouvá a stojí na teď', (
+    tester,
+  ) async {
+    await spust(
+      tester,
+      zakazky: [
+        buildOrderDto(
+          utvar: '11215',
+          canPlanBodyshop: true,
+          dueAt: '2027-03-01T15:00:00',
+          bodyshopPlan: plan(
+            '2026-01-05',
+            '2027-02-26',
+            ukony: [
+              ukon(1, '2026-01-05', '2026-01-06', typ: 'demontaz'),
+              ukon(2, '2027-02-25', '2027-02-26', typ: 'lakovna'),
+            ],
+          ),
+        ),
+      ],
+    );
+    await otevriPlanovac(tester);
+    await tester.tap(find.byKey(const Key('plan-osa-ZK-26-0001')));
+    await tester.pumpAndSettle();
+    final posun = find.byKey(const Key('osa-zakazky-posun'));
+    expect(posun, findsOneWidget);
+    // Teď (14. 10. 2026) je daleko od začátku osy - posunuto k němu.
+    final pozice = tester
+        .widget<SingleChildScrollView>(posun)
+        .controller!
+        .position;
+    expect(pozice.pixels, greaterThan(1000));
+    expect(pozice.pixels, lessThan(pozice.maxScrollExtent));
+    // Termín v jiném roce s rokem, na ose (do 14 dní od úkonů).
+    expect(find.text('Po 1. 3. 2027'), findsOneWidget);
+    expect(find.text('termín 1. 3. 2027'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
