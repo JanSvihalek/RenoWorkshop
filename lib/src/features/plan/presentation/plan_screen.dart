@@ -1572,63 +1572,60 @@ class _Radek extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Insets.base),
                 child: hustota == HustotaPlanu.compact
-                    // Jeden řádek: SPZ · model · číslo zakázky · kód laku ·
-                    // termín zkráceně. Číslo drobně - vůz může mít víc
-                    // zakázek.
-                    ? Row(
+                    // SPZ · model · kód laku · termín zkráceně, pod tím
+                    // drobně číslo zakázky - vůz může mít víc zakázek.
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                // Na telefonu je místa málo - zkrátí se obojí,
-                                // SPZ má přednost.
-                                Flexible(
-                                  flex: 3,
-                                  child: Text(
-                                    vuz,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.metaSmall.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.text,
-                                    ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  vuz,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.metaSmall.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.text,
+                                    height: 1.2,
                                   ),
                                 ),
+                              ),
+                              ...barva,
+                              if (termin != null) ...[
                                 const SizedBox(width: Insets.sm),
-                                Flexible(
-                                  flex: 2,
+                                Tooltip(
+                                  message:
+                                      'Předpokládaný termín dokončení '
+                                      '${AppDateFormat.date(termin.termin)}',
                                   child: Text(
-                                    polozka.zakazkaId,
-                                    key: Key('plan-cislo-${polozka.zakazkaId}'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    kratkyTermin(termin),
+                                    key: Key(
+                                      'plan-termin-${polozka.zakazkaId}',
+                                    ),
                                     style: AppTextStyles.metaSmall.copyWith(
                                       fontSize: 11,
-                                      color: palette.muted,
+                                      fontWeight: FontWeight.w600,
+                                      color:
+                                          barvaTerminu?.text ?? palette.muted,
                                     ),
                                   ),
                                 ),
                               ],
+                            ],
+                          ),
+                          Text(
+                            polozka.zakazkaId,
+                            key: Key('plan-cislo-${polozka.zakazkaId}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.metaSmall.copyWith(
+                              fontSize: 10.5,
+                              color: palette.muted,
+                              height: 1.2,
                             ),
                           ),
-                          ...barva,
-                          if (termin != null) ...[
-                            const SizedBox(width: Insets.sm),
-                            Tooltip(
-                              message:
-                                  'Předpokládaný termín dokončení '
-                                  '${AppDateFormat.date(termin.termin)}',
-                              child: Text(
-                                kratkyTermin(termin),
-                                key: Key('plan-termin-${polozka.zakazkaId}'),
-                                style: AppTextStyles.metaSmall.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: barvaTerminu?.text ?? palette.muted,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
                       )
                     : Column(
