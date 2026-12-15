@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1123,10 +1124,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('osa-zakazky')), findsNothing);
 
-    // Kompaktní: ikona bez myši schovaná, osu otevře podržení buňky.
+    // Kompaktní bez myši (tablet): ikona zůstává, osu otevře i podržení
+    // buňky. S myší je jen pod ní.
+    await tester.tap(find.text('Kompaktní'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('plan-osa-ZK-26-0001')), findsOneWidget);
+    final mys = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mys.addPointer(location: Offset.zero);
+    addTearDown(mys.removePointer);
+    await tester.tap(find.text('Standardní'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kompaktní'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('plan-osa-ZK-26-0001')), findsNothing);
+    await mys.removePointer();
+    await tester.pumpAndSettle();
     await tester.longPress(find.byKey(const Key('plan-zakazka-ZK-26-0001')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('osa-zakazky')), findsOneWidget);

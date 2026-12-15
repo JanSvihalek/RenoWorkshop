@@ -47,8 +47,11 @@ extension RozlozeniContext on BuildContext {
   /// dole - ta by na šířku ukrajovala z výšky, které je nejméně.
   bool get maBocniNavigaci => jeTablet || jeTelefonNaSirku;
 
-  /// Šířka bočního navigačního pruhu.
-  double get sirkaNavigace => jeTelefonNaSirku
-      ? Rozlozeni.sirkaNavigaceNaSirku
-      : Rozlozeni.sirkaNavigace;
+  /// Šířka bočního navigačního pruhu i s okrajem displeje vlevo - výřez
+  /// (notch) iPhonu na šířku by jinak pruh zmáčkl na pár pixelů.
+  double get sirkaNavigace =>
+      (jeTelefonNaSirku
+          ? Rozlozeni.sirkaNavigaceNaSirku
+          : Rozlozeni.sirkaNavigace) +
+      MediaQuery.paddingOf(this).left;
 }

@@ -85,7 +85,8 @@ class WorkshopSideNav extends StatelessWidget {
     final tmava = context.isDarkMode;
     if (kompaktni) return _kompaktni(context);
     return Container(
-      width: Rozlozeni.sirkaNavigace,
+      // I s okrajem displeje vlevo - obsah odsadí SafeArea.
+      width: context.sirkaNavigace,
       decoration: BoxDecoration(
         color: palette.hlavicka,
         border: tmava
@@ -169,7 +170,8 @@ extension on WorkshopSideNav {
     final palette = context.palette;
     final tmava = context.isDarkMode;
     return Container(
-      width: Rozlozeni.sirkaNavigaceNaSirku,
+      // 72 px a okraj displeje vlevo (výřez iPhonu) - obsah odsadí SafeArea.
+      width: context.sirkaNavigace,
       // Přes celou výšku - posuvný obsah by pruh jinak zkrátil na svou výšku.
       height: double.infinity,
       decoration: BoxDecoration(

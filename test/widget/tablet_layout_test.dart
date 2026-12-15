@@ -252,6 +252,20 @@ void main() {
     expect(find.byType(WorkshopBottomNav), findsNothing);
     expect(tester.getSize(find.byType(WorkshopSideNav)), const Size(72, 390));
     expect(find.text('Vyberte zakázku ze seznamu'), findsNothing);
+    // Výřez iPhonu vlevo pruh rozšíří, obsah zůstane 72 px vedle něj.
+    tester.view.padding = const FakeViewPadding(left: 47);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(find.byType(WorkshopSideNav)),
+      const Size(72 + 47, 390),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('nav-vyhledat'))).dx,
+      greaterThanOrEqualTo(47),
+    );
+    tester.view.resetPadding();
+    await tester.pumpAndSettle();
     // Hlavička 56 px v jednom řádku, filtry pod ní - dohromady do 105 px.
     final hlavicka = find.byKey(const Key('hlavicka-v-radku'));
     expect(tester.getSize(hlavicka).height, 56);

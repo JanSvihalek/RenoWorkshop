@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/rozlozeni.dart';
@@ -663,7 +664,16 @@ class _Osa extends ConsumerWidget {
         ref.watch(nabidkaStavuProvider(null)).valueOrNull ?? const [];
     return LayoutBuilder(
       builder: (context, constraints) {
-        final levy = constraints.maxWidth >= 900 ? 250.0 : 150.0;
+        // V Kompaktní bez myši (tablet, telefon) je ikona osy vidět
+        // a zabírá místo - úzký sloupec se o ni rozšíří, ať SPZ nezmizí.
+        final ikonaVKompaktni =
+            aktualniHustota(context, ref) == HustotaPlanu.compact &&
+            !RendererBinding.instance.mouseTracker.mouseIsConnected;
+        final levy = constraints.maxWidth >= 900
+            ? 250.0
+            : ikonaVKompaktni
+            ? 186.0
+            : 150.0;
         // Telefon: den 120 px, na šířku 132, ať je vidět Po–Pá.
         final telefon = _telefon(context);
         final sirky = sirkySloupcu(
@@ -1736,6 +1746,8 @@ class _Radek extends ConsumerWidget {
           child: KodLaku(
             key: Key('plan-barva-${polozka.zakazkaId}'),
             kod: barva.kod,
+            // Na telefonu bez „KÓD“ - úzký sloupec s ikonou osy.
+            kratky: naTelefonu,
           ),
         ),
       ],
@@ -1837,6 +1849,9 @@ class _Radek extends ConsumerWidget {
                                 child: Text(
                                   kratkyTermin(termin),
                                   key: Key('plan-termin-${polozka.zakazkaId}'),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.clip,
                                   style: AppTextStyles.metaSmall.copyWith(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,

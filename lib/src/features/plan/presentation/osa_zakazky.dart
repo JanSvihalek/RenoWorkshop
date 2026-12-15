@@ -1358,7 +1358,9 @@ class _IkonaOsy extends CustomPainter {
 }
 
 /// Buňka zakázky s ikonou časové osy vpravo. Ve Standardní a Podrobné je
-/// ikona vidět stále, v Kompaktní jen pod myší (na dotyk podržení buňky).
+/// ikona vidět stále, v Kompaktní jen pod myší; bez myši (tablet,
+/// telefon) i v Kompaktní stále a s místem vedle textu - jako na webu
+/// (`@media (hover: none)`). Na dotyk jde osa otevřít i podržením buňky.
 /// Otevřená osa: ikona modrá s bílými čárkami. Na telefonu větší (36 px)
 /// u prvního řádku buňky.
 class _BunkaSOsou extends ConsumerStatefulWidget {
@@ -1391,14 +1393,18 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
     if (onOsa == null) return widget.child;
     final palette = context.palette;
     final otevrena = ref.watch(osaOtevrenaProvider) == widget.zakazkaId;
-    final videt = !widget.kompaktni || _mys || otevrena;
+    // Bez myši by ikona v Kompaktní nebyla k nalezení.
+    final kompaktni =
+        widget.kompaktni &&
+        RendererBinding.instance.mouseTracker.mouseIsConnected;
+    final videt = !kompaktni || _mys || otevrena;
     final velka = widget.naTelefonu && !widget.kompaktni;
     final rozmer = velka ? 36.0 : 28.0;
     const modra = Color(0xFF1F6FD1);
     final tlacitko = Material(
       color: otevrena
           ? modra
-          : widget.kompaktni
+          : kompaktni
           ? palette.background
           : Colors.transparent,
       borderRadius: BorderRadius.circular(velka ? 9 : 7),
@@ -1427,7 +1433,13 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
       child: Stack(
         children: [
           Padding(
-            padding: EdgeInsets.only(right: widget.kompaktni ? 0 : rozmer + 8),
+            padding: EdgeInsets.only(
+              right: kompaktni
+                  ? 0
+                  : velka
+                  ? rozmer + 4
+                  : rozmer + 8,
+            ),
             child: widget.child,
           ),
           if (videt)
