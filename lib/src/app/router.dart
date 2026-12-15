@@ -151,7 +151,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     final nastaveni = ref.watch(nastaveniProvider);
                     final vTabulce =
                         nastaveni.zobrazeniZakazek == ZobrazeniZakazek.tabulka;
+                    // Telefon na šířku má sice šířku tabletu, ale vedle
+                    // detailu by se seznam nevešel na výšku - karty ve
+                    // dvou sloupcích přes celou šířku.
                     return context.jeTablet &&
+                            !context.jeTelefonNaSirku &&
                             !vTabulce &&
                             !nastaveni.novyDetail
                         ? RozdeleneZakazkyScreen(

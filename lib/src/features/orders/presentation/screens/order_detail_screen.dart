@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
+import '../../../../core/layout/rozlozeni.dart';
 import '../../../../core/platform/platform_info.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -524,10 +525,12 @@ class _DetailBody extends ConsumerWidget {
     }
 
     // Na telefonu hlavička roluje spolu s obsahem - chlívky po dvou by
-    // jinak zabralo většinu displeje. Šířeji zůstává nahoře.
+    // jinak zabralo většinu displeje. Šířeji zůstává nahoře, jen ne na
+    // nízké obrazovce (telefon na šířku) - tam by se pod ni nic nevešlo.
     return LayoutBuilder(
       builder: (context, constraints) =>
-          constraints.maxWidth < _sirkaCtyriSloupce
+          constraints.maxWidth < _sirkaCtyriSloupce ||
+              constraints.maxHeight < Rozlozeni.nizkaDo
           ? ColoredBox(
               color: context.palette.hlavicka,
               child: SafeArea(

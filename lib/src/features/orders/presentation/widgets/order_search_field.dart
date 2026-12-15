@@ -14,6 +14,8 @@ class OrderSearchField extends StatelessWidget {
     this.onScan,
     this.hintText = 'SPZ, zákazník, číslo zakázky',
     this.naTmavem = true,
+    this.vyska = Sizes.searchFieldHeight,
+    this.zaobleni = Radii.input,
   });
 
   final TextEditingController controller;
@@ -30,6 +32,10 @@ class OrderSearchField extends StatelessWidget {
   /// zmizely, proto se barvy obracejí.
   final bool naTmavem;
 
+  /// Hlavička v jednom řádku má pole nižší (40 px), ať je hlavička nízká.
+  final double vyska;
+  final double zaobleni;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -39,11 +45,11 @@ class OrderSearchField extends StatelessWidget {
         : palette.muted;
 
     return Container(
-      height: Sizes.searchFieldHeight,
+      height: vyska,
       padding: const EdgeInsets.symmetric(horizontal: 13),
       decoration: BoxDecoration(
         color: naTmavem ? Colors.white.withValues(alpha: 0.13) : palette.card,
-        borderRadius: BorderRadius.circular(Radii.input),
+        borderRadius: BorderRadius.circular(zaobleni),
         border: naTmavem ? null : Border.all(color: palette.hairline),
       ),
       child: Row(

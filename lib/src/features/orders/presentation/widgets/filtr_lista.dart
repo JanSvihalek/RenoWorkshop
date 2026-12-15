@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
+import '../../../akce/presentation/akce_panel.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../domain/entities/order_filter.dart';
 import '../controllers/orders_providers.dart';
@@ -19,7 +20,14 @@ import '../controllers/orders_providers.dart';
 /// Řada se vodorovně posouvá: na úzkém displeji se pět seznamů vedle
 /// sebe nevejde a zalomit je pod sebe by z lišty udělalo půl obrazovky.
 class FiltrLista extends ConsumerWidget {
-  const FiltrLista({super.key});
+  const FiltrLista({super.key, this.kompaktni = false, this.onAkce});
+
+  /// Telefon na šířku: menší čipy (32 px) a užší okraje, ať lišta
+  /// nezabírá výšku.
+  final bool kompaktni;
+
+  /// Čip „Akce“ na začátku lišty (místo pruhu marketingových akcí).
+  final VoidCallback? onAkce;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,13 +56,20 @@ class FiltrLista extends ConsumerWidget {
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: Insets.xxl,
-          vertical: Insets.base,
+        padding: EdgeInsets.symmetric(
+          horizontal: kompaktni ? Insets.xl : Insets.xxl,
+          vertical: kompaktni ? Insets.sm : Insets.base,
         ),
         child: Row(
           children: [
+            if (onAkce case final otevrit? when AkceCip.zobrazit(ref)) ...[
+              AkceCip(onTap: otevrit),
+              const SizedBox(width: Insets.md),
+              Container(width: 1, height: 22, color: palette.hairline2),
+              const SizedBox(width: Insets.md),
+            ],
             FiltrVyberVice<String>(
+              kompaktni: kompaktni,
               popisek: 'Útvar',
               hodnoty: filter.departmentCodes,
               moznosti: {for (final utvar in utvary) utvar.code: utvar.code},
@@ -62,6 +77,7 @@ class FiltrLista extends ConsumerWidget {
             ),
             const SizedBox(width: Insets.sm),
             FiltrVyberVice<String>(
+              kompaktni: kompaktni,
               popisek: 'Pořadač',
               hodnoty: filter.poradacKody,
               moznosti: {for (final p in poradace) p.kod: p.nazev},
@@ -71,6 +87,7 @@ class FiltrLista extends ConsumerWidget {
             // Dva nezávislé stavy jako na kartě: co o zakázce ví ERP
             // a co dílna.
             FiltrVyberVice<String>(
+              kompaktni: kompaktni,
               popisek: 'Stav Helios',
               hodnoty: filter.heliosStavy,
               moznosti: {for (final stav in stavyHelios) stav: stav},
@@ -78,6 +95,7 @@ class FiltrLista extends ConsumerWidget {
             ),
             const SizedBox(width: Insets.sm),
             FiltrVyberVice<String>(
+              kompaktni: kompaktni,
               popisek: 'Stav dílna',
               hodnoty: filter.statusCodes,
               moznosti: {
@@ -88,6 +106,7 @@ class FiltrLista extends ConsumerWidget {
             ),
             const SizedBox(width: Insets.sm),
             FiltrVyberVice<String>(
+              kompaktni: kompaktni,
               popisek: 'Typ',
               hodnoty: filter.typZakazkyKody,
               moznosti: {for (final typ in typy) typ.kod: typ.nazev},
@@ -95,6 +114,7 @@ class FiltrLista extends ConsumerWidget {
             ),
             const SizedBox(width: Insets.sm),
             FiltrVyberVice<String>(
+              kompaktni: kompaktni,
               popisek: 'Zodpovídá',
               hodnoty: filter.mechanicNames,
               moznosti: {for (final clovek in lide) clovek: clovek},
@@ -102,6 +122,7 @@ class FiltrLista extends ConsumerWidget {
             ),
             const SizedBox(width: Insets.sm),
             FiltrVyberVice<String>(
+              kompaktni: kompaktni,
               key: const Key('filtr-skupina'),
               popisek: 'Skupina',
               hodnoty: filter.skupinyKody,
@@ -110,6 +131,7 @@ class FiltrLista extends ConsumerWidget {
             ),
             const SizedBox(width: Insets.sm),
             FiltrVyberVice<int>(
+              kompaktni: kompaktni,
               popisek: 'Zpracovává',
               hodnoty: filter.zpracovatelIds,
               moznosti: {
@@ -128,6 +150,7 @@ class FiltrLista extends ConsumerWidget {
             // Řazení není filtr, ale patří sem ze stejného důvodu: rozhoduje
             // o tom, jak seznam vypadá, a bylo schované pod tlačítkem.
             FiltrVyber<OrderSort>(
+              kompaktni: kompaktni,
               popisek: 'Řadit',
               hodnota: filter.sort,
               moznosti: {for (final sort in OrderSort.values) sort: sort.label},
@@ -220,10 +243,14 @@ class FiltrVyberVice<T> extends StatelessWidget {
     required this.hodnoty,
     required this.moznosti,
     required this.onZmena,
+    this.kompaktni = false,
   });
 
   final String popisek;
   final Set<T> hodnoty;
+
+  /// Telefon na šířku: 32 px vysoký, písmo 13, šipka 14, bílý podklad.
+  final bool kompaktni;
 
   /// Hodnota → co se zobrazí v nabídce.
   final Map<T, String> moznosti;
@@ -254,9 +281,16 @@ class FiltrVyberVice<T> extends StatelessWidget {
               if (vyber != null) onZmena(vyber);
             },
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+        height: kompaktni ? 32 : null,
+        padding: kompaktni
+            ? const EdgeInsets.fromLTRB(11, 0, 7, 0)
+            : const EdgeInsets.fromLTRB(12, 4, 6, 4),
         decoration: BoxDecoration(
-          color: aktivni ? AppColors.primary : palette.background,
+          color: aktivni
+              ? AppColors.primary
+              : kompaktni
+              ? palette.card
+              : palette.background,
           borderRadius: BorderRadius.circular(Radii.chip),
           border: Border.all(
             color: aktivni ? AppColors.primary : palette.hairline2,
@@ -268,13 +302,15 @@ class FiltrVyberVice<T> extends StatelessWidget {
             Text(
               text,
               style: AppTextStyles.chip.copyWith(
+                fontSize: kompaktni ? 13 : null,
                 color: aktivni ? Colors.white : palette.muted2,
                 fontWeight: aktivni ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
+            if (kompaktni) const SizedBox(width: 2),
             Icon(
               Icons.expand_more_rounded,
-              size: 18,
+              size: kompaktni ? 14 : 18,
               color: aktivni ? Colors.white70 : palette.muted,
             ),
           ],
@@ -293,6 +329,7 @@ class FiltrVyber<T> extends StatelessWidget {
     required this.moznosti,
     required this.onZmena,
     this.vzdyVybrano = false,
+    this.kompaktni = false,
   });
 
   final String popisek;
@@ -306,6 +343,9 @@ class FiltrVyber<T> extends StatelessWidget {
   /// Řazení nemá stav „nevybráno" - vždycky se podle něčeho řadí.
   final bool vzdyVybrano;
 
+  /// Telefon na šířku: 32 px vysoký, písmo 13, šipka 14, bílý podklad.
+  final bool kompaktni;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -315,9 +355,15 @@ class FiltrVyber<T> extends StatelessWidget {
     final aktivni = vybrano != null;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: kompaktni ? 32 : null,
+      alignment: kompaktni ? Alignment.center : null,
+      padding: EdgeInsets.symmetric(horizontal: kompaktni ? 11 : 12),
       decoration: BoxDecoration(
-        color: aktivni && !vzdyVybrano ? AppColors.primary : palette.background,
+        color: aktivni && !vzdyVybrano
+            ? AppColors.primary
+            : kompaktni
+            ? palette.card
+            : palette.background,
         borderRadius: BorderRadius.circular(Radii.chip),
         border: Border.all(
           color: aktivni && !vzdyVybrano
@@ -333,7 +379,7 @@ class FiltrVyber<T> extends StatelessWidget {
           dropdownColor: palette.card,
           icon: Icon(
             Icons.expand_more_rounded,
-            size: 18,
+            size: kompaktni ? 14 : 18,
             color: aktivni && !vzdyVybrano ? Colors.white70 : palette.muted,
           ),
           // Zavřený seznam leží na světlém podkladu, vybraný na tmavém -
@@ -383,6 +429,7 @@ class FiltrVyber<T> extends StatelessWidget {
           return Text(
             text,
             style: AppTextStyles.chip.copyWith(
+              fontSize: kompaktni ? 13 : null,
               color: aktivni && !vzdyVybrano ? Colors.white : palette.muted2,
               fontWeight: aktivni ? FontWeight.w600 : FontWeight.w400,
             ),

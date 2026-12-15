@@ -11,13 +11,21 @@ import '../novy_detail/animace_osy.dart' show PulzBodu;
 import '../../domain/entities/service_order.dart';
 import 'nova_zmena.dart';
 import 'plate_chip.dart';
+import 'stitek_stavu.dart';
 
 /// „🔑 024" v rohu karty - obálka, ve které je klíč od vozu.
 class _ObalkaZnak extends StatelessWidget {
-  const _ObalkaZnak({required this.cislo, required this.kod});
+  const _ObalkaZnak({
+    required this.cislo,
+    required this.kod,
+    this.maly = false,
+  });
 
   final String cislo;
   final String kod;
+
+  /// V kompaktní kartě (telefon na šířku) menší.
+  final bool maly;
 
   @override
   Widget build(BuildContext context) {
@@ -35,12 +43,16 @@ class _ObalkaZnak extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.key_rounded, size: 15, color: palette.muted2),
+            Icon(
+              Icons.key_rounded,
+              size: maly ? 13 : 15,
+              color: palette.muted2,
+            ),
             const SizedBox(width: Insets.xxs),
             Text(
               cislo,
               style: AppTextStyles.sectionTitle.copyWith(
-                fontSize: 17,
+                fontSize: maly ? 13 : 17,
                 fontWeight: FontWeight.w700,
                 height: 1.2,
                 color: palette.text,
@@ -60,6 +72,7 @@ class OrderCard extends StatelessWidget {
     required this.order,
     required this.onTap,
     this.jeVybrana = false,
+    this.kompaktni = false,
   });
 
   final ServiceOrder order;
@@ -67,6 +80,10 @@ class OrderCard extends StatelessWidget {
 
   /// V rozděleném zobrazení na tabletu: tahle zakázka je otevřená vedle.
   final bool jeVybrana;
+
+  /// Telefon na šířku: čtyři řádky ([_KompaktniObsah]), dvě karty vedle
+  /// sebe a aspoň čtyři zakázky na obrazovce.
+  final bool kompaktni;
 
   @override
   Widget build(BuildContext context) {
@@ -87,140 +104,153 @@ class OrderCard extends StatelessWidget {
     ].nonNulls.where((t) => t.isNotEmpty).join(' · ');
     final tlumene = AppTextStyles.meta.copyWith(color: palette.muted);
 
-    final obsah = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: Insets.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // Změna od kolegy - tečka s tooltipem, co se změnilo.
-              if (zmena != null) ...[
-                TeckaZmenyZakazky(order: order),
-                const SizedBox(width: Insets.xs),
-              ],
-              Expanded(
-                child: Text(
-                  order.id,
-                  style: AppTextStyles.orderNumber.copyWith(
-                    color: palette.text,
-                    fontWeight: FontWeight.w700,
-                  ),
+    final obsah = kompaktni
+        ? _KompaktniObsah(order: order)
+        : Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 15,
+              vertical: Insets.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    // Změna od kolegy - tečka s tooltipem, co se změnilo.
+                    if (zmena != null) ...[
+                      TeckaZmenyZakazky(order: order),
+                      const SizedBox(width: Insets.xs),
+                    ],
+                    Expanded(
+                      child: Text(
+                        order.id,
+                        style: AppTextStyles.orderNumber.copyWith(
+                          color: palette.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    // Číslo obálky s klíčem - podle něj se klíč vezme ze stolu,
+                    // bez otevírání detailu.
+                    if (order.obalka case final obalka?)
+                      _ObalkaZnak(cislo: obalka.cislo, kod: obalka.kod),
+                  ],
                 ),
-              ),
-              // Číslo obálky s klíčem - podle něj se klíč vezme ze stolu,
-              // bez otevírání detailu.
-              if (order.obalka case final obalka?)
-                _ObalkaZnak(cislo: obalka.cislo, kod: obalka.kod),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 9,
-            runSpacing: 6,
-            children: [
-              if (order.licensePlate.isEmpty)
-                const PlateChip(licensePlate: 'Bez SPZ')
-              else
-                SpzRamecek(licensePlate: order.licensePlate, maly: true),
-              Text(
-                order.model,
-                style: AppTextStyles.cardModel.copyWith(color: palette.text),
-              ),
-            ],
-          ),
-          // Typ zakázky má vlastní řádek. Ve Wrapu vedle modelu skákal
-          // podle délky názvu - u krátkého se vešel vedle, u dlouhého
-          // spadl pod něj - a karty pak nevypadaly stejně.
-          if (order.typZakazky != null) ...[
-            const SizedBox(height: 6),
-            _TypChip(nazev: order.typZakazky!.nazev),
-          ],
-          const SizedBox(height: 5),
-          Text(
-            order.customerName,
-            style: AppTextStyles.cardBody.copyWith(color: palette.muted2),
-          ),
-          if (zodpovida.isNotEmpty) ...[
-            const SizedBox(height: 3),
-            _RadekSIkonou(
-              key: const Key('karta-zodpovida'),
-              ikona: Icons.person_outline_rounded,
-              text: zodpovida,
-              styl: tlumene,
-            ),
-          ],
-          // Pojistná událost - na klempírně rozhoduje o tom, kdo platí
-          // a na čí schválení se čeká.
-          if (order.pojisteniPopisek case final pojisteni?) ...[
-            const SizedBox(height: 3),
-            _RadekSIkonou(
-              ikona: Icons.shield_outlined,
-              text: pojisteni,
-              styl: tlumene,
-            ),
-          ],
-          // Co se opravuje - na klempírně podle toho člověk zakázku pozná
-          // dřív než podle SPZ. Na kartě jen dva řádky, celé je v detailu.
-          if (order.predmetOpravy case final predmet?) ...[
-            const SizedBox(height: 3),
-            _RadekSIkonou(
-              ikona: Icons.build_outlined,
-              text: predmet,
-              maxRadku: 2,
-              styl: AppTextStyles.cardBody.copyWith(color: palette.text),
-            ),
-          ],
-          const SizedBox(height: 9),
-          // Dílenský stav v rámečku: kdy a kdo ho zahájil, vpravo plánované
-          // dokončení z plánu klempírny (Jan 8. 12. 2026, stejně na webu).
-          _RamecekStavu(order: order),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (order.heliosStatus case final helios?)
-                Flexible(child: _HeliosStitek(stav: helios)),
-              const Spacer(),
-              if (order.dueAt case final termin?)
+                const SizedBox(height: 7),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 9,
+                  runSpacing: 6,
+                  children: [
+                    if (order.licensePlate.isEmpty)
+                      const PlateChip(licensePlate: 'Bez SPZ')
+                    else
+                      SpzRamecek(licensePlate: order.licensePlate, maly: true),
+                    Text(
+                      order.model,
+                      style: AppTextStyles.cardModel.copyWith(
+                        color: palette.text,
+                      ),
+                    ),
+                  ],
+                ),
+                // Typ zakázky má vlastní řádek. Ve Wrapu vedle modelu skákal
+                // podle délky názvu - u krátkého se vešel vedle, u dlouhého
+                // spadl pod něj - a karty pak nevypadaly stejně.
+                if (order.typZakazky != null) ...[
+                  const SizedBox(height: 6),
+                  _TypChip(nazev: order.typZakazky!.nazev),
+                ],
+                const SizedBox(height: 5),
                 Text(
-                  '${order.isOverdue() ? 'po termínu' : 'do'} '
-                  '${AppDateFormat.date(termin)}',
-                  key: const Key('karta-termin'),
-                  style: AppTextStyles.meta.copyWith(
-                    color: order.isOverdue() ? AppColors.danger : palette.muted,
-                    fontWeight: order.isOverdue() ? FontWeight.w600 : null,
+                  order.customerName,
+                  style: AppTextStyles.cardBody.copyWith(color: palette.muted2),
+                ),
+                if (zodpovida.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  _RadekSIkonou(
+                    key: const Key('karta-zodpovida'),
+                    ikona: Icons.person_outline_rounded,
+                    text: zodpovida,
+                    styl: tlumene,
                   ),
+                ],
+                // Pojistná událost - na klempírně rozhoduje o tom, kdo platí
+                // a na čí schválení se čeká.
+                if (order.pojisteniPopisek case final pojisteni?) ...[
+                  const SizedBox(height: 3),
+                  _RadekSIkonou(
+                    ikona: Icons.shield_outlined,
+                    text: pojisteni,
+                    styl: tlumene,
+                  ),
+                ],
+                // Co se opravuje - na klempírně podle toho člověk zakázku pozná
+                // dřív než podle SPZ. Na kartě jen dva řádky, celé je v detailu.
+                if (order.predmetOpravy case final predmet?) ...[
+                  const SizedBox(height: 3),
+                  _RadekSIkonou(
+                    ikona: Icons.build_outlined,
+                    text: predmet,
+                    maxRadku: 2,
+                    styl: AppTextStyles.cardBody.copyWith(color: palette.text),
+                  ),
+                ],
+                const SizedBox(height: 9),
+                // Dílenský stav v rámečku: kdy a kdo ho zahájil, vpravo plánované
+                // dokončení z plánu klempírny (Jan 8. 12. 2026, stejně na webu).
+                _RamecekStavu(order: order),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (order.heliosStatus case final helios?)
+                      Flexible(child: _HeliosStitek(stav: helios)),
+                    const Spacer(),
+                    if (order.dueAt case final termin?)
+                      Text(
+                        '${order.isOverdue() ? 'po termínu' : 'do'} '
+                        '${AppDateFormat.date(termin)}',
+                        key: const Key('karta-termin'),
+                        style: AppTextStyles.meta.copyWith(
+                          color: order.isOverdue()
+                              ? AppColors.danger
+                              : palette.muted,
+                          fontWeight: order.isOverdue()
+                              ? FontWeight.w600
+                              : null,
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Divider(height: 1, thickness: 1, color: palette.hairline),
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  kdo,
-                  key: kdo.isEmpty ? null : const Key('karta-zpracovatel'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tlumene,
+                const SizedBox(height: 8),
+                Divider(height: 1, thickness: 1, color: palette.hairline),
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        kdo,
+                        key: kdo.isEmpty
+                            ? null
+                            : const Key('karta-zpracovatel'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tlumene,
+                      ),
+                    ),
+                    const SizedBox(width: Insets.sm),
+                    // Datum přijetí - podle něj se seznam řadí.
+                    Text(
+                      order.receivedAt == null
+                          ? ''
+                          : 'přij. ${AppDateFormat.dayMonthSmart(order.receivedAt!)}',
+                      style: tlumene,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: Insets.sm),
-              // Datum přijetí - podle něj se seznam řadí.
-              Text(
-                order.receivedAt == null
-                    ? ''
-                    : 'přij. ${AppDateFormat.dayMonthSmart(order.receivedAt!)}',
-                style: tlumene,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+              ],
+            ),
+          );
 
     return _PressableCard(
       onTap: onTap,
@@ -512,18 +542,204 @@ class _RamecekStavu extends StatelessWidget {
   }
 }
 
-/// Stav zakázky v Heliosu - světle zelený štítek, ať je poznat, co je z ERP.
-class _HeliosStitek extends StatelessWidget {
-  const _HeliosStitek({required this.stav});
+/// Karta zakázky na telefonu na šířku (návrh 15. 12. 2026): číslo
+/// a přijetí, SPZ s modelem, zákazník · pojišťovna · zodpovídá, štítky
+/// stavu dílny a Heliosu s termínem. Kolem 130 px - typ, předmět opravy,
+/// plán klempírny a kdo / kdy u stavu jsou v detailu.
+class _KompaktniObsah extends StatelessWidget {
+  const _KompaktniObsah({required this.order});
 
-  final String stav;
+  final ServiceOrder order;
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final tlumene = AppTextStyles.metaSmall.copyWith(color: palette.muted);
+    final kdo = [
+      order.customerName,
+      order.pojisteniPopisek,
+      order.mechanicName,
+    ].nonNulls.where((t) => t.trim().isNotEmpty).join(' · ');
+    final termin = order.dueAt;
+    final poTerminu = order.isOverdue();
+    const radek = SizedBox(height: 7);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (order.novaZmena != null) ...[
+                TeckaZmenyZakazky(order: order),
+                const SizedBox(width: Insets.xs),
+              ],
+              Expanded(
+                child: Text(
+                  order.id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.orderNumber.copyWith(
+                    fontSize: 12,
+                    color: palette.muted2,
+                  ),
+                ),
+              ),
+              if (order.obalka case final obalka?) ...[
+                _ObalkaZnak(cislo: obalka.cislo, kod: obalka.kod, maly: true),
+                const SizedBox(width: Insets.sm),
+              ],
+              if (order.receivedAt case final prijato?)
+                Text(
+                  'přijato ${AppDateFormat.dayMonth(prijato)}',
+                  style: tlumene.copyWith(fontSize: 11),
+                ),
+            ],
+          ),
+          radek,
+          Row(
+            children: [
+              if (order.licensePlate.isEmpty)
+                const PlateChip(licensePlate: 'Bez SPZ')
+              else
+                SpzRamecek(licensePlate: order.licensePlate, maly: true),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  order.model,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.cardModel.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: palette.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          radek,
+          Text(
+            kdo,
+            key: const Key('karta-kdo'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tlumene,
+          ),
+          radek,
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: StavSeZmenou(
+                        order: order,
+                        child: StitekStavu(
+                          key: const Key('karta-stav'),
+                          zakazka: order,
+                          fontSize: 12,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (order.heliosStatus case final helios?) ...[
+                      const SizedBox(width: Insets.xs),
+                      Flexible(
+                        child: _HeliosStitek(stav: helios, kompaktni: true),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (termin != null) ...[
+                const SizedBox(width: Insets.sm),
+                if (poTerminu)
+                  Container(
+                    key: const Key('karta-termin'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: context.isDarkMode
+                          ? AppColors.danger.withValues(alpha: 0.2)
+                          : const Color(0xFFFDE8E8),
+                      borderRadius: BorderRadius.circular(Radii.badge),
+                    ),
+                    child: Text(
+                      'po termínu ${AppDateFormat.dayMonth(termin)}',
+                      style: AppTextStyles.badge.copyWith(
+                        fontSize: 12,
+                        color: context.isDarkMode
+                            ? const Color(0xFFFFB4AB)
+                            : const Color(0xFFB42318),
+                      ),
+                    ),
+                  )
+                else
+                  Text(
+                    'do ${AppDateFormat.dayMonth(termin)}',
+                    key: const Key('karta-termin'),
+                    style: tlumene,
+                  ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Stav zakázky v Heliosu - světle zelený štítek, ať je poznat, co je z ERP.
+/// V kompaktní kartě vyšší (jako štítek stavu) a „Přijmuto“ modře.
+class _HeliosStitek extends StatelessWidget {
+  const _HeliosStitek({required this.stav, this.kompaktni = false});
+
+  final String stav;
+  final bool kompaktni;
+
+  @override
+  Widget build(BuildContext context) {
+    final tmava = context.isDarkMode;
+    if (kompaktni) {
+      final prijmuto = stav.trim().toLowerCase() == 'přijmuto';
+      final (pozadi, text) = switch ((prijmuto, tmava)) {
+        (true, false) => (const Color(0xFFE4EEFB), const Color(0xFF174F96)),
+        (true, true) => (
+          AppColors.accent.withValues(alpha: 0.18),
+          const Color(0xFFB5D3F7),
+        ),
+        (false, false) => (const Color(0xFFDDF3E5), const Color(0xFF1E6B3C)),
+        (false, true) => (
+          AppColors.heliosGreenOnDark.withValues(alpha: 0.14),
+          AppColors.heliosGreenOnDark,
+        ),
+      };
+      return Tooltip(
+        message: 'Stav v Heliosu',
+        child: Container(
+          key: const Key('karta-helios'),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: pozadi,
+            borderRadius: BorderRadius.circular(Radii.badge),
+          ),
+          child: Text(
+            stav,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.badge.copyWith(fontSize: 12, color: text),
+          ),
+        ),
+      );
+    }
     // Tmavá zelená by na tmavém pozadí zanikla.
-    final zelena = context.isDarkMode
-        ? AppColors.heliosGreenOnDark
-        : AppColors.heliosGreen;
+    final zelena = tmava ? AppColors.heliosGreenOnDark : AppColors.heliosGreen;
     return Tooltip(
       message: 'Stav v Heliosu',
       child: Container(

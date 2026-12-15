@@ -212,6 +212,70 @@ void main() {
     expect(pole.style!.color, isNot(Colors.white));
   });
 
+  testWidgets('na tabletu přes celou šířku je hledání v řádku s nadpisem', (
+    tester,
+  ) async {
+    await tabletovaObrazovka(tester);
+    await prihlas(tester, novyDetail: true);
+    expect(find.byKey(const Key('hlavicka-v-radku')), findsOneWidget);
+    final nadpis = tester.getCenter(find.text('Zakázky na dílně'));
+    final pole = tester.getCenter(find.byType(TextField).first);
+    expect((pole.dy - nadpis.dy).abs(), lessThan(2));
+    expect(pole.dx, greaterThan(nadpis.dx));
+    expect(
+      tester.getSize(find.byKey(const Key('hlavicka-v-radku'))).height,
+      56,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ve sloupci vedle detailu zůstává hledání pod nadpisem', (
+    tester,
+  ) async {
+    await tabletovaObrazovka(tester);
+    await prihlas(tester);
+    expect(find.byKey(const Key('hlavicka-v-radku')), findsNothing);
+    final nadpis = tester.getCenter(find.text('Zakázky na dílně'));
+    final pole = tester.getCenter(find.byType(TextField).first);
+    expect(pole.dy, greaterThan(nadpis.dy + 20));
+  });
+
+  testWidgets('telefon na šířku: úzká lišta vlevo, hlavička v řádku, '
+      'akce čipem, karty ve dvou sloupcích', (tester) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await prihlas(tester, vzhled: RezimVzhledu.svetly);
+
+    // Navigace vlevo 72 px, lišta dole není; rozdělené zobrazení ne.
+    expect(find.byType(WorkshopBottomNav), findsNothing);
+    expect(tester.getSize(find.byType(WorkshopSideNav)), const Size(72, 390));
+    expect(find.text('Vyberte zakázku ze seznamu'), findsNothing);
+    // Hlavička 56 px v jednom řádku, filtry pod ní - dohromady do 105 px.
+    final hlavicka = find.byKey(const Key('hlavicka-v-radku'));
+    expect(tester.getSize(hlavicka).height, 56);
+    expect(tester.getTopLeft(find.byType(OrderCard).first).dy, lessThan(125));
+    // Pruh marketingových akcí nahradil čip v liště (akce_test.dart).
+    expect(find.byKey(const Key('akce-pruh')), findsNothing);
+    // Dvě kompaktní karty vedle sebe, každá kolem 130 px.
+    final prvni = find.byType(OrderCard).at(0);
+    final druha = find.byType(OrderCard).at(1);
+    expect(tester.getTopLeft(druha).dy, tester.getTopLeft(prvni).dy);
+    expect(
+      tester.getTopLeft(druha).dx,
+      greaterThan(tester.getTopLeft(prvni).dx),
+    );
+    expect(tester.getSize(prvni).height, inInclusiveRange(110, 140));
+    expect(find.byKey(const Key('karta-kdo')), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+
+    // Klepnutí na kartu otevře detail jako dosud.
+    await tester.tap(prvni);
+    await tester.pumpAndSettle();
+    expect(find.text('2SC 9014'), findsNothing);
+  });
+
   testWidgets('boční lišta tabletu se řídí vzhledem', (tester) async {
     await tabletovaObrazovka(tester);
     await prihlas(tester, vzhled: RezimVzhledu.svetly);

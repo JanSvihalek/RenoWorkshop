@@ -26,6 +26,7 @@ class WorkshopSideNav extends StatelessWidget {
     this.zobrazitAdmin = false,
     this.zobrazitReporty = false,
     this.pocetZmen = 0,
+    this.kompaktni = false,
   });
 
   final WorkshopTab active;
@@ -46,6 +47,10 @@ class WorkshopSideNav extends StatelessWidget {
 
   /// Zakázky s novou změnou od kolegů - číslo u Zakázek; 0 = bez čísla.
   final int pocetZmen;
+
+  /// Telefon na šířku: užší pruh (72 px), menší logo a položky nahoře
+  /// těsně pod sebou, ať se vejdou i do 390 px výšky.
+  final bool kompaktni;
 
   static const _polozky = [
     (
@@ -78,6 +83,7 @@ class WorkshopSideNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final tmava = context.isDarkMode;
+    if (kompaktni) return _kompaktni(context);
     return Container(
       width: Rozlozeni.sirkaNavigace,
       decoration: BoxDecoration(
@@ -156,6 +162,76 @@ class WorkshopSideNav extends StatelessWidget {
   }
 }
 
+extension on WorkshopSideNav {
+  /// Pruh pro telefon na šířku: 72 px, logo 36 px, položky 60 px široké
+  /// s mezerou 4 px; při malé výšce se posouvá.
+  Widget _kompaktni(BuildContext context) {
+    final palette = context.palette;
+    final tmava = context.isDarkMode;
+    return Container(
+      width: Rozlozeni.sirkaNavigaceNaSirku,
+      // Přes celou výšku - posuvný obsah by pruh jinak zkrátil na svou výšku.
+      height: double.infinity,
+      decoration: BoxDecoration(
+        color: palette.hlavicka,
+        border: tmava
+            ? null
+            : Border(right: BorderSide(color: palette.hairline2)),
+      ),
+      child: SafeArea(
+        right: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: Insets.base),
+          child: Column(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: tmava ? null : AppColors.primary,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Image.asset(
+                  'assets/icon/png/adaptive/renoworkshop-foreground-432.png',
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+              const SizedBox(height: Insets.base),
+              for (final (tab, popisek, ikona, ikonaAktivni)
+                  in WorkshopSideNav._polozky)
+                if ((tab != WorkshopTab.admin || zobrazitAdmin) &&
+                    (tab != WorkshopTab.reporty || zobrazitReporty)) ...[
+                  _Polozka(
+                    popisek: popisek,
+                    ikona: tab == active ? ikonaAktivni : ikona,
+                    jeAktivni: tab == active,
+                    onTap: () => onSelect(tab),
+                    pocet: tab == WorkshopTab.orders ? pocetZmen : 0,
+                    kompaktni: true,
+                  ),
+                  const SizedBox(height: 4),
+                  if (tab == WorkshopTab.orders) ...[
+                    _Polozka(
+                      key: const Key('nav-vyhledat'),
+                      popisek: 'Vyhledat',
+                      ikona: Icons.document_scanner_outlined,
+                      jeAktivni: false,
+                      onTap: onVyhledat,
+                      kompaktni: true,
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Polozka extends StatelessWidget {
   const _Polozka({
     super.key,
@@ -164,6 +240,7 @@ class _Polozka extends StatelessWidget {
     required this.jeAktivni,
     required this.onTap,
     this.pocet = 0,
+    this.kompaktni = false,
   });
 
   final String popisek;
@@ -171,6 +248,9 @@ class _Polozka extends StatelessWidget {
   final bool jeAktivni;
   final VoidCallback onTap;
   final int pocet;
+
+  /// Telefon na šířku: 60 px široká, svisle 6 px, popisek 10 px.
+  final bool kompaktni;
 
   @override
   Widget build(BuildContext context) {
@@ -183,9 +263,12 @@ class _Polozka extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: Insets.sm),
-          padding: const EdgeInsets.symmetric(
-            vertical: Insets.base,
+          width: kompaktni ? 60 : null,
+          margin: kompaktni
+              ? null
+              : const EdgeInsets.symmetric(horizontal: Insets.sm),
+          padding: EdgeInsets.symmetric(
+            vertical: kompaktni ? 6 : Insets.base,
             horizontal: Insets.xs,
           ),
           decoration: BoxDecoration(
@@ -204,7 +287,7 @@ class _Polozka extends StatelessWidget {
                       : palette.naHlavicceTlumene,
                 ),
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: kompaktni ? 2 : 4),
               // Delší popisek („Nastavení") se radši zmenší, než aby se
               // dotýkal okrajů dlaždice nebo se zalomil.
               FittedBox(
@@ -214,7 +297,7 @@ class _Polozka extends StatelessWidget {
                   maxLines: 1,
                   softWrap: false,
                   style: AppTextStyles.metaSmall.copyWith(
-                    fontSize: 10.5,
+                    fontSize: kompaktni ? 10 : 10.5,
                     color: jeAktivni
                         ? palette.naHlavicce
                         : palette.naHlavicceTlumene,

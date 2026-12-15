@@ -194,6 +194,23 @@ void main() {
     expect(find.byKey(const Key('akce-a3')), findsOneWidget);
   });
 
+  testWidgets('telefon na šířku: místo pruhu čip Akce v liště filtrů', (
+    tester,
+  ) async {
+    await spust(tester, velikost: const Size(844, 390));
+    expect(find.byKey(const Key('akce-pruh')), findsNothing);
+    await tester.tap(find.byKey(const Key('akce-cip')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AkceScreen), findsOneWidget);
+  });
+
+  testWidgets('telefon na šířku: bez platné akce technik čip nevidí', (
+    tester,
+  ) async {
+    await spust(tester, velikost: const Size(844, 390), akce: [prezuti]);
+    expect(find.byKey(const Key('akce-cip')), findsNothing);
+  });
+
   testWidgets('bez platné akce technik pruh nevidí, správce ano', (
     tester,
   ) async {

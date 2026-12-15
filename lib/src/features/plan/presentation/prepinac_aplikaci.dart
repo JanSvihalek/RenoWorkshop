@@ -24,9 +24,10 @@ Future<void> zobrazPrepinacAplikaci(BuildContext context, WidgetRef ref) {
   // Plánovač s úrovní „nevidí" se nenabízí.
   final planovac = ref.read(vidiPlanovacProvider);
   // Vysune se zleva a zastaví vlevo nahoře u mřížky - jako panel na webu.
-  // Na tabletu vedle boční navigace, na telefonu pod hlavičkou.
-  final vlevo = context.jeTablet
-      ? Rozlozeni.sirkaNavigace + Insets.sm
+  // Vedle boční navigace (tablet, telefon na šířku), na telefonu pod
+  // hlavičkou.
+  final vlevo = context.maBocniNavigaci
+      ? context.sirkaNavigace + Insets.sm
       : Insets.md;
   final sirka = (MediaQuery.sizeOf(context).width - vlevo - Insets.md).clamp(
     0.0,
@@ -123,10 +124,17 @@ Future<void> zobrazPrepinacAplikaci(BuildContext context, WidgetRef ref) {
 /// Mřížka přepínače aplikací v hlavičce zakázek na telefonu. Úzká - širší
 /// tlačítko by zalomilo nadpis „Zakázky na dílně".
 class PrepinacAplikaci extends ConsumerWidget {
-  const PrepinacAplikaci({super.key, required this.naTmavem});
+  const PrepinacAplikaci({
+    super.key,
+    required this.naTmavem,
+    this.velky = false,
+  });
 
   /// V navy hlavičce je ikona bílá, ve světlém vzhledu tmavá.
   final bool naTmavem;
+
+  /// V hlavičce v jednom řádku tlačítko 40 × 40 (dotykový cíl).
+  final bool velky;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,8 +146,8 @@ class PrepinacAplikaci extends ConsumerWidget {
         onTap: () => zobrazPrepinacAplikaci(context, ref),
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          width: 28,
-          height: 34,
+          width: velky ? 40 : 28,
+          height: velky ? 40 : 34,
           child: Icon(
             Icons.apps_rounded,
             size: 24,

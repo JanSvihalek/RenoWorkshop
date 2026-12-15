@@ -736,3 +736,74 @@ class _OknoAkceState extends ConsumerState<_OknoAkce> {
     );
   }
 }
+
+/// Čip „Akce“ na začátku lišty filtrů na telefonu na šířku - místo pruhu
+/// [AkcePruh], který by zabral řádek výšky. Otevírá totéž a zobrazuje se
+/// za stejných podmínek.
+class AkceCip extends ConsumerWidget {
+  const AkceCip({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  /// Má čip co ukázat - lišta podle toho přidá i oddělovač.
+  static bool zobrazit(WidgetRef ref) {
+    final prehled = ref.watch(akceProvider).valueOrNull;
+    if (prehled == null) return false;
+    return prehled.platne(ref.watch(dnesProvider)).isNotEmpty ||
+        prehled.muzeUpravovat;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tmava = context.isDarkMode;
+    final pocet =
+        ref
+            .watch(akceProvider)
+            .valueOrNull
+            ?.platne(ref.watch(dnesProvider))
+            .length ??
+        0;
+    final text = tmava ? const Color(0xFFB5D3F7) : const Color(0xFF174F96);
+    return Tooltip(
+      message: pocet == 0 ? 'Marketingové akce' : pocetAkci(pocet),
+      child: Material(
+        color: tmava
+            ? AppColors.accent.withValues(alpha: 0.18)
+            : const Color(0xFFEEF5FE),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.chip),
+          side: BorderSide(
+            color: tmava
+                ? AppColors.accent.withValues(alpha: 0.45)
+                : const Color(0xFFC9DCF5),
+          ),
+        ),
+        child: InkWell(
+          key: const Key('akce-cip'),
+          borderRadius: BorderRadius.circular(Radii.chip),
+          onTap: onTap,
+          child: SizedBox(
+            height: 32,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.campaign_outlined, size: 16, color: text),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Akce',
+                    style: AppTextStyles.chip.copyWith(
+                      fontSize: 13,
+                      color: text,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

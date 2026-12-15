@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../akce/presentation/akce_panel.dart';
 import '../../../akce/presentation/kampane_panel.dart';
+import '../../../../core/layout/rozlozeni.dart';
 import '../../../../core/platform/platform_info.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -194,6 +195,10 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
       _searchController.text = novy.query;
     });
 
+    // Telefon na šířku: výšky je málo - akce jako čip v liště filtrů,
+    // karty menší a ve dvou sloupcích.
+    final naSirku = context.jeTelefonNaSirku;
+
     if (ref.watch(otevritJedinouZakazkuProvider) && orders.hasValue) {
       _otevriJedinou(orders.requireValue);
     }
@@ -210,9 +215,13 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
             nacitaZHeliosu: _nacitaZHeliosu,
             onNacistZHeliosu: _nacistZHeliosu,
           ),
-          const FiltrLista(),
+          FiltrLista(
+            kompaktni: naSirku,
+            onAkce: naSirku ? widget.onOpenAkce : null,
+          ),
           const _NoveZmeny(),
-          if (widget.onOpenAkce case final otevrit?) AkcePruh(onTap: otevrit),
+          if (widget.onOpenAkce case final otevrit? when !naSirku)
+            AkcePruh(onTap: otevrit),
           if (widget.onOpenKampane case final otevrit?)
             KampanePruh(onTap: otevrit),
           Expanded(
@@ -305,31 +314,43 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
                       // telefonu a ve sloupci vedle detailu jeden sloupec.
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final sloupcu = sloupcuKaret(constraints.maxWidth);
+                          // Na šířku vždy dva sloupce menších karet.
+                          final sloupcu = naSirku
+                              ? 2
+                              : sloupcuKaret(constraints.maxWidth);
+                          final mezera = naSirku ? Insets.base : Insets.md;
                           final radku = (data.length / sloupcu).ceil();
                           return ListView.separated(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(
-                              Insets.xl,
-                              Insets.lg,
-                              Insets.xl,
-                              Insets.huge,
-                            ),
+                            padding: naSirku
+                                ? const EdgeInsets.fromLTRB(
+                                    Insets.xl,
+                                    Insets.base,
+                                    Insets.xl,
+                                    Insets.xl,
+                                  )
+                                : const EdgeInsets.fromLTRB(
+                                    Insets.xl,
+                                    Insets.lg,
+                                    Insets.xl,
+                                    Insets.huge,
+                                  ),
                             itemCount: radku,
                             separatorBuilder: (_, _) =>
-                                const SizedBox(height: Insets.md),
+                                SizedBox(height: mezera),
                             itemBuilder: (_, radek) {
                               Widget karta(int index) => OrderCard(
                                 order: data[index],
                                 onTap: () => widget.onOpenOrder(data[index]),
                                 jeVybrana: widget.vybranaId == data[index].id,
+                                kompaktni: naSirku,
                               );
                               if (sloupcu == 1) return karta(radek);
                               return Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   for (var s = 0; s < sloupcu; s++) ...[
-                                    if (s > 0) const SizedBox(width: Insets.md),
+                                    if (s > 0) SizedBox(width: mezera),
                                     Expanded(
                                       child: radek * sloupcu + s < data.length
                                           ? karta(radek * sloupcu + s)
@@ -447,64 +468,113 @@ class _ListHeader extends ConsumerWidget {
     // hlavičce - ve světlém vzhledu je hlavička bílá.
     final naTmavem = !naTablet && context.isDarkMode;
 
-    return Container(
-      decoration: naTablet
-          ? BoxDecoration(color: palette.background)
-          : dekoraceHlavicky(palette),
-      padding: EdgeInsets.fromLTRB(
-        Insets.xxl,
-        MediaQuery.paddingOf(context).top + Insets.base,
-        Insets.xxl,
-        Insets.lg,
+    final titul = AppTextStyles.appBarTitle(isIOS: isIOS).copyWith(color: text);
+    Widget hledani({required bool nizke}) => OrderSearchField(
+      controller: searchController,
+      onChanged: onQueryChanged,
+      onScan: onScan,
+      naTmavem: naTmavem,
+      // Hledá se i mezi uzavřenými - ať to je vidět dřív, než člověk
+      // začne psát.
+      hintText: 'SPZ, VIN, zakázka – i ukončené',
+      vyska: nizke ? 40 : Sizes.searchFieldHeight,
+      zaobleni: nizke ? 12 : Radii.input,
+    );
+    // Přepínač aplikací jako na webu - Zakázky / Plán klempírny. Ve
+    // sloupci vedle detailu je v boční navigaci, v úzkém sloupci by
+    // zalomil nadpis.
+    List<Widget> prepinac({required bool velky}) => [
+      if (!naTablet) ...[
+        PrepinacAplikaci(naTmavem: naTmavem, velky: velky),
+        SizedBox(width: velky ? Insets.xs : 6),
+      ],
+    ];
+    List<Widget> tlacitka({required bool velka}) => [
+      _TlacitkoHeliosu(
+        naTmavem: naTmavem,
+        nacita: nacitaZHeliosu,
+        onPressed: onNacistZHeliosu,
+        velikost: velka ? 40 : 34,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      const SizedBox(width: Insets.sm),
+      _PrepinacZobrazeni(naTmavem: naTmavem, vyska: velka ? 32 : 30),
+      const SizedBox(width: Insets.sm),
+      _MenuUzivatele(
+        jmeno: employee?.displayName,
+        email: employee?.email,
+        initials: employee?.initials ?? 'RW',
+        velikost: velka ? 40 : 34,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Od 600 px (tablet přes celou šířku, telefon na šířku) je hledání
+        // v jednom řádku mezi nadpisem a tlačítky - hlavička je o řádek
+        // nižší (Jan 15. 12. 2026). Ve sloupci vedle detailu a na telefonu
+        // na výšku by se pole nevešlo, tam je pod nadpisem.
+        if (c.maxWidth >= 600) {
+          final naSirku = context.jeTelefonNaSirku;
+          return Container(
+            key: const Key('hlavicka-v-radku'),
+            decoration: naTablet
+                ? BoxDecoration(color: palette.background)
+                : dekoraceHlavicky(palette),
+            padding: EdgeInsets.fromLTRB(
+              naSirku ? Insets.xl : Insets.xxl,
+              MediaQuery.paddingOf(context).top + Insets.sm,
+              naSirku ? Insets.xl : Insets.xxl,
+              // S linkou dole přesně 56 px.
+              Insets.sm - 1,
+            ),
+            child: Row(
+              children: [
+                ...prepinac(velky: true),
+                Text(
+                  'Zakázky na dílně',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: titul.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                const SizedBox(width: Insets.lg),
+                Expanded(child: hledani(nizke: true)),
+                const SizedBox(width: Insets.md),
+                ...tlacitka(velka: true),
+              ],
+            ),
+          );
+        }
+        return Container(
+          decoration: naTablet
+              ? BoxDecoration(color: palette.background)
+              : dekoraceHlavicky(palette),
+          padding: EdgeInsets.fromLTRB(
+            Insets.xxl,
+            MediaQuery.paddingOf(context).top + Insets.base,
+            Insets.xxl,
+            Insets.lg,
+          ),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Přepínač aplikací jako na webu - Zakázky / Plán klempírny.
-              // Na tabletu je v boční navigaci, v úzkém sloupci by zalomil
-              // nadpis.
-              if (!naTablet) ...[
-                PrepinacAplikaci(naTmavem: naTmavem),
-                const SizedBox(width: 6),
-              ],
-              Expanded(
-                child: Text(
-                  'Zakázky na dílně',
-                  style: AppTextStyles.appBarTitle(
-                    isIOS: isIOS,
-                  ).copyWith(color: text),
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...prepinac(velky: false),
+                  Expanded(child: Text('Zakázky na dílně', style: titul)),
+                  ...tlacitka(velka: false),
+                ],
               ),
-              _TlacitkoHeliosu(
-                naTmavem: naTmavem,
-                nacita: nacitaZHeliosu,
-                onPressed: onNacistZHeliosu,
-              ),
-              const SizedBox(width: Insets.sm),
-              _PrepinacZobrazeni(naTmavem: naTmavem),
-              const SizedBox(width: Insets.sm),
-              _MenuUzivatele(
-                jmeno: employee?.displayName,
-                email: employee?.email,
-                initials: employee?.initials ?? 'RW',
-              ),
+              const SizedBox(height: Insets.lg),
+              hledani(nizke: false),
             ],
           ),
-          const SizedBox(height: Insets.lg),
-          OrderSearchField(
-            controller: searchController,
-            onChanged: onQueryChanged,
-            onScan: onScan,
-            naTmavem: naTmavem,
-            // Hledá se i mezi uzavřenými - ať to je vidět dřív, než
-            // člověk začne psát.
-            hintText: 'SPZ, VIN, zakázka – i ukončené',
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -845,10 +915,13 @@ class _RadekArchivu extends StatelessWidget {
 /// Přepnutí mezi kartami a řádkovou tabulkou. Volba se pamatuje
 /// v nastavení telefonu, takže seznam se příště otevře stejně.
 class _PrepinacZobrazeni extends ConsumerWidget {
-  const _PrepinacZobrazeni({required this.naTmavem});
+  const _PrepinacZobrazeni({required this.naTmavem, this.vyska = 30});
 
   /// V navy hlavičce (telefon) jsou ikony bílé, v šedé na tabletu tmavé.
   final bool naTmavem;
+
+  /// Výška jednoho tlačítka; v hlavičce v jednom řádku 32 px.
+  final double vyska;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -870,7 +943,7 @@ class _PrepinacZobrazeni extends ConsumerWidget {
           behavior: HitTestBehavior.opaque,
           child: Container(
             width: 34,
-            height: 30,
+            height: vyska,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: aktivni
@@ -915,11 +988,15 @@ class _TlacitkoHeliosu extends StatelessWidget {
     required this.naTmavem,
     required this.nacita,
     required this.onPressed,
+    this.velikost = 34,
   });
 
   final bool naTmavem;
   final bool nacita;
   final VoidCallback onPressed;
+
+  /// V hlavičce v jednom řádku 40 px - dotykový cíl.
+  final double velikost;
 
   @override
   Widget build(BuildContext context) {
@@ -934,8 +1011,8 @@ class _TlacitkoHeliosu extends StatelessWidget {
           onTap: nacita ? null : onPressed,
           behavior: HitTestBehavior.opaque,
           child: Container(
-            width: 34,
-            height: 34,
+            width: velikost,
+            height: velikost,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               border: Border.all(
@@ -967,11 +1044,13 @@ class _MenuUzivatele extends ConsumerWidget {
     required this.jmeno,
     required this.email,
     required this.initials,
+    this.velikost = 34,
   });
 
   final String? jmeno;
   final String? email;
   final String initials;
+  final double velikost;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1025,21 +1104,22 @@ class _MenuUzivatele extends ConsumerWidget {
             child: Text(rezim.label),
           ),
       ],
-      child: _EmployeeAvatar(initials: initials),
+      child: _EmployeeAvatar(initials: initials, velikost: velikost),
     );
   }
 }
 
 class _EmployeeAvatar extends StatelessWidget {
-  const _EmployeeAvatar({required this.initials});
+  const _EmployeeAvatar({required this.initials, this.velikost = 34});
 
   final String initials;
+  final double velikost;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 34,
-      height: 34,
+      width: velikost,
+      height: velikost,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
         color: AppColors.accent,

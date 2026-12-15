@@ -21,9 +21,34 @@ abstract final class Rozlozeni {
 
   /// Šířka svislého navigačního pruhu.
   static const double sirkaNavigace = 92;
+
+  /// Telefon na šířku: výška pod touto hranicí (typicky 844 × 390). Výšky
+  /// je tak málo, že hlavička s hledáním a filtry nesmí zabrat půl
+  /// obrazovky - navigace jde vlevo (užší), hlavička do jednoho řádku
+  /// a karty zakázek do dvou sloupců. Tablet na šířku má výšky dost.
+  static const double nizkaDo = 500;
+
+  /// Šířka navigačního pruhu na telefonu na šířku.
+  static const double sirkaNavigaceNaSirku = 72;
 }
 
 extension RozlozeniContext on BuildContext {
   /// Vejde se vedle sebe seznam i detail?
   bool get jeTablet => MediaQuery.sizeOf(this).width >= Rozlozeni.tabletOd;
+
+  /// Telefon otočený na šířku - nízká obrazovka ([Rozlozeni.nizkaDo]).
+  bool get jeTelefonNaSirku {
+    final velikost = MediaQuery.sizeOf(this);
+    return velikost.height < Rozlozeni.nizkaDo &&
+        velikost.width > velikost.height;
+  }
+
+  /// Navigace je svislý pruh vlevo (tablet, telefon na šířku), ne lišta
+  /// dole - ta by na šířku ukrajovala z výšky, které je nejméně.
+  bool get maBocniNavigaci => jeTablet || jeTelefonNaSirku;
+
+  /// Šířka bočního navigačního pruhu.
+  double get sirkaNavigace => jeTelefonNaSirku
+      ? Rozlozeni.sirkaNavigaceNaSirku
+      : Rozlozeni.sirkaNavigace;
 }
