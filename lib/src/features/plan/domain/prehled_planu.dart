@@ -422,11 +422,16 @@ const sirkaVikendu = 46.0;
 bool jeUzkyDen(DateTime d) => jeVikend(d);
 
 /// Šířky sloupců - stejné pro hlavičku, pozadí řádků i pruhy. Když se dny do
-/// [dostupna] nevejdou, osa se posouvá do stran.
-List<double> sirkySloupcu(List<DateTime> dny, double dostupna) {
+/// [dostupna] nevejdou, osa se posouvá do stran. [minDen] - nejužší
+/// pracovní den (telefon: 120, na šířku 132), jinak 120 / 80 ve 14 dnech.
+List<double> sirkySloupcu(
+  List<DateTime> dny,
+  double dostupna, {
+  double? minDen,
+}) {
   final uzke = dny.where((d) => jeUzkyDen(d)).length;
   final den = math.max(
-    dny.length > 7 ? 80.0 : 120.0,
+    minDen ?? (dny.length > 7 ? 80.0 : 120.0),
     (dostupna - uzke * sirkaVikendu) / (dny.length - uzke),
   );
   return [for (final d in dny) jeUzkyDen(d) ? sirkaVikendu : den];

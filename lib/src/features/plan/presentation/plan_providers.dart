@@ -75,3 +75,7 @@ final planKlempirnyProvider = FutureProvider<PrehledPlanu>((ref) {
   );
   return ref.watch(planDataSourceProvider).nactiPlan(zacatek, konec);
 });
+
+/// Zakázka, jejíž časová osa je právě otevřená - ikona v řádku je modrá
+/// a řádek podbarvený, ať je u panelu vidět, ke které zakázce patří.
+final osaOtevrenaProvider = StateProvider<String?>((ref) => null);

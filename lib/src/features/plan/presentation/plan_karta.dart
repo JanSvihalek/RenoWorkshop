@@ -75,16 +75,45 @@ class StitekNezahajen extends StatelessWidget {
 }
 
 class KodLaku extends StatelessWidget {
-  const KodLaku({super.key, required this.kod, this.naPruhu = false});
+  const KodLaku({
+    super.key,
+    required this.kod,
+    this.naPruhu = false,
+    this.kratky = false,
+  });
 
   final String kod;
 
   /// Na barevném pruhu v plánu - bílý podklad.
   final bool naPruhu;
 
+  /// Telefon: jen kód bez „KÓD“, šedý štítek, mono 11.
+  final bool kratky;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    if (kratky) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(
+          color: context.isDarkMode
+              ? palette.background
+              : const Color(0xFFEEF0F3),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          kod,
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: AppFonts.mono,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: palette.text,
+          ),
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Insets.sm, vertical: 2),
       decoration: BoxDecoration(
