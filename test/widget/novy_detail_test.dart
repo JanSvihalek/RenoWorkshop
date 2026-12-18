@@ -251,7 +251,7 @@ void main() {
       expect(sdilene, hasLength(1));
       expect(
         sdilene.single.subject,
-        startsWith('Zakázka ZK-26-0001 · 7AL 5000'),
+        startsWith('RenoWorkshop · Zakázka ZK-26-0001 · 7AL 5000'),
       );
       expect(
         sdilene.single.text,

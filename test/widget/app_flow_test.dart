@@ -122,6 +122,28 @@ void main() {
     expect(find.text('2SC 9014'), findsWidgets);
   });
 
+  testWidgets('odkaz přes schéma renoworkshop:// otevře detail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Přihlásit se přes Microsoft'));
+    await tester.pumpAndSettle();
+
+    // Tlačítko Otevřít v aplikaci na stránce /z/ (vestavěný prohlížeč iOS)
+    // - systém předá celou adresu, router bere jen cestu.
+    final router = ProviderScope.containerOf(
+      tester.element(find.byType(RenoWorkshopApp)),
+    ).read(routerProvider);
+    router.go('renoworkshop://open/z/ZK-26-0002');
+    await tester.pumpAndSettle();
+
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      '/orders/ZK-26-0002',
+    );
+  });
+
   testWidgets('filtr útvaru zúží seznam', (tester) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();

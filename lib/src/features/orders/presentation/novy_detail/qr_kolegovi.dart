@@ -10,13 +10,18 @@ import '../../domain/entities/qr_zakazky.dart';
 import '../../domain/entities/service_order.dart';
 
 /// Zpráva pro kolegu s odkazem na zakázku - předmět e-mailu a text.
+/// Předmět začíná „RenoWorkshop“, ať je v poště hned vidět, že jde
+/// o odkaz do aplikace (Jan 18. 12. 2026).
 ({String predmet, String text}) zpravaProKolegu(ServiceOrder order) {
   final popis = [
     'Zakázka ${order.id}',
     if (order.licensePlate.isNotEmpty) order.licensePlate,
     if (order.model.isNotEmpty) order.model,
   ].join(' · ');
-  return (predmet: popis, text: '$popis\n${odkazZakazky(order.id)}');
+  return (
+    predmet: 'RenoWorkshop · $popis',
+    text: '$popis\n${odkazZakazky(order.id)}',
+  );
 }
 
 /// Systémové sdílení (e-mail, WhatsApp, Teams, Kopírovat…). V testech se

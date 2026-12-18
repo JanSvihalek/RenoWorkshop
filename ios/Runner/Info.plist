@@ -79,6 +79,20 @@
 				<string>app-1-384201929992-ios-6f170f3390aec54d0928bd</string>
 			</array>
 		</dict>
+		<dict>
+			<!-- Odkaz na zakazku z vestaveneho prohlizece (napr. nahled
+			     v Messengeru), kde iOS univerzalni odkaz nepusti: tlacitko
+			     Otevrit v aplikaci na renoworkshop.web.app/z/ vede na
+			     renoworkshop://open/z/<cislo>, router vezme cestu /z/... -->
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>dev.svihalek.renoworkshop.odkaz</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>renoworkshop</string>
+			</array>
+		</dict>
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID odemkne vaše přihlášení do RenoWorkshopu.</string>
