@@ -261,6 +261,16 @@ jobs:
           cp "$PROFIL" "$STARE/$UUID.mobileprovision"
           cp "$PROFIL" "$NOVE/$UUID.mobileprovision"
 
+          # Odkazy na zakázku (https://renoworkshop.web.app/z/…) potřebují
+          # Associated Domains. Profil bez nich by podpis s entitlements
+          # shodil, takže se přidají jen když je profil má.
+          if /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.associated-domains' "$RUNNER_TEMP/profil.plist" >/dev/null 2>&1; then
+            echo "Associated Domains: ano"
+            echo "ENTITLEMENTS=Runner/Runner.entitlements" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Profil nemá Associated Domains - odkaz na zakázku se na iPhonu otevře v prohlížeči. Zapni Associated Domains u App ID a vyrob nový profil."
+          fi
+
           # Pro další kroky - podpis i export berou hodnoty odsud, ne ze secretů.
           echo "PROFILE_NAME=$NAZEV" >> "$GITHUB_ENV"
           echo "PROFILE_UUID=$UUID" >> "$GITHUB_ENV"
@@ -321,6 +331,9 @@ jobs:
           CODE_SIGN_IDENTITY = Apple Distribution
           CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Distribution
           CFG
+          if [ -n "${ENTITLEMENTS:-}" ]; then
+            echo "CODE_SIGN_ENTITLEMENTS = ${ENTITLEMENTS}" >> ios/Flutter/Release.xcconfig
+          fi
           cat ios/Flutter/Release.xcconfig
 
       - name: Archiv

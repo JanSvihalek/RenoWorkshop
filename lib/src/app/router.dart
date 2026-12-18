@@ -61,6 +61,11 @@ abstract final class AppRoutes {
 
   static String orderDetail(String orderId) => '$orders/$orderId';
 
+  /// Odkaz na zakázku z e-mailu, WhatsAppu nebo QR
+  /// (`https://renoworkshop.web.app/z/<číslo>`, viz qr_zakazky.dart).
+  /// Telefon předá appce cestu `/z/<číslo>`, router ji přesměruje na detail.
+  static const String odkazZakazky = '/z';
+
   static String fotodokumentace(String orderId) =>
       '$orders/${Uri.encodeComponent(orderId)}/fotky';
 }
@@ -78,14 +83,36 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isSignedIn = ref.read(authControllerProvider) is AuthSignedIn;
       final isOnLogin = state.matchedLocation == AppRoutes.login;
 
-      if (!isSignedIn) return isOnLogin ? null : AppRoutes.login;
-      if (isOnLogin) return AppRoutes.orders;
+      if (!isSignedIn) {
+        if (isOnLogin) return null;
+        // Odkaz na zakázku si přihlášení podrží a po něm zakázku otevře.
+        final cesta = state.uri.path;
+        if (cesta.startsWith('${AppRoutes.odkazZakazky}/')) {
+          return Uri(
+            path: AppRoutes.login,
+            queryParameters: {'dal': cesta},
+          ).toString();
+        }
+        return AppRoutes.login;
+      }
+      if (isOnLogin) {
+        final dal = state.uri.queryParameters['dal'];
+        return dal != null && dal.startsWith('${AppRoutes.odkazZakazky}/')
+            ? dal
+            : AppRoutes.orders;
+      }
       return null;
     },
     routes: [
       GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '${AppRoutes.odkazZakazky}/:cislo',
+        redirect: (context, state) => AppRoutes.orderDetail(
+          Uri.encodeComponent(state.pathParameters['cislo']!),
+        ),
       ),
       GoRoute(
         path: AppRoutes.skener,

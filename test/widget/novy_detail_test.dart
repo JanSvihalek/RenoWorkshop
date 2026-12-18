@@ -14,6 +14,8 @@ import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.
 import 'package:renoworkshop/src/features/orders/domain/entities/zavada.dart';
 import 'package:renoworkshop/src/features/orders/presentation/novy_detail/barvy_noveho_detailu.dart';
 import 'package:renoworkshop/src/features/orders/presentation/novy_detail/info_panel.dart';
+import 'package:renoworkshop/src/features/orders/presentation/novy_detail/qr_kolegovi.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/domain/nastaveni_uctu.dart';
@@ -156,6 +158,7 @@ void main() {
 
   group('panel', () {
     late List<Uri> otevrene;
+    late List<ShareParams> sdilene;
 
     Future<void> otevri(
       WidgetTester tester, {
@@ -164,6 +167,7 @@ void main() {
       Map<String, dynamic>? pojistovna,
     }) async {
       otevrene = [];
+      sdilene = [];
       tester.view.physicalSize = velikost;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -188,6 +192,7 @@ void main() {
               otevrene.add(odkaz);
               return true;
             }),
+            sdiletProvider.overrideWithValue((p) async => sdilene.add(p)),
           ],
           child: MaterialApp(
             theme: AppTheme.light(),
@@ -236,11 +241,22 @@ void main() {
       await tester.tap(find.byKey(const Key('novy-detail-menu')).first);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('nd-menu-odkaz')), findsOneWidget);
-      // QR pro kolegu: okno s kódem zakázky.
+      // Odkaz pro kolegu: okno s QR kódem a sdílením odkazu na zakázku.
       await tester.tap(find.byKey(const Key('nd-menu-qr')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('qr-kolegovi')), findsOneWidget);
       expect(find.byKey(const Key('qr-kolegovi-kod')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('qr-kolegovi-sdilet')));
+      await tester.pump();
+      expect(sdilene, hasLength(1));
+      expect(
+        sdilene.single.subject,
+        startsWith('Zakázka ZK-26-0001 · 7AL 5000'),
+      );
+      expect(
+        sdilene.single.text,
+        endsWith('\nhttps://renoworkshop.web.app/z/ZK-26-0001'),
+      );
       await tester.tap(find.text('Zavřít'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('qr-kolegovi')), findsNothing);

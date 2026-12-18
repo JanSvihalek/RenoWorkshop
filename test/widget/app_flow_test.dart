@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:renoworkshop/src/features/settings/presentation/screens/settings_screen.dart';
 import 'package:renoworkshop/src/app/app.dart';
+import 'package:renoworkshop/src/app/router.dart';
 import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.dart';
 import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
@@ -95,6 +96,30 @@ void main() {
     expect(find.text('Zakázky na dílně'), findsOneWidget);
     expect(find.text('8AB 4721'), findsOneWidget);
     expect(find.text('2SC 9014'), findsOneWidget);
+  });
+
+  testWidgets('odkaz na zakázku otevře po přihlášení její detail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    // Tak předá cestu telefon po klepnutí na odkaz v e-mailu / WhatsAppu.
+    final router = ProviderScope.containerOf(
+      tester.element(find.byType(RenoWorkshopApp)),
+    ).read(routerProvider);
+    router.go('/z/ZK-26-0002');
+    await tester.pumpAndSettle();
+    expect(find.text('Přihlásit se přes Microsoft'), findsOneWidget);
+
+    await tester.tap(find.text('Přihlásit se přes Microsoft'));
+    await tester.pumpAndSettle();
+
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      '/orders/ZK-26-0002',
+    );
+    expect(find.text('2SC 9014'), findsWidgets);
   });
 
   testWidgets('filtr útvaru zúží seznam', (tester) async {

@@ -5,7 +5,7 @@ import 'akce_detailu.dart';
 import 'barvy_noveho_detailu.dart';
 import 'qr_kolegovi.dart';
 
-/// Menu ⋯ nového detailu: Odkaz pro zákazníka, QR pro kolegu. Skrýt / Zobrazit údaje je
+/// Menu ⋯ nového detailu: Odkaz pro zákazníka, Odkaz pro kolegu (QR a odkaz). Skrýt / Zobrazit údaje je
 /// tlačítko pod vozem v panelu, přepínač vzhledu v Nastavení. Otevřít
 /// plánovač je v kartě Průběh opravy. Na webu `MenuDetailu` v NovyDetail.tsx.
 class MenuDetailu extends StatelessWidget {
@@ -40,7 +40,7 @@ class MenuDetailu extends StatelessWidget {
           PopupMenuItem<VoidCallback>(
             key: const Key('nd-menu-qr'),
             value: () => zobrazQrKolegovi(context, order),
-            child: const Text('QR pro kolegu'),
+            child: const Text('Odkaz pro kolegu'),
           ),
         ],
       ),
