@@ -79,11 +79,13 @@ class RestServiceOrderDataSource
     http.Client? client,
     this.timeout = const Duration(seconds: 15),
     void Function(String nazev, String detail)? onChyba,
+    void Function(String zprava)? onPrihlaseniVyprselo,
     String? Function()? verze,
   }) : _baseUrl = baseUrl,
        _tokenProvider = tokenProvider,
        _client = client ?? http.Client(),
        _onChyba = onChyba,
+       _onPrihlaseniVyprselo = onPrihlaseniVyprselo,
        _verze = verze;
 
   final Uri _baseUrl;
@@ -93,6 +95,9 @@ class RestServiceOrderDataSource
   /// Výpadek sítě nebo chyba serveru - pro log událostí. Ve službě se
   /// nepovedený požadavek zapíše sám, ale ten, který k ní nedošel, ne.
   final void Function(String nazev, String detail)? _onChyba;
+
+  /// Přihlášení je starší, než služba dovoluje (`login_expired`).
+  final void Function(String zprava)? _onPrihlaseniVyprselo;
 
   /// Verze aplikace do logů služby - načítá se až po startu, proto funkce.
   final String? Function()? _verze;
@@ -1191,6 +1196,11 @@ class RestServiceOrderDataSource
         return null;
       }
       throw const ServiceOrderException('Požadovaný zdroj nebyl nalezen.');
+    }
+    if (kod == 401 && _kodZTela(odpoved) == 'login_expired') {
+      final zprava = _chybaZTela(odpoved) ?? 'Přihlaste se prosím znovu.';
+      _onPrihlaseniVyprselo?.call(zprava);
+      throw ServiceOrderException(zprava, kod: 'login_expired');
     }
     if (kod == 401 || (kod == 403 && _chybaZTela(odpoved) == null)) {
       throw const ServiceOrderException(

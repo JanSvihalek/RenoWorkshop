@@ -9,6 +9,11 @@ abstract final class AppConfig {
   static const String microsoftTenantId =
       '8b1f4bcf-87b4-4781-b523-badd7523db1d';
 
+  /// Jak dlouho platí přihlášení přes Microsoft. Hlídá to služba
+  /// (`PRIHLASENI_DNI`); appka podle toho při spuštění chce nové
+  /// přihlášení o den dřív, ať nikoho neodhlásí uprostřed práce.
+  static const int prihlaseniDni = 14;
+
   /// Adresa REST API RenoWorkshopu (služba na RENDCAPP). Prázdná hodnota
   /// znamená, že appka běží na mock datech - tak se staví dokud API
   /// nestojí, a tak se pouštějí testy.

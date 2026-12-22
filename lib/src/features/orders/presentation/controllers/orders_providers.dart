@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -52,6 +54,9 @@ final Provider<ServiceOrderDataSource> serviceOrderDataSourceProvider =
             FirebaseAuth.instance.currentUser?.getIdToken(),
         onChyba: (nazev, detail) =>
             ref.read(logUdalostiProvider).chyba(nazev, detail),
+        onPrihlaseniVyprselo: (zprava) => unawaited(
+          ref.read(authControllerProvider.notifier).prihlaseniVyprselo(zprava),
+        ),
         verze: () => ref.read(verzeAplikaceProvider).valueOrNull,
       );
       ref.onDispose(dataSource.dispose);

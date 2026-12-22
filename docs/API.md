@@ -170,11 +170,13 @@ zápis, čtení, nebo nic. Aplikace si je čte přes `GET /me`.
 | Situace | Kód |
 |---|---|
 | chybí nebo neplatný token | `401` |
+| přihlášení starší než 14 dní (`auth_time` v tokenu) | `401` `login_expired` |
 | platný token, ale uživatel nemá právo | `403` |
 | příliš stará verze aplikace (`X-Klient-Verze`) | `426` `app_outdated` |
 
 Na `401` appka ukáže „Přihlášení vypršelo", u `403` a `426` hlášku ze
-serveru.
+serveru. Na `login_expired` navíc uživatele odhlásí a hlášku ukáže na
+přihlašovací obrazovce (od verze 2.12.22).
 
 ## Formát
 

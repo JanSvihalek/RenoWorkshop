@@ -59,6 +59,8 @@ class AuthController extends Notifier<AuthState> {
       ref
           .read(logUdalostiProvider)
           .chyba('prihlaseni_chyba', error.message, detail: method.name);
+      // Vypršelé přihlášení biometrie odemknout nemůže - tlačítko zmizí.
+      ref.invalidate(biometricAvailableProvider);
       state = AuthSignedOut(errorMessage: error.message);
     } catch (error, zasobnik) {
       ref
@@ -72,6 +74,22 @@ class AuthController extends Notifier<AuthState> {
       state = AuthSignedOut(errorMessage: 'Přihlášení se nezdařilo: $error');
     }
   }
+
+  /// Služba přihlášení odmítla jako příliš staré - zpátky na přihlášení
+  /// s důvodem. Požadavků může být víc najednou, odhlašuje se jednou.
+  Future<void> prihlaseniVyprselo(String zprava) async {
+    if (state is! AuthSignedIn || _odhlasuje) return;
+    _odhlasuje = true;
+    try {
+      await ref.read(authRepositoryProvider).signOut();
+      ref.invalidate(biometricAvailableProvider);
+      state = AuthSignedOut(errorMessage: zprava);
+    } finally {
+      _odhlasuje = false;
+    }
+  }
+
+  bool _odhlasuje = false;
 
   Future<void> signOut() async {
     // Poslat ještě s platným přihlášením - po odhlášení by služba dávku

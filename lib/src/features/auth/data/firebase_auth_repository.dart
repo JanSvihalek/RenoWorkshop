@@ -3,6 +3,7 @@ import 'package:local_auth/local_auth.dart';
 
 import '../../../core/config/app_config.dart';
 import '../domain/entities/employee.dart';
+import '../domain/platnost_prihlaseni.dart';
 import '../domain/repositories/auth_repository.dart';
 
 /// Přihlášení firemním účtem RENOCAR přes Firebase Auth a Microsoft OIDC
@@ -67,6 +68,11 @@ class FirebaseAuthRepository implements AuthRepository {
       );
     }
 
+    if (casNaNovePrihlaseni(await _casPrihlaseni(), DateTime.now())) {
+      await _auth.signOut();
+      throw const AuthException(hlaskaNovehoPrihlaseni);
+    }
+
     final bool overeno;
     try {
       overeno = await _localAuth.authenticate(
@@ -88,6 +94,16 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() => _auth.signOut();
+
+  /// Kdy se uživatel naposledy přihlásil přes Microsoft na tomhle zařízení.
+  /// Obnovení tokenu ten čas nemění. Bez sítě nemusí jít zjistit.
+  Future<DateTime?> _casPrihlaseni() async {
+    try {
+      return (await _auth.currentUser?.getIdTokenResult())?.authTime;
+    } on FirebaseAuthException {
+      return null;
+    }
+  }
 
   /// Účet z Entra ID na [Employee].
   ///

@@ -32,11 +32,13 @@ Map<String, dynamic> _zakazka({String id = 'ZK-26-0418'}) => {
 RestServiceOrderDataSource _zdroj(
   MockClient client, {
   Future<String?> Function()? token,
+  void Function(String zprava)? onPrihlaseniVyprselo,
 }) {
   return RestServiceOrderDataSource(
     baseUrl: Uri.parse('https://rendcapp.renocar.local/renoworkshop/api/'),
     tokenProvider: token ?? () async => 'testovaci-token',
     client: client,
+    onPrihlaseniVyprselo: onPrihlaseniVyprselo,
   );
 }
 
@@ -629,6 +631,34 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('příliš staré přihlášení ohlásí a ukáže důvod', () async {
+      final hlaseno = <String>[];
+      final client = MockClient(
+        (request) async => http.Response(
+          jsonEncode({
+            'error': {
+              'code': 'login_expired',
+              'message': 'Znovu se přihlaste.',
+            },
+          }),
+          401,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      );
+
+      await expectLater(
+        _zdroj(client, onPrihlaseniVyprselo: hlaseno.add).fetchOrders(),
+        throwsA(
+          isA<ServiceOrderException>().having(
+            (chyba) => chyba.message,
+            'zpráva',
+            'Znovu se přihlaste.',
+          ),
+        ),
+      );
+      expect(hlaseno, ['Znovu se přihlaste.']);
     });
 
     test('chybová zpráva ze serveru se propíše uživateli', () async {
