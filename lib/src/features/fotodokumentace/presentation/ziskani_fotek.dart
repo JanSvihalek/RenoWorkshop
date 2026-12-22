@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/soubory/docasne_soubory.dart';
 import 'screens/seriove_foceni_screen.dart';
 
 /// Odkud se berou fotky do fotodokumentace - galerie telefonu a sériové
@@ -29,6 +32,13 @@ final ziskaniFotekProvider = Provider<ZiskaniFotek>((ref) => _ZiskaniFotek());
 class _ZiskaniFotek implements ZiskaniFotek {
   final ImagePicker _picker = ImagePicker();
 
+  /// Obsah fotky; dočasnou kopii od pluginu po přečtení smaže.
+  Future<Uint8List> _precti(XFile soubor) async {
+    final data = await soubor.readAsBytes();
+    unawaited(smazSnimek(soubor.path));
+    return data;
+  }
+
   @override
   Future<List<Uint8List>> zGalerie(BuildContext context) async {
     try {
@@ -40,7 +50,7 @@ class _ZiskaniFotek implements ZiskaniFotek {
         maxHeight: 2400,
         imageQuality: 90,
       );
-      return [for (final soubor in soubory) await soubor.readAsBytes()];
+      return [for (final soubor in soubory) await _precti(soubor)];
     } on PlatformException catch (chyba) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -66,7 +76,7 @@ class _ZiskaniFotek implements ZiskaniFotek {
         maxHeight: 2400,
         imageQuality: 90,
       );
-      return snimek == null ? null : await snimek.readAsBytes();
+      return snimek == null ? null : await _precti(snimek);
     } on PlatformException catch (chyba) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/soubory/docasne_soubory.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
@@ -141,6 +143,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     try {
       final snimek = await kamera.takePicture();
       final data = await File(snimek.path).readAsBytes();
+      unawaited(smazSnimek(snimek.path));
       widget.onFotka(data);
       if (mounted) {
         setState(() {

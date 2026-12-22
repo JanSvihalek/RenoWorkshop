@@ -73,9 +73,10 @@ class _PraceSDokumenty implements PraceSDokumenty {
 
   @override
   Future<void> otevri(String nazev, Uint8List data) async {
-    // Do mezipaměti aplikace: systém ji smí promazat a do galerie ani
-    // Souborů se nic neukládá. Každý dokument ve vlastní složce, ať se
-    // stejně pojmenované soubory ze dvou zakázek nepřepíšou při otevírání.
+    // Do mezipaměti aplikace: do galerie ani Souborů se nic neukládá
+    // a uklidí se při dalším spuštění nebo odhlášení (docasne_soubory.dart).
+    // Každý dokument ve vlastní složce, ať se stejně pojmenované soubory ze
+    // dvou zakázek nepřepíšou při otevírání.
     final docasna = await getTemporaryDirectory();
     final slozka = await Directory(
       '${docasna.path}/dokumenty/${DateTime.now().microsecondsSinceEpoch}',

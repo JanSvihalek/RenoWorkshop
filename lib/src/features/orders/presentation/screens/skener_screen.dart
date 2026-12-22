@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/soubory/docasne_soubory.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
@@ -338,7 +340,8 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
             snimek.path,
             ramecek: ramecek?.obdelnik,
             plochaNahledu: ramecek?.plocha,
-          );
+          )
+          .whenComplete(() => unawaited(smazSnimek(snimek.path)));
       final kody = widget.jenObalky
           ? precteno.where((k) => k.druh == DruhKodu.obalka).toList()
           : precteno;

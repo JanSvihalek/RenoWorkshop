@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -10,6 +11,7 @@ import 'firebase_options.dart';
 import 'src/app/app.dart';
 import 'src/app/log_udalosti_provider.dart';
 import 'src/core/log/log_udalosti.dart';
+import 'src/core/soubory/docasne_soubory.dart';
 import 'src/features/settings/data/nastaveni_uloziste.dart';
 import 'src/features/settings/presentation/controllers/nastaveni_controller.dart';
 
@@ -41,6 +43,9 @@ Future<void> main() async {
   // nevidí, jen mu něco nefunguje.
   final log = container.read(logUdalostiProvider)..spust();
   _zachytavejChyby(log);
+
+  // Dokumenty a snímky, které zbyly z minula.
+  unawaited(uklidDocasneSoubory());
 
   runApp(
     UncontrolledProviderScope(

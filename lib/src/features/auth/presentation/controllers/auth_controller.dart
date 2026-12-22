@@ -7,6 +7,7 @@ import '../../domain/entities/auth_state.dart';
 import '../../domain/entities/employee.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../../../app/log_udalosti_provider.dart';
+import '../../../../core/soubory/docasne_soubory.dart';
 
 /// Jediné místo, kde se vybírá implementace přihlášení.
 /// V testech se přepisuje na `PlaceholderAuthRepository`, aby nebylo
@@ -82,6 +83,7 @@ class AuthController extends Notifier<AuthState> {
     _odhlasuje = true;
     try {
       await ref.read(authRepositoryProvider).signOut();
+      unawaited(uklidDocasneSoubory());
       ref.invalidate(biometricAvailableProvider);
       state = AuthSignedOut(errorMessage: zprava);
     } finally {
@@ -97,6 +99,7 @@ class AuthController extends Notifier<AuthState> {
     final log = ref.read(logUdalostiProvider)..udalost('odhlaseni');
     await log.odesli();
     await ref.read(authRepositoryProvider).signOut();
+    unawaited(uklidDocasneSoubory());
     state = const AuthSignedOut();
   }
 }
