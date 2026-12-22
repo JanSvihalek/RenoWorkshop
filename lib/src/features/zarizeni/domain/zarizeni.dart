@@ -21,6 +21,8 @@ class Zarizeni {
     this.klient,
     this.verze,
     this.popis,
+    this.pocitac,
+    this.ip,
     this.prvniKdo,
     this.poprve,
     this.posledniKdo,
@@ -33,7 +35,7 @@ class Zarizeni {
   final int id;
   final StavZarizeni stav;
 
-  /// Název od admina; bez něj se ukazuje [popis].
+  /// Název od admina; bez něj se ukazuje [pocitac] nebo [popis].
   final String? nazev;
 
   /// `aplikace`, `web` nebo `plan`.
@@ -42,6 +44,12 @@ class Zarizeni {
 
   /// „iPad, iOS 18.1" - posílá zařízení samo.
   final String? popis;
+
+  /// Název počítače z firemního DNS - jen web na počítači.
+  final String? pocitac;
+
+  /// Adresa, ze které se ozvalo naposledy.
+  final String? ip;
   final String? prvniKdo;
   final DateTime? poprve;
   final String? posledniKdo;
@@ -52,7 +60,7 @@ class Zarizeni {
   /// Zařízení, na kterém admin právě je - zablokovat nejde.
   final bool toto;
 
-  String get popisek => nazev ?? popis ?? 'Zařízení č. $id';
+  String get popisek => nazev ?? pocitac ?? popis ?? 'Zařízení č. $id';
 
   Zarizeni zmena({StavZarizeni? stav, String? Function()? nazev}) => Zarizeni(
     id: id,
@@ -61,6 +69,8 @@ class Zarizeni {
     klient: klient,
     verze: verze,
     popis: popis,
+    pocitac: pocitac,
+    ip: ip,
     prvniKdo: prvniKdo,
     poprve: poprve,
     posledniKdo: posledniKdo,
@@ -81,6 +91,8 @@ class Zarizeni {
     klient: json['client'] as String?,
     verze: json['version'] as String?,
     popis: json['description'] as String?,
+    pocitac: json['computer'] as String?,
+    ip: json['ip'] as String?,
     prvniKdo: _kdo(json['firstUser']),
     poprve: _cas(json['firstSeenAt']),
     posledniKdo: _kdo(json['lastUser']),

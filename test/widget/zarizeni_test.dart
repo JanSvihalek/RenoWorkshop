@@ -110,6 +110,22 @@ void main() {
     expect(find.byKey(const Key('zarizeni-1')), findsNothing);
   });
 
+  testWidgets('název počítače a adresa, hledá se i podle nich', (tester) async {
+    await spust(tester);
+    expect(find.text('PC-BRNO-12'), findsOneWidget);
+    expect(
+      find.text('č. 4 · Web · Chrome 131, Windows · 10.0.0.25'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const Key('zarizeni-hledat')),
+      '10.0.0.25',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('zarizeni-4')), findsOneWidget);
+    expect(find.byKey(const Key('zarizeni-1')), findsNothing);
+  });
+
   test('data ze služby', () {
     final prehled = PrehledZarizeni.fromJson({
       'enforced': false,
@@ -119,6 +135,8 @@ void main() {
           'name': null,
           'client': 'aplikace',
           'description': 'iPad, iOS 18.1',
+          'computer': null,
+          'ip': '10.0.0.40',
           'status': 'blocked',
           'lastUser': {'email': 'eva@example.cz', 'name': null},
           'lastSeenAt': '2026-12-22T10:05:00',
@@ -130,6 +148,7 @@ void main() {
     expect(prehled.vynucovat, isFalse);
     final [prvni, druhe] = prehled.zarizeni;
     expect(prvni.popisek, 'iPad, iOS 18.1');
+    expect(prvni.ip, '10.0.0.40');
     expect(prvni.stav, StavZarizeni.blokovano);
     expect(prvni.posledniKdo, 'eva@example.cz');
     expect(prvni.naposledy, DateTime(2026, 12, 22, 10, 5));

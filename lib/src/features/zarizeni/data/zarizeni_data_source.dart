@@ -19,6 +19,8 @@ mixin ZarizeniVPameti implements ZarizeniDataSource {
       stav: StavZarizeni.ceka,
       klient: 'web',
       popis: 'Chrome 131, Windows',
+      pocitac: 'PC-BRNO-12',
+      ip: '10.0.0.25',
       prvniKdo: 'Petr Kučera',
       poprve: DateTime(2026, 12, 22, 9, 5),
       posledniKdo: 'Petr Kučera',
