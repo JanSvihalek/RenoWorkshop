@@ -1,107 +1,122 @@
 # Architektura RenoWorkshop
 
+Stav k 22. 12. 2026 (verze 2.12.21). Celý systém včetně serverové strany
+a databáze popisuje soukromý repozitář služby
+(`RenoWorkshopApi/docs/PREHLED.md` a `DATABAZE.md`).
+
+## S kým aplikace komunikuje
+
+```mermaid
+flowchart LR
+    App["Aplikace<br/>RenoWorkshop"]
+    API["RenoWorkshop API<br/>jen ve firemní síti"]
+    Login["Microsoft Entra ID<br/>+ Firebase Auth"]
+    Data[("Databáze dílny,<br/>fotky a dokumenty")]
+    Helios[("ERP Helios")]
+
+    App -- "přihlášení" --> Login
+    Login -- "token na 1 hodinu" --> App
+    App -- "JSON a fotky,<br/>token v hlavičce" --> API
+    API <--> Data
+    Helios -- "jen čtení" --> API
+```
+
+- Aplikace **nikdy nemluví s Heliosem, databází ani sdílenou složkou
+  přímo**, všechno jde přes API.
+- Adresa API se zadává při buildu (`API_BASE_URL`, viz [API.md](API.md)).
+- Každý požadavek nese token a hlavičky `X-Klient` a `X-Klient-Verze`.
+  Příliš starou verzi služba odmítne (`426`) a aplikace ukáže výzvu
+  k aktualizaci.
+
+| Co | Kdy |
+|---|---|
+| seznam zakázek | při otevření, pak každou minutu a po stažení prstem |
+| zápis stavu, poznámky, kontroly příjmu | hned; odpověď vrací aktuální stav |
+| fotky | hned po vyfocení, zmenšené; v seznamech se stahují jen náhledy |
+| log obrazovek, kroků a chyb | dávka jednou za minutu |
+| dostupnost serveru na přihlašovací obrazovce | každých 15 s, při výpadku po 5 s |
+
+**Offline fronta není.** Bez spojení se zápis nepovede a aplikace to řekne.
+
+## Co je kde uložené
+
+| Co | Kde |
+|---|---|
+| zakázky, stavy, poznámky, příjem, plán, práva | na serveru; aplikace je drží jen v paměti |
+| fotky a dokumenty | na serveru; v galerii telefonu jen se zapnutou volbou „ukládat do zařízení“ |
+| dokument nebo video otevřené v aplikaci | dočasná složka telefonu |
+| výchozí filtr, sloupce tabulky, složka fotek | na účtu, kopie v telefonu |
+| vzhled, spoušť skeneru, karty/tabulka | jen v telefonu (`SharedPreferences`) |
+| neodeslané záznamy logu | v telefonu, dokud se neodešlou |
+| přihlášení | drží ho Firebase v telefonu, Face ID nebo otisk ho jen odemyká |
+
+Hledaný text ani text poznámek se do logu nezapisuje.
+
+## Cesta dat aplikací
+
+```mermaid
+flowchart TB
+    API["RenoWorkshop API"] --> REST["RestServiceOrderDataSource"]
+    MOCK["assets/mock<br/>ukázková data"] --> MDS["MockServiceOrderDataSource"]
+    REST --> P["serviceOrderDataSourceProvider<br/>jediné místo, kde se vybírá zdroj"]
+    MDS --> P
+    P --> R["ServiceOrderRepositoryImpl<br/>převod na entity, paměť, stream"]
+    R --> O["ordersStreamProvider"]
+    O --> F["filteredOrdersProvider<br/>filtr, hledání, řazení"]
+    F --> L["Seznam zakázek"]
+    O --> D["Detail zakázky"]
+    D -- "zápis" --> AC["orderActionsProvider"]
+    AC --> R
+```
+
+Detail čte ze stejného streamu jako seznam, takže se zápis v detailu hned
+projeví i v seznamu. Filtruje a řadí se v telefonu, na server se chodí jen
+pro hledání v archivu.
+
 ## Vrstvy
 
 ```
 presentation  obrazovky, widgety, Riverpod providery
      |  závisí na
-   domain     entity + rozhraní repository (čistý Dart, žádný Flutter)
+   domain     entity a pravidla (čistý Dart, žádný Flutter)
      ^  implementuje
     data      DTO, datové zdroje, implementace repository
 ```
 
-Pravidlo: **doména nezná nikoho**. `presentation` a `data` znají doménu, ale
-navzájem se nevidí. Prakticky to znamená, že výměna zdroje dat se nedotkne UI
-a naopak.
-
-### Doména (`features/orders/domain/`)
-
-| Typ | Role |
-|---|---|
-| `ServiceOrder` | servisní zakázka; `isOverdue()`, `mechanicInitials`, `matchesQuery()` |
-| `OrderStatus` | 7 stavů v pořadí kroků na dílně; `next`, `isClosed`, `apiValue` |
-| `Branch` | pobočka Praha / Brno / Zlín |
-| `OrderNote`, `WorkItem` | poznámky a úkony |
-| `OrderFilter` | kritéria seznamu + řazení, `apply()` je čistá funkce |
-| `ServiceOrderRepository` | rozhraní, které zná prezentační vrstva |
-
-`OrderStatus.apiValue` (`in_repair`, …) je stabilní klíč pro serializaci -
-české popisky se dají měnit bez dopadu na data.
-
-### Data (`features/orders/data/`)
+Doména nezná nikoho. Výměna zdroje dat se tak nedotkne obrazovek
+a pravidla jdou testovat bez Flutteru.
 
 ```
-ServiceOrderDataSource (rozhraní)
-    ├── MockServiceOrderDataSource      fáze 1 - JSON z assetu, mutace v paměti
-    └── RestServiceOrderDataSource      fáze 2 - HTTP proti DMS
-                    ↓
-ServiceOrderRepositoryImpl  mapuje DTO -> entity, drží cache a broadcast stream
+lib/src/
+  app/                 MaterialApp, router s kontrolou přihlášení, log
+  core/                theme, rozložení, hlášky chyb, log, společné widgety
+  features/
+    orders/            zakázky: seznam, detail, stavy, skener
+    prijem/            příjem vozidla, dezén pneu
+    fotodokumentace/   focení, prohlížení, dokumenty
+    vozidla/           hledání a karta vozidla
+    plan/              plánovač klempírny a kapacita dílen
+    material/          náhradní díly
+    ulozenky/          uskladněné pneumatiky
+    diagnostika/       protokoly diagnostiky BMW
+    akce/              marketingové akce a kampaně
+    reporty/           reporty pro vedoucí
+    zakaznik/          odkaz pro zákazníka
+    uzivatele/         záložka Admin: uživatelé a práva
+    monitoring/        monitoring a logy (admin)
+    settings/          nastavení v telefonu a na účtu
+    novinky/ pruvodce/ co je nového, video průvodce
+    auth/              přihlášení
 ```
 
-Repository publikuje `Stream<List<ServiceOrder>>`, protože stav dílny je sdílený
-mezi více lidmi. Dnes se do streamu emituje po lokální mutaci, později tam
-poteče polling nebo websocket - **prezentační vrstva se nemění**.
+## Přihlášení a práva
 
-### Prezentace (`features/orders/presentation/`)
-
-```
-serviceOrderDataSourceProvider   <- jediné místo, kde se vybírá zdroj dat
-        ↓
-serviceOrderRepositoryProvider
-        ↓
-ordersStreamProvider (StreamProvider)      orderActionsProvider (zápisy)
-        ↓                                          ↓
-filteredOrdersProvider  ← orderFilterProvider   updateStatus / addNote / setWorkItemDone
-        ↓
-OrdersListScreen                          orderByIdProvider → OrderDetailScreen
-```
-
-Detail čte ze stejného streamu jako seznam, takže posun stavu v detailu se
-okamžitě projeví v seznamu bez ručního refreshe.
-
-## Napojení reálného API (fáze 2)
-
-1. Přidat HTTP klienta (`dio`) a provider `apiClientProvider` s auth
-   interceptorem, který doplní token z Entra ID.
-2. Napsat `RestServiceOrderDataSource implements ServiceOrderDataSource` -
-   metody odpovídají endpointům:
-   - `GET  /orders` → `fetchOrders()`
-   - `GET  /orders/{id}` → `fetchOrder()`
-   - `PATCH /orders/{id}` → `updateStatus()`
-   - `POST /orders/{id}/notes` → `addNote()`
-   - `PATCH /orders/{id}/work-items/{workItemId}` → `setWorkItemDone()`
-3. Přepnout jeden řádek v `orders_providers.dart`:
-   ```dart
-   final serviceOrderDataSourceProvider = Provider<ServiceOrderDataSource>(
-     (ref) => RestServiceOrderDataSource(ref.watch(apiClientProvider)),
-   );
-   ```
-4. Pokud se liší tvar payloadu, upravit **jen** `ServiceOrderDto.fromJson`.
-5. Volitelně: `OrderFilter` poslat jako query parametry místo filtrování
-   v paměti (`apply()` zůstane pro offline režim).
-
-Nic z toho se nedotkne obrazovek ani widgetů.
-
-## Autentizace (fáze 2)
-
-`AuthRepository` už má tvar, který cílová implementace potřebuje:
-
-```dart
-final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => FirebaseAuthRepository(...),   // dnes PlaceholderAuthRepository()
-);
-```
-
-Plán:
-
-- Firebase Auth + `OAuthProvider('microsoft.com')` s tenantem RENOCAR
-  (stejný postup jako v projektu RenoCharge).
-- `local_auth` pro biometrické odemčení uloženého refresh tokenu; token
-  v `flutter_secure_storage` (Keychain / Keystore).
-- `isBiometricSignInAvailable()` už dnes řídí, jestli se biometrické tlačítko
-  vůbec zobrazí.
-- Auth guard je v `app/router.dart` v `redirect` - tam přibude i kontrola rolí
-  (skupiny z Entra ID → `EmployeeRole`).
+- `FirebaseAuthRepository`: Microsoft účet přes Firebase, povolený jen
+  firemní tenant. Token si Firebase obnovuje sám.
+- Přihlášení hlídá `redirect` v `app/router.dart`.
+- Práva posílá služba (`GET /me`). Aplikace podle nich schovává, co uživatel
+  nesmí, **rozhoduje ale vždy služba**.
+- `PlaceholderAuthRepository` slouží jen testům a vývoji.
 
 ## Adaptivní chrome
 
@@ -129,11 +144,11 @@ v `AppColors`.
 ## Testy
 
 ```
-test/domain/     filtrování, řazení, pravidla stavů        (čistý Dart)
-test/data/       mapování DTO, stream po mutaci, mock asset
-test/widget/     login → seznam → detail → posun stavu, light/dark, iOS/Android
-test/helpers/    FakeServiceOrderDataSource + builder zakázek
+test/domain, data, unit     pravidla, mapování odpovědí, zdroje dat
+test/widget, presentation   obrazovky, světlý i tmavý režim, iOS i Android
+test/prijem, fotodokumentace, log
+test/helpers                náhradní zdroje dat a ukázkové zakázky
 ```
 
-Widget testy nahrazují datový zdroj přes `ProviderScope.overrides`, takže běží
-bez assetů a bez latence.
+Widget testy nahrazují datový zdroj přes `ProviderScope.overrides`, takže
+běží bez sítě a bez služby.

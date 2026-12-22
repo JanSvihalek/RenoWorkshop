@@ -3,7 +3,9 @@
 Rozhraní mezi mobilní appkou a službou RenoWorkshop API (běží na RENDCAPP
 vedle RenoDesku). Přehled s diagramy - architektura, synchronizace, mapa
 endpointů - je v [`RenoWorkshopApi/docs/PREHLED.md`](https://github.com/JanSvihalek/RenoWorkshopApi/blob/main/docs/PREHLED.md);
-tady je přesný tvar požadavků a odpovědí. Klientskou stranu plní
+tady je přesný tvar požadavků a odpovědí základních tras. Novější trasy
+(plánovač, materiál, reporty, správa…) mají popis v mapě endpointů
+tamtéž a v hlavičkách souborů `src/routes/` služby. Klientskou stranu plní
 [`RestServiceOrderDataSource`](../lib/src/features/orders/data/datasources/rest_service_order_data_source.dart),
 ověřenou testy v `test/data/rest_service_order_data_source_test.dart` — server
 tedy stačí napsat proti tomuhle dokumentu a appka se na něj napojí beze změny.
@@ -162,14 +164,17 @@ Server ho musí ověřit knihovnou `firebase-admin` (projekt `renoworkshop`).
 Neověřovat ho jen naoko: appka je jen klient, skutečná kontrola patří sem.
 
 Z tokenu se čte `uid`, `email` a `name` — hodí se jako autor poznámek.
-Role zatím nejsou; až se namapují skupiny z Entra ID, přibude kontrola i tady.
+Práva drží databáze služby: role `admin` nebo `user` a u každého pořadače
+zápis, čtení, nebo nic. Aplikace si je čte přes `GET /me`.
 
 | Situace | Kód |
 |---|---|
 | chybí nebo neplatný token | `401` |
 | platný token, ale uživatel nemá právo | `403` |
+| příliš stará verze aplikace (`X-Klient-Verze`) | `426` `app_outdated` |
 
-Appka na obojí reaguje hláškou „Přihlášení vypršelo" a odhlášením.
+Na `401` appka ukáže „Přihlášení vypršelo", u `403` a `426` hlášku ze
+serveru.
 
 ## Formát
 
@@ -702,8 +707,7 @@ s hláškou, za kolik vteřin to zkusit. Když už přenos běží (pětiminutov
 
 ## Co ještě není vyřešené
 
-- **Sdílený stav dílny.** Dnes appka data načte a drží; když stav posune jiný
-  mechanik, ostatní to uvidí až po obnovení. Až to začne vadit, přidá se buď
-  krátký polling, nebo websocket.
+- **Změny od kolegů hned.** Seznam se obnovuje každou minutu, okamžité
+  doručení (websocket, notifikace) zatím není.
 - **Offline zápisy.** Posun stavu bez signálu se dnes ztratí. Až bude potřeba,
   přibude fronta v appce a `409` se bude řešit sloučením.
