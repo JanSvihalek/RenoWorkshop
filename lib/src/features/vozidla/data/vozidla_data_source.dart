@@ -88,6 +88,22 @@ abstract final class VozidlaJson {
                 )
                 .toList()
           : const [],
+      zJinychPoradacu: [
+        for (final z in json['otherOrders'] as List<dynamic>? ?? const [])
+          if (z is Map<String, dynamic>) _jinde(z),
+      ],
+      skrytychOtevrenych: (json['hiddenOpenOrders'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static ZakazkaJinde _jinde(Map<String, dynamic> json) {
+    String? nazev(Object? hodnota) =>
+        hodnota is Map<String, dynamic> ? _text(hodnota['label']) : null;
+    return ZakazkaJinde(
+      cislo: json['id'] as String? ?? '',
+      prijato: DateTime.tryParse(json['receivedAt'] as String? ?? ''),
+      pobocka: nazev(json['branch']),
+      poradac: nazev(json['folder']),
     );
   }
 

@@ -13,6 +13,7 @@ import '../../../orders/presentation/widgets/order_card.dart';
 import '../../../prijem/domain/entities/dezen.dart';
 import '../../../prijem/presentation/widgets/dezen_pneu.dart';
 import '../../../ulozenky/presentation/ulozenky_karta.dart';
+import '../../domain/entities/vozidlo.dart';
 import '../controllers/vozidla_providers.dart';
 import '../widgets/identifikace_vozidla_karta.dart';
 
@@ -92,17 +93,17 @@ class KartaVozidlaScreen extends ConsumerWidget {
                         naStred(UlozenkyPneuKarta(ulozenky: vozidlo.ulozenky)),
                       ],
                       const SizedBox(height: Insets.huge),
-                      naStred(
-                        SectionLabel('ZAKÁZKY (${vozidlo.zakazky.length})'),
-                      ),
-                      const SizedBox(height: Insets.sm),
-                      if (vozidlo.zakazky.isEmpty)
+                      if (vozidlo.pocetZakazek == 0)
                         naStred(
                           const _Prazdne(
                             'Vůz u nás zatím nemá žádnou zakázku.',
                           ),
-                        )
-                      else
+                        ),
+                      if (vozidlo.zakazky.isNotEmpty) ...[
+                        naStred(
+                          SectionLabel('ZAKÁZKY (${vozidlo.zakazky.length})'),
+                        ),
+                        const SizedBox(height: Insets.sm),
                         for (final zakazka in vozidlo.zakazky) ...[
                           naStred(
                             OrderCard(
@@ -115,6 +116,11 @@ class KartaVozidlaScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: Insets.md),
                         ],
+                        const SizedBox(height: Insets.md),
+                      ],
+                      if (vozidlo.zJinychPoradacu.isNotEmpty ||
+                          vozidlo.skrytychOtevrenych > 0)
+                        naStred(_ZJinychPoradacu(vozidlo: vozidlo)),
                     ],
                   ),
                 );
@@ -169,6 +175,117 @@ class _Hlavicka extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Zakázky z pořadačů, ke kterým uživatel nemá právo: ukončené jako
+/// přehled bez otevření, o otevřených jen že nějaké jsou.
+class _ZJinychPoradacu extends StatelessWidget {
+  const _ZJinychPoradacu({required this.vozidlo});
+
+  final KartaVozidla vozidlo;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final zakazky = vozidlo.zJinychPoradacu;
+    final tlumene = AppTextStyles.metaSmall.copyWith(color: palette.muted);
+
+    return Column(
+      key: const Key('vozidlo-jine-poradace'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (zakazky.isNotEmpty) ...[
+          SectionLabel('Z JINÝCH POŘADAČŮ (${zakazky.length})'),
+          const SizedBox(height: Insets.sm),
+          DetailCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ukončené zakázky, jen přehled. K jejich pořadači nemáte '
+                  'přístup, proto nejdou otevřít.',
+                  style: tlumene,
+                ),
+                for (final z in zakazky) ...[
+                  const SizedBox(height: Insets.base),
+                  Divider(height: 1, color: palette.hairline),
+                  const SizedBox(height: Insets.base),
+                  _RadekJinde(zakazka: z),
+                ],
+              ],
+            ),
+          ),
+        ],
+        if (vozidlo.skrytychOtevrenych > 0) ...[
+          if (zakazky.isNotEmpty) const SizedBox(height: Insets.md),
+          DetailCard(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: palette.muted,
+                ),
+                const SizedBox(width: Insets.sm),
+                Expanded(
+                  child: Text(
+                    _skryte(vozidlo.skrytychOtevrenych),
+                    style: AppTextStyles.cardBody.copyWith(color: palette.text),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  static String _skryte(int pocet) => switch (pocet) {
+    1 =>
+      'Vůz má otevřenou zakázku v pořadači, ke kterému nemáte '
+          'přístup.',
+    >= 2 && <= 4 =>
+      'Vůz má $pocet otevřené zakázky v pořadačích, ke kterým '
+          'nemáte přístup.',
+    _ =>
+      'Vůz má $pocet otevřených zakázek v pořadačích, ke kterým '
+          'nemáte přístup.',
+  };
+}
+
+class _RadekJinde extends StatelessWidget {
+  const _RadekJinde({required this.zakazka});
+
+  final ZakazkaJinde zakazka;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final kde = [
+      if (zakazka.prijato case final prijato?) AppDateFormat.date(prijato),
+      zakazka.pobocka,
+      zakazka.poradac,
+    ].nonNulls.join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          zakazka.cislo,
+          style: AppTextStyles.orderNumber.copyWith(color: palette.text),
+        ),
+        if (kde.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            kde,
+            style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
+          ),
+        ],
+      ],
     );
   }
 }

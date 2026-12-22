@@ -48,7 +48,7 @@ class IdentifikaceVozidlaKarta extends StatelessWidget {
               const SizedBox(width: Insets.md),
               Expanded(
                 child: Text(
-                  'Nalezeno vozidlo · ${_zakazek(vozidlo.zakazky.length)}',
+                  'Nalezeno vozidlo · ${_zakazek(vozidlo.pocetZakazek)}',
                   style: AppTextStyles.cardBody.copyWith(
                     color: palette.text,
                     fontWeight: FontWeight.w600,

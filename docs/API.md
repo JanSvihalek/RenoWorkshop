@@ -480,14 +480,27 @@ Karta vozidla. `id` je `cislo_subjektu` z Heliosu, neexistující vrací `404`.
     "email": "info@stavbynovak.cz"
   },
   "contact": { "id": 7, "name": "Petr Řidič", "phone": "+420 603 000 111", "email": null },
-  "orders": [ ]
+  "orders": [ ],
+  "otherOrders": [
+    {
+      "id": "Z1212507001",
+      "receivedAt": "2025-03-01T08:00:00",
+      "branch": { "code": "2", "label": "Čestlice" },
+      "folder": { "code": "10026", "label": "BMW CLI" }
+    }
+  ],
+  "hiddenOpenOrders": 1
 }
 ```
 
 - `owner` je **dnešní** majitel vozu. Každá zakázka v `orders` si nese svého
   tehdejšího zákazníka (`customerName`) - po prodeji vozu se rozejdou.
-- `orders` jsou **všechny** zakázky vozu, rozdělané i ukončené, od nejnovější,
-  ve stejném tvaru jako `GET /orders`. Rozliší je `isActive`.
+- `orders` jsou zakázky vozu z pořadačů, ke kterým má uživatel právo,
+  rozdělané i ukončené, od nejnovější, ve stejném tvaru jako `GET /orders`.
+  Rozliší je `isActive`.
+- `otherOrders` jsou **ukončené** zakázky z ostatních pořadačů - jen přehled,
+  detail k nim vrací `403`. `branch` i `folder` mohou být `null`.
+  `hiddenOpenOrders` je počet otevřených zakázek tamtéž, nic dalšího se o nich neposílá.
 - `owner` i `contact` mohou být `null`. Domácí adresa kontaktní osoby se
   neposílá, i když ji server má.
 - `soldAt` je `prodej_datum` vozidla z Heliosu, ne rok výroby - ten Helios

@@ -18,6 +18,7 @@ import 'package:renoworkshop/src/features/prijem/presentation/screens/prijem_zak
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
+import 'package:renoworkshop/src/features/vozidla/data/vozidla_data_source.dart';
 import 'package:renoworkshop/src/features/vozidla/domain/entities/vozidlo.dart';
 import 'package:renoworkshop/src/features/vozidla/presentation/screens/karta_vozidla_screen.dart';
 import 'package:renoworkshop/src/features/vozidla/presentation/widgets/identifikace_vozidla_karta.dart';
@@ -270,6 +271,77 @@ void main() {
       expect(find.text('ZAKÁZKY (2)'), findsOneWidget);
     },
   );
+
+  group('zakázky z pořadačů bez práva', () {
+    const poradace = Key('vozidlo-jine-poradace');
+
+    Future<void> otevriKartu(
+      WidgetTester tester,
+      Map<String, dynamic> navic,
+    ) async {
+      await spust(
+        tester,
+        vozidla: [
+          VozidlaJson.karta({
+            'id': 51234,
+            'licensePlate': '2BK 9485',
+            'model': 'BMW 320d Touring',
+            'orders': <dynamic>[],
+            ...navic,
+          }),
+        ],
+      );
+      await napis(tester, '2BK');
+      await dojedKVozu(tester);
+      await klepni(tester, radekVozu);
+    }
+
+    testWidgets('ukončené jako přehled bez otevření, o otevřených počet', (
+      tester,
+    ) async {
+      await otevriKartu(tester, {
+        'otherOrders': [
+          {
+            'id': 'ZK-25-0100',
+            'receivedAt': '2025-03-01T08:00:00',
+            'branch': {'code': '2', 'label': 'Čestlice'},
+            'folder': {'code': '20', 'label': 'BMW CLI'},
+          },
+          {'id': 'ZK-24-0007'},
+        ],
+        'hiddenOpenOrders': 2,
+      });
+
+      // Sedí s počtem ve výsledcích hledání.
+      expect(find.text('Nalezeno vozidlo · 4 zakázky'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Vůz má 2 otevřené zakázky v pořadačích'),
+        300,
+        scrollable: seznamKarty(),
+      );
+      expect(find.text('Z JINÝCH POŘADAČŮ (2)'), findsOneWidget);
+      expect(find.textContaining('Čestlice · BMW CLI'), findsOneWidget);
+      expect(find.text('ZK-24-0007'), findsOneWidget);
+      expect(find.textContaining('zatím nemá žádnou zakázku'), findsNothing);
+
+      await tester.tap(find.text('ZK-25-0100'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OrderDetailScreen), findsNothing);
+    });
+
+    testWidgets('starší služba nic navíc neposílá: vůz bez zakázek', (
+      tester,
+    ) async {
+      await otevriKartu(tester, const {});
+
+      await tester.scrollUntilVisible(
+        find.text('Vůz u nás zatím nemá žádnou zakázku.'),
+        300,
+        scrollable: seznamKarty(),
+      );
+      expect(find.byKey(poradace), findsNothing);
+    });
+  });
 
   testWidgets('ukončená zakázka z karty vozidla se otevře', (tester) async {
     await spust(tester);

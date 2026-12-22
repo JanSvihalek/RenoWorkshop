@@ -26,8 +26,8 @@ class NalezeneVozidlo {
   final int pocetZakazek;
 }
 
-/// Karta vozidla: údaje vozu, dnešní majitel, kontaktní osoba a všechny
-/// jeho zakázky napříč lety.
+/// Karta vozidla: údaje vozu, dnešní majitel, kontaktní osoba a jeho
+/// zakázky napříč lety.
 class KartaVozidla {
   const KartaVozidla({
     required this.id,
@@ -46,6 +46,8 @@ class KartaVozidla {
     this.majitel,
     this.kontakt,
     this.zakazky = const [],
+    this.zJinychPoradacu = const [],
+    this.skrytychOtevrenych = 0,
   });
 
   final int id;
@@ -80,8 +82,34 @@ class KartaVozidla {
   /// Komu se volá. U firemního vozu řidič, ne účtárna.
   final KontaktVozidla? kontakt;
 
-  /// Rozdělané i ukončené, od nejnovější.
+  /// Rozdělané i ukončené z pořadačů, ke kterým má uživatel právo, od
+  /// nejnovější.
   final List<ServiceOrder> zakazky;
+
+  /// Ukončené z ostatních pořadačů - jen přehled, otevřít nejdou.
+  final List<ZakazkaJinde> zJinychPoradacu;
+
+  /// Kolik otevřených zakázek je v pořadačích bez práva.
+  final int skrytychOtevrenych;
+
+  int get pocetZakazek =>
+      zakazky.length + zJinychPoradacu.length + skrytychOtevrenych;
+}
+
+/// Ukončená zakázka vozu z pořadače, ke kterému uživatel nemá právo - třeba
+/// z jiné pobočky. Víc než tohle služba neposílá.
+class ZakazkaJinde {
+  const ZakazkaJinde({
+    required this.cislo,
+    this.prijato,
+    this.pobocka,
+    this.poradac,
+  });
+
+  final String cislo;
+  final DateTime? prijato;
+  final String? pobocka;
+  final String? poradac;
 }
 
 class MajitelVozidla {
