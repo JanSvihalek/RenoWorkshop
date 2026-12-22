@@ -420,14 +420,18 @@ void main() {
       expect(zachyceno.headers['X-Klient'], 'aplikace');
       // Verze se ještě nenačetla - hlavička chybí, požadavek jde dál.
       expect(zachyceno.headers.containsKey('X-Klient-Verze'), isFalse);
+      expect(zachyceno.headers.containsKey('X-Zarizeni'), isFalse);
 
       await RestServiceOrderDataSource(
         baseUrl: Uri.parse('https://rendcapp.renocar.local/renoworkshop/api/'),
         tokenProvider: () async => 'testovaci-token',
         client: client,
         verze: () => '2.4.14 (1)',
+        zarizeni: () => (klic: 'abc', popis: 'iPad, iOS 18.1'),
       ).fetchOrders();
       expect(zachyceno.headers['X-Klient-Verze'], '2.4.14 (1)');
+      expect(zachyceno.headers['X-Zarizeni'], 'abc');
+      expect(zachyceno.headers['X-Zarizeni-Popis'], 'iPad, iOS 18.1');
     });
 
     test('úkony plánu: adresy, tělo zápisu a typy do nabídky', () async {

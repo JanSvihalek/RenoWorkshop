@@ -40,6 +40,8 @@ import '../../../zakaznik/odkaz_zakaznika.dart';
 import '../../../pruvodce/data/pruvodce_data_source.dart';
 import '../../../uzivatele/data/uzivatele_data_source.dart';
 import '../../../uzivatele/domain/uzivatele.dart';
+import '../../../zarizeni/data/zarizeni_data_source.dart';
+import '../../../zarizeni/domain/zarizeni.dart';
 import '../dtos/service_order_dto.dart';
 import 'service_order_data_source.dart';
 import '../../../../core/chyby/zobrazeni_chyby.dart';
@@ -66,6 +68,7 @@ class RestServiceOrderDataSource
         KampaneDataSource,
         PlanDataSource,
         UzivateleDataSource,
+        ZarizeniDataSource,
         MonitoringDataSource,
         ReportyDataSource,
         LogyDataSource,
@@ -81,12 +84,14 @@ class RestServiceOrderDataSource
     void Function(String nazev, String detail)? onChyba,
     void Function(String zprava)? onPrihlaseniVyprselo,
     String? Function()? verze,
+    ({String klic, String popis})? Function()? zarizeni,
   }) : _baseUrl = baseUrl,
        _tokenProvider = tokenProvider,
        _client = client ?? http.Client(),
        _onChyba = onChyba,
        _onPrihlaseniVyprselo = onPrihlaseniVyprselo,
-       _verze = verze;
+       _verze = verze,
+       _zarizeni = zarizeni;
 
   final Uri _baseUrl;
   final Future<String?> Function() _tokenProvider;
@@ -101,6 +106,10 @@ class RestServiceOrderDataSource
 
   /// Verze aplikace do logů služby - načítá se až po startu, proto funkce.
   final String? Function()? _verze;
+
+  /// Klíč a popis zařízení (core/zarizeni) - služba podle něj zařízení
+  /// pozná a zablokované nepustí.
+  final ({String klic, String popis})? Function()? _zarizeni;
 
   /// Chyby při odesílání logu se nehlásí do logu - jinak by bez sítě
   /// každý pokus přidal další záznam.
@@ -839,6 +848,25 @@ class RestServiceOrderDataSource
   }
 
   @override
+  Future<PrehledZarizeni> nactiZarizeni() async {
+    final data = await _send('GET', 'devices');
+    if (data == null) {
+      throw const ServiceOrderException('Seznam zařízení se nenačetl.');
+    }
+    return PrehledZarizeni.fromJson(_asMap(data));
+  }
+
+  @override
+  Future<void> nastavStavZarizeni(int id, StavZarizeni stav) async {
+    await _send('PATCH', 'devices/$id', body: {'status': stav.kod});
+  }
+
+  @override
+  Future<void> pojmenujZarizeni(int id, String? nazev) async {
+    await _send('PATCH', 'devices/$id', body: {'name': nazev});
+  }
+
+  @override
   Future<List<Novinka>> nactiNovinky() async {
     final data = await _send('GET', 'news');
     final polozky = data == null ? null : _asMap(data)['items'];
@@ -1138,6 +1166,10 @@ class RestServiceOrderDataSource
       ..headers['X-Klient'] = 'aplikace';
     if (_verze?.call() case final verze?) {
       request.headers['X-Klient-Verze'] = verze;
+    }
+    if (_zarizeni?.call() case (:final klic, :final popis)) {
+      request.headers['X-Zarizeni'] = klic;
+      request.headers['X-Zarizeni-Popis'] = popis;
     }
 
     final token = await _tokenProvider();

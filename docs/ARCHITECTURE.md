@@ -24,7 +24,8 @@ flowchart LR
 - Aplikace **nikdy nemluví s Heliosem, databází ani sdílenou složkou
   přímo**, všechno jde přes API.
 - Adresa API se zadává při buildu (`API_BASE_URL`, viz [API.md](API.md)).
-- Každý požadavek nese token a hlavičky `X-Klient` a `X-Klient-Verze`.
+- Každý požadavek nese token a hlavičky `X-Klient`, `X-Klient-Verze`
+  a `X-Zarizeni`.
   Příliš starou verzi služba odmítne (`426`) a aplikace ukáže výzvu
   k aktualizaci.
 

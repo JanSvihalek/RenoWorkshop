@@ -31,6 +31,7 @@ import '../../../material/data/material_data_source.dart';
 import '../../../material/domain/material_zakazky.dart';
 import '../../../uzivatele/data/uzivatele_data_source.dart';
 import '../../../uzivatele/domain/uzivatele.dart';
+import '../../../zarizeni/data/zarizeni_data_source.dart';
 import '../../domain/entities/dilensky_stav.dart';
 import '../../domain/entities/zpracovatel.dart';
 import '../../domain/entities/branch.dart';
@@ -48,7 +49,7 @@ import 'service_order_data_source.dart';
 /// Simuluje latenci sítě, aby UI muselo počítat s loading stavem stejně
 /// jako u reálného API.
 class MockServiceOrderDataSource
-    with KapacitaVPameti
+    with KapacitaVPameti, ZarizeniVPameti
     implements
         ServiceOrderDataSource,
         VozidlaDataSource,

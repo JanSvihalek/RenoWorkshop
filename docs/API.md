@@ -171,6 +171,7 @@ zápis, čtení, nebo nic. Aplikace si je čte přes `GET /me`.
 |---|---|
 | chybí nebo neplatný token | `401` |
 | přihlášení starší než 14 dní (`auth_time` v tokenu) | `401` `login_expired` |
+| zablokované nebo nepovolené zařízení (hlavička `X-Zarizeni`) | `401` `login_expired` |
 | platný token, ale uživatel nemá právo | `403` |
 | příliš stará verze aplikace (`X-Klient-Verze`) | `426` `app_outdated` |
 

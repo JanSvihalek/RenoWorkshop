@@ -5,10 +5,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../monitoring/presentation/logy_screen.dart';
 import '../../monitoring/presentation/monitoring_screen.dart';
+import '../../zarizeni/presentation/zarizeni_screen.dart';
 import 'uzivatele_screen.dart';
 
-/// Admin (jen admin) - záložky Uživatelé a práva, Monitoring a Logy, stejně
-/// jako Admin na webu.
+/// Admin (jen admin) - záložky Uživatelé a práva, Monitoring, Logy
+/// a Zařízení, stejně jako Admin na webu.
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key, this.jakoZalozka = false});
 
@@ -20,7 +21,7 @@ class AdminScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         backgroundColor: palette.background,
         appBar: AppBar(
@@ -45,6 +46,7 @@ class AdminScreen extends StatelessWidget {
               Tab(key: Key('admin-uzivatele'), text: 'Uživatelé a práva'),
               Tab(key: Key('admin-monitoring'), text: 'Monitoring'),
               Tab(key: Key('admin-logy'), text: 'Logy'),
+              Tab(key: Key('admin-zarizeni'), text: 'Zařízení'),
             ],
           ),
         ),
@@ -55,6 +57,7 @@ class AdminScreen extends StatelessWidget {
             UzivateleScreen(vnorena: true),
             MonitoringScreen(),
             LogyScreen(),
+            ZarizeniScreen(),
           ],
         ),
       ),

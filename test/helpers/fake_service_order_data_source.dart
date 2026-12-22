@@ -15,6 +15,7 @@ import 'package:renoworkshop/src/features/diagnostika/data/diagnostika_data_sour
 import 'package:renoworkshop/src/features/diagnostika/domain/diagnostika.dart';
 import 'package:renoworkshop/src/features/uzivatele/data/uzivatele_data_source.dart';
 import 'package:renoworkshop/src/features/uzivatele/domain/uzivatele.dart';
+import 'package:renoworkshop/src/features/zarizeni/data/zarizeni_data_source.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/moje_prava.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/plan_klempirny.dart';
 import 'package:renoworkshop/src/features/plan/data/kapacita_v_pameti.dart';
@@ -47,7 +48,7 @@ import 'package:renoworkshop/src/features/vozidla/domain/entities/vozidlo.dart';
 
 /// In-memory zdroj dat pro testy - bez assetů a bez latence.
 class FakeServiceOrderDataSource
-    with KapacitaVPameti
+    with KapacitaVPameti, ZarizeniVPameti
     implements
         ServiceOrderDataSource,
         NastaveniUctuDataSource,

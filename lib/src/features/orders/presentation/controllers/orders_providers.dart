@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/zarizeni/klic_zarizeni.dart';
 import '../../data/datasources/mock_service_order_data_source.dart';
 import '../../data/datasources/rest_service_order_data_source.dart';
 import '../../data/datasources/service_order_data_source.dart';
@@ -38,6 +39,10 @@ final pouzivaApiProvider = Provider<bool>(
       !ref.watch(nastaveniProvider.select((n) => n.ukazkovaData)),
 );
 
+/// Klíč tohohle zařízení (core/zarizeni). Doplní ho `main` z úložiště
+/// telefonu; v testech a bez úložiště `null`.
+final klicZarizeniProvider = Provider<String?>((ref) => null);
+
 /// Zdroj dat: ukázková data z mock JSONu, nebo reálné API.
 /// Jediné místo, kde se to rozhoduje - zbytek appky rozdíl nepozná.
 /// Po přepnutí v nastavení se zdroj vymění a všechno, co z něj čte,
@@ -58,6 +63,10 @@ final Provider<ServiceOrderDataSource> serviceOrderDataSourceProvider =
           ref.read(authControllerProvider.notifier).prihlaseniVyprselo(zprava),
         ),
         verze: () => ref.read(verzeAplikaceProvider).valueOrNull,
+        zarizeni: () => switch (ref.read(klicZarizeniProvider)) {
+          final klic? => (klic: klic, popis: popisTohotoZarizeni()),
+          null => null,
+        },
       );
       ref.onDispose(dataSource.dispose);
       return dataSource;
