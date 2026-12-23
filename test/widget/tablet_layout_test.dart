@@ -226,6 +226,9 @@ void main() {
       tester.getSize(find.byKey(const Key('hlavicka-v-radku'))).height,
       56,
     );
+    // Přepínač aplikací jen v liště vlevo, ne podruhé u nadpisu.
+    expect(find.byKey(const Key('nav-aplikace')), findsOneWidget);
+    expect(find.byKey(const Key('prepinac-aplikaci')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -269,6 +272,9 @@ void main() {
     // Hlavička 56 px v jednom řádku, filtry pod ní - dohromady do 105 px.
     final hlavicka = find.byKey(const Key('hlavicka-v-radku'));
     expect(tester.getSize(hlavicka).height, 56);
+    // Úzká lišta Aplikace nemá, přepínač proto zůstává v hlavičce.
+    expect(find.byKey(const Key('nav-aplikace')), findsNothing);
+    expect(find.byKey(const Key('prepinac-aplikaci')), findsOneWidget);
     expect(tester.getTopLeft(find.byType(OrderCard).first).dy, lessThan(125));
     // Pruh marketingových akcí nahradil čip v liště (akce_test.dart).
     expect(find.byKey(const Key('akce-pruh')), findsNothing);

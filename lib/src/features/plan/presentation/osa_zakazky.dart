@@ -1431,6 +1431,8 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
       onEnter: (_) => setState(() => _mys = true),
       onExit: (_) => setState(() => _mys = false),
       child: Stack(
+        // Přes celou výšku řádku - text na střed a klepnout jde kamkoli.
+        fit: StackFit.expand,
         children: [
           Padding(
             padding: EdgeInsets.only(

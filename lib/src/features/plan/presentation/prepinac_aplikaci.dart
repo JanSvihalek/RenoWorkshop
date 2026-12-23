@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/router.dart' show AppRoutes;
 import '../../../core/layout/rozlozeni.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -14,7 +15,19 @@ import 'plan_screen.dart' show cestaPlanovace;
 /// klempírny - plánovač je obrazovka appky, přihlášení se neopakuje. Na
 /// telefonu mřížka v hlavičce zakázek ([PrepinacAplikaci]), na tabletu
 /// položka Aplikace v boční navigaci.
-Future<void> zobrazPrepinacAplikaci(BuildContext context, WidgetRef ref) {
+///
+/// [vPlanovaci] - otevřený z plánovače: „Jste zde“ je u plánu a Zakázky
+/// vedou zpátky na seznam.
+Future<void> zobrazPrepinacAplikaci(
+  BuildContext context,
+  WidgetRef ref, {
+  bool vPlanovaci = false,
+}) {
+  void otevriZakazky(BuildContext panel) {
+    Navigator.of(panel).pop();
+    context.go(AppRoutes.orders);
+  }
+
   void otevriPlanovac(BuildContext panel) {
     Navigator.of(panel).pop();
     context.push(cestaPlanovace);
@@ -79,12 +92,14 @@ Future<void> zobrazPrepinacAplikaci(BuildContext context, WidgetRef ref) {
                         ),
                       ),
                     ),
-                    const _Dlazdice(
+                    _Dlazdice(
+                      key: const Key('aplikace-zakazky'),
                       ikona: Icons.build_rounded,
                       nazev: 'Zakázky',
                       popis:
                           'Zakázky na dílně - stavy, fotky, dokumenty, obálky',
-                      aktualni: true,
+                      aktualni: !vPlanovaci,
+                      onTap: vPlanovaci ? () => otevriZakazky(panel) : null,
                     ),
                     if (planovac) ...[
                       const SizedBox(height: Insets.xs),
@@ -94,7 +109,8 @@ Future<void> zobrazPrepinacAplikaci(BuildContext context, WidgetRef ref) {
                         nazev: 'Plán klempírny',
                         popis:
                             'Plánování klempírny a lakovny a průběh na dílně',
-                        onTap: () => otevriPlanovac(panel),
+                        aktualni: vPlanovaci,
+                        onTap: vPlanovaci ? null : () => otevriPlanovac(panel),
                       ),
                     ],
                   ],

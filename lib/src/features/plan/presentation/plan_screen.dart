@@ -28,14 +28,19 @@ import 'plan_karta.dart';
 import 'plan_providers.dart';
 import '../../../core/chyby/zobrazeni_chyby.dart';
 import '../../../core/widgets/hlaska_chyby.dart';
+import '../../../core/widgets/menu_uzivatele.dart';
+import '../../../core/widgets/workshop_side_nav.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
+import 'prepinac_aplikaci.dart';
 
 part 'osa_zakazky.dart';
+part 'plan_tabletu.dart';
 
 const _dnyTydne = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 
 /// Plánovač na telefonu (návrh 15. 12. 2026): na výšku pod 600 px šířky,
-/// na šířku nízká obrazovka ([RozlozeniContext.jeTelefonNaSirku]). Tablet
-/// a web se nemění.
+/// na šířku nízká obrazovka ([RozlozeniContext.jeTelefonNaSirku]). Tablet má
+/// rozložení jako web ([_PlanTabletu]).
 enum _Telefon { ne, naVysku, naSirku }
 
 _Telefon _telefon(BuildContext context) => context.jeTelefonNaSirku
@@ -63,11 +68,13 @@ class PlanScreen extends ConsumerWidget {
     required this.onBack,
     required this.onOpenOrder,
     required this.onOpenSettings,
+    required this.onOpenReporty,
   });
 
   final VoidCallback onBack;
   final ValueChanged<String> onOpenOrder;
   final VoidCallback onOpenSettings;
+  final VoidCallback onOpenReporty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,6 +83,43 @@ class PlanScreen extends ConsumerWidget {
     final zacatek = ref.watch(planZacatekProvider);
     final tydnu = ref.watch(planTydnuProvider);
     final dny = dnyOsy(zacatek, tydnu);
+
+    // Stav načtení místo mřížky - stejný na telefonu i tabletu.
+    Widget obsah(Widget Function(PrehledPlanu prehled) data) =>
+        !ref.watch(vidiPlanovacProvider)
+        ? const _Chyba(
+            key: Key('plan-bez-pristupu'),
+            text:
+                'Plánovač vám není přístupný.\n'
+                'Přístup k plánovači klempírny vám nastaví admin.',
+          )
+        : prehled.when(
+            skipLoadingOnReload: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (chyba, _) => _Chyba(
+              text: chyba is ServiceOrderException
+                  ? chyba.message
+                  : 'Plán se nepodařilo načíst.',
+              zobrazeni: zobrazeniChyby(chyba),
+              onZnovu: () => ref.invalidate(planKlempirnyProvider),
+            ),
+            data: data,
+          );
+
+    if (_telefon(context) == _Telefon.ne) {
+      return Scaffold(
+        backgroundColor: palette.background,
+        body: _PlanTabletu(
+          prehled: prehled.valueOrNull,
+          dny: dny,
+          obsah: obsah,
+          onBack: onBack,
+          onOpenOrder: onOpenOrder,
+          onOpenSettings: onOpenSettings,
+          onOpenReporty: onOpenReporty,
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -92,30 +136,9 @@ class PlanScreen extends ConsumerWidget {
               onOpenSettings: onOpenSettings,
             ),
             Expanded(
-              child: !ref.watch(vidiPlanovacProvider)
-                  ? const _Chyba(
-                      key: Key('plan-bez-pristupu'),
-                      text:
-                          'Plánovač vám není přístupný.\n'
-                          'Přístup k plánovači klempírny vám nastaví admin.',
-                    )
-                  : prehled.when(
-                      skipLoadingOnReload: true,
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (chyba, _) => _Chyba(
-                        text: chyba is ServiceOrderException
-                            ? chyba.message
-                            : 'Plán se nepodařilo načíst.',
-                        zobrazeni: zobrazeniChyby(chyba),
-                        onZnovu: () => ref.invalidate(planKlempirnyProvider),
-                      ),
-                      data: (p) => _Obsah(
-                        prehled: p,
-                        dny: dny,
-                        onOpenOrder: onOpenOrder,
-                      ),
-                    ),
+              child: obsah(
+                (p) => _Obsah(prehled: p, dny: dny, onOpenOrder: onOpenOrder),
+              ),
             ),
           ],
         ),
@@ -124,7 +147,40 @@ class PlanScreen extends ConsumerWidget {
   }
 }
 
-/// Nadpis, pobočka, týden / 14 dní a posun po týdnech.
+/// Posun zobrazeného období o celé týdny.
+void _posunPlan(WidgetRef ref, int tydny) {
+  final z = ref.read(planZacatekProvider);
+  ref.read(planZacatekProvider.notifier).state = DateTime(
+    z.year,
+    z.month,
+    z.day + tydny * 7,
+  );
+}
+
+/// Na dnešní týden.
+void _naDnesek(WidgetRef ref) => ref.read(planZacatekProvider.notifier).state =
+    pondeli(ref.read(dnesProvider));
+
+/// Kapacita dílen pobočky - otevírá ji jen mistr a vedoucí.
+void _otevriKapacitu(
+  BuildContext context,
+  String pobocka,
+  List<PobockaPlanu>? pobocky,
+) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => KapacitaScreen(
+      pobocka: pobocka,
+      nazev:
+          pobocky?.where((p) => p.kod == pobocka).firstOrNull?.nazev ?? pobocka,
+    ),
+  ),
+);
+
+void _otevriAdmin(BuildContext context) => Navigator.of(
+  context,
+).push(MaterialPageRoute<void>(builder: (_) => const AdminScreen()));
+
+/// Hlavička na telefonu: nadpis, pobočka, týden / 14 dní a posun.
 class _Ovladani extends ConsumerWidget {
   const _Ovladani({
     required this.dny,
@@ -144,181 +200,19 @@ class _Ovladani extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
-    final tydnu = ref.watch(planTydnuProvider);
     final pobocka = vybranaPobocka(ref, pobocky);
-    void posun(int tydny) {
-      final z = ref.read(planZacatekProvider);
-      ref.read(planZacatekProvider.notifier).state = DateTime(
-        z.year,
-        z.month,
-        z.day + tydny * 7,
-      );
-    }
-
-    final telefon = _telefon(context);
-    if (telefon != _Telefon.ne) {
-      return _OvladaniTelefonu(
-        naSirku: telefon == _Telefon.naSirku,
-        dny: dny,
-        pobocky: pobocky,
-        pobocka: pobocka,
-        polozky: [
-          for (final p in polozky)
-            if (pobocka == null || p.pobockaKod == pobocka) p,
-        ],
-        onBack: onBack,
-        onOpenSettings: onOpenSettings,
-        onPosun: posun,
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Insets.xl,
-        Insets.lg,
-        Insets.xl,
-        Insets.base,
-      ),
-      decoration: BoxDecoration(
-        color: palette.card,
-        border: Border(bottom: BorderSide(color: palette.hairline)),
-      ),
-      child: Wrap(
-        spacing: Insets.lg,
-        runSpacing: Insets.md,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                key: const Key('plan-zpet-do-zakazek'),
-                tooltip: 'Zpět',
-                onPressed: onBack,
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: Insets.xs),
-              Flexible(child: _Nadpis(palette: palette)),
-              IconButton(
-                key: const Key('plan-nastaveni'),
-                tooltip: 'Nastavení',
-                onPressed: onOpenSettings,
-                icon: const Icon(Icons.settings_outlined),
-              ),
-              // Kapacitu dílen upravuje jen mistr a vedoucí, nastavuje admin.
-              if (pobocka != null && ref.watch(smiKapacituProvider(pobocka)))
-                IconButton(
-                  key: const Key('plan-kapacita'),
-                  tooltip: 'Kapacita dílen',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => KapacitaScreen(
-                        pobocka: pobocka,
-                        nazev:
-                            pobocky
-                                ?.where((p) => p.kod == pobocka)
-                                .firstOrNull
-                                ?.nazev ??
-                            pobocka,
-                      ),
-                    ),
-                  ),
-                  icon: const Icon(Icons.groups_outlined),
-                ),
-              // Admin jako v portálu plánu na webu - jen pro admina.
-              if (ref.watch(mojePravaProvider).valueOrNull?.jeAdmin ?? false)
-                IconButton(
-                  key: const Key('plan-admin'),
-                  tooltip: 'Admin',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AdminScreen(),
-                    ),
-                  ),
-                  icon: const Icon(Icons.admin_panel_settings),
-                ),
-            ],
-          ),
-          if (pobocky case final nabidka? when nabidka.length > 1)
-            Wrap(
-              spacing: Insets.sm,
-              children: [
-                for (final p in nabidka)
-                  ChoiceChip(
-                    key: Key('plan-pobocka-${p.kod}'),
-                    label: Text(p.nazev),
-                    selected: p.kod == pobocka,
-                    onSelected: (_) =>
-                        ref.read(planPobockaProvider.notifier).state = p.kod,
-                  ),
-              ],
-            ),
-          Wrap(
-            spacing: Insets.sm,
-            runSpacing: Insets.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SegmentedButton<int>(
-                key: const Key('plan-rozsah'),
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 1, label: Text('Týden')),
-                  ButtonSegment(value: 2, label: Text('14 dní')),
-                ],
-                selected: {tydnu},
-                onSelectionChanged: (v) =>
-                    ref.read(planTydnuProvider.notifier).state = v.first,
-              ),
-              _PrepinacHustoty(hustota: aktualniHustota(context, ref)),
-              OutlinedButton(
-                key: const Key('plan-dnes'),
-                onPressed: () => ref.read(planZacatekProvider.notifier).state =
-                    pondeli(ref.read(dnesProvider)),
-                child: const Text('Dnes'),
-              ),
-              // Šipky s obdobím drží pohromadě - na telefonu se zalamuje
-              // celý blok, ne šipka zvlášť.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton.outlined(
-                    key: const Key('plan-zpet'),
-                    tooltip: 'Předchozí',
-                    onPressed: () => posun(-tydnu),
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  // Na úzkém telefonu se raději zkrátí, než aby přeteklo.
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Insets.sm,
-                      ),
-                      child: Text(
-                        obdobiPlanu(dny.first, dny.last),
-                        key: const Key('plan-obdobi-text'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.cardBody.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: palette.text,
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton.outlined(
-                    key: const Key('plan-dal'),
-                    tooltip: 'Další',
-                    onPressed: () => posun(tydnu),
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
+    return _OvladaniTelefonu(
+      naSirku: _telefon(context) == _Telefon.naSirku,
+      dny: dny,
+      pobocky: pobocky,
+      pobocka: pobocka,
+      polozky: [
+        for (final p in polozky)
+          if (pobocka == null || p.pobockaKod == pobocka) p,
+      ],
+      onBack: onBack,
+      onOpenSettings: onOpenSettings,
+      onPosun: (tydny) => _posunPlan(ref, tydny),
     );
   }
 }
@@ -328,55 +222,10 @@ HustotaPlanu aktualniHustota(BuildContext context, WidgetRef ref) =>
     ref.watch(planHustotaProvider) ??
     HustotaPlanu.vychozi(MediaQuery.sizeOf(context).width);
 
-/// Hustota řádků - na telefonu jen písmena K / S / P.
-class _PrepinacHustoty extends ConsumerWidget {
-  const _PrepinacHustoty({required this.hustota});
-
-  final HustotaPlanu hustota;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final uzky = MediaQuery.sizeOf(context).width < 600;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Na telefonu bez popisku, ať se ovládání nezalomí o řádek víc.
-        if (!uzky) ...[
-          Text(
-            'ŘÁDKY',
-            style: AppTextStyles.overline.copyWith(
-              color: context.palette.muted,
-            ),
-          ),
-          const SizedBox(width: Insets.sm),
-        ],
-        SegmentedButton<HustotaPlanu>(
-          key: const Key('plan-hustota'),
-          showSelectedIcon: false,
-          segments: [
-            for (final h in HustotaPlanu.values)
-              ButtonSegment(
-                value: h,
-                label: Text(uzky ? h.zkratka : h.popisek),
-                tooltip: uzky ? h.popisek : null,
-              ),
-          ],
-          selected: {hustota},
-          onSelectionChanged: (v) =>
-              ref.read(planHustotaProvider.notifier).state = v.first,
-        ),
-      ],
-    );
-  }
-}
-
 class _Nadpis extends StatelessWidget {
-  const _Nadpis({required this.palette, this.telefon = false});
+  const _Nadpis({required this.palette});
 
   final AppPalette palette;
-
-  /// Na telefonu kratší podnadpis - do mřížky se klepe stejně.
-  final bool telefon;
 
   @override
   Widget build(BuildContext context) {
@@ -393,10 +242,7 @@ class _Nadpis extends StatelessWidget {
           ),
         ),
         Text(
-          telefon
-              ? 'Klepnutím na hlavičku dne zobrazíte vytížení'
-              : 'Klepnutím na hlavičku dne zobrazíte vytížení · klepnutím do '
-                    'mřížky přidáte úkon',
+          'Klepnutím na hlavičku dne zobrazíte vytížení',
           style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
         ),
       ],
@@ -411,6 +257,60 @@ String? vybranaPobocka(WidgetRef ref, List<PobockaPlanu>? pobocky) {
   return pobocky.any((p) => p.kod == vybrana) ? vybrana : pobocky.first.kod;
 }
 
+/// Co z plánu se ukazuje: zakázky vybrané pobočky po filtru, souhrn,
+/// společné kódy a vytížení. Stejné na telefonu i tabletu.
+({
+  String? pobocka,
+  List<PolozkaPlanu> vsechny,
+  List<PolozkaPlanu> polozky,
+  List<SpolecnyKod> kody,
+  String souhrn,
+  Map<DateTime, Map<Dilna, double>> zatez,
+  Map<DateTime, Map<Dilna, KapacitaDne>> kapacity,
+})
+_vyberPlanu(WidgetRef ref, PrehledPlanu prehled, List<DateTime> dny) {
+  final pobocka = vybranaPobocka(ref, prehled.pobocky);
+  final vsechny = [
+    for (final p in prehled.polozky)
+      if (pobocka == null || p.pobockaKod == pobocka) p,
+  ];
+  final polozky = filtrujPlan(
+    vsechny,
+    filtr: ref.watch(planFiltrProvider),
+    kodLaku: ref.watch(planKodLakuProvider),
+    stavPlanu: ref.watch(planStavPlanuProvider),
+  );
+  // Jen na počty v souhrnu - pořadí řeší osa.
+  final casti = rozdelPolozky(
+    polozky,
+    dny.first,
+    dny.last,
+    dnes: ref.watch(tedProvider),
+  );
+  return (
+    pobocka: pobocka,
+    vsechny: vsechny,
+    polozky: polozky,
+    kody: spolecneKody(polozky, dny.first, dny.last),
+    // Tři čísla dávají dohromady počet zakázek - jako skupiny pod sebou.
+    souhrn: [
+      polozky.length == vsechny.length
+          ? '${polozky.length} zakázek'
+          : '${polozky.length} z ${vsechny.length} zakázek',
+      '${dny.length > 7 ? 'v období' : 'v tomto týdnu'} '
+          '${casti.vObdobi.length}',
+      'jindy ${casti.jindy.length}',
+      'bez plánu ${casti.bezPlanu.length}',
+    ].join(' · '),
+    // Z celé pobočky - vytížení dílny na filtru nezávisí.
+    zatez: vytizeniDilen(vsechny),
+    kapacity:
+        prehled.kapacity[pobocka] ??
+        const <DateTime, Map<Dilna, KapacitaDne>>{},
+  );
+}
+
+/// Plán na telefonu.
 class _Obsah extends ConsumerWidget {
   const _Obsah({
     required this.prehled,
@@ -425,144 +325,81 @@ class _Obsah extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    final pobocka = vybranaPobocka(ref, prehled.pobocky);
-    final vsechny = [
-      for (final p in prehled.polozky)
-        if (pobocka == null || p.pobockaKod == pobocka) p,
-    ];
-    final polozky = filtrujPlan(
-      vsechny,
-      filtr: ref.watch(planFiltrProvider),
-      kodLaku: ref.watch(planKodLakuProvider),
-      stavPlanu: ref.watch(planStavPlanuProvider),
-    );
-    final kody = spolecneKody(polozky, dny.first, dny.last);
-    // Jen na počty v souhrnu - pořadí řeší osa.
-    final casti = rozdelPolozky(
-      polozky,
-      dny.first,
-      dny.last,
-      dnes: ref.watch(tedProvider),
-    );
-    // Z celé pobočky - vytížení dílny na filtru nezávisí.
-    final zatez = vytizeniDilen(vsechny);
-    final kapacity =
-        prehled.kapacity[pobocka] ??
-        const <DateTime, Map<Dilna, KapacitaDne>>{};
-
+    final vyber = _vyberPlanu(ref, prehled, dny);
+    final kody = vyber.kody;
     final pocet = Text(
-      [
-        polozky.length == vsechny.length
-            ? '${polozky.length} zakázek'
-            : '${polozky.length} z ${vsechny.length} zakázek',
-        '${dny.length > 7 ? 'v období' : 'v tomto týdnu'} '
-            '${casti.vObdobi.length}',
-        'jindy ${casti.jindy.length}',
-        'bez plánu ${casti.bezPlanu.length}',
-      ].join(' · '),
+      vyber.souhrn,
       key: const Key('plan-pocet'),
       style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
     );
     final osa = _Osa(
-      polozky: polozky,
+      polozky: vyber.polozky,
       dny: dny,
-      zatez: zatez,
-      kapacity: kapacity,
+      zatez: vyber.zatez,
+      kapacity: vyber.kapacity,
       onOpenOrder: onOpenOrder,
     );
 
     // Telefon: hledání a filtry v hlavičce, legenda pevně dole, mřížka
     // v kartě až k legendě.
     final telefon = _telefon(context);
-    if (telefon != _Telefon.ne) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: RefreshIndicator.adaptive(
-              onRefresh: () => ref.refresh(planKlempirnyProvider.future),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  Insets.xl,
-                  Insets.md,
-                  Insets.xl,
-                  0,
-                ),
-                children: [
-                  pocet,
-                  if (kody.isNotEmpty) ...[
-                    const SizedBox(height: Insets.sm),
-                    _SpolecneKody(kody: kody),
-                  ],
-                  const SizedBox(height: Insets.md),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: palette.card,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(Radii.card),
-                      ),
-                      border: Border.all(color: palette.hairline),
-                      boxShadow: palette.cardShadow,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: osa,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: RefreshIndicator.adaptive(
+            onRefresh: () => ref.refresh(planKlempirnyProvider.future),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Insets.xl,
+                Insets.md,
+                Insets.xl,
+                0,
+              ),
+              children: [
+                pocet,
+                if (kody.isNotEmpty) ...[
+                  const SizedBox(height: Insets.sm),
+                  _SpolecneKody(kody: kody),
                 ],
-              ),
+                const SizedBox(height: Insets.md),
+                Container(
+                  decoration: BoxDecoration(
+                    color: palette.card,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(Radii.card),
+                    ),
+                    border: Border.all(color: palette.hairline),
+                    boxShadow: palette.cardShadow,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: osa,
+                ),
+              ],
             ),
           ),
-          Container(
-            key: const Key('plan-legenda-dole'),
-            padding: const EdgeInsets.fromLTRB(
-              Insets.xl,
-              Insets.sm,
-              Insets.xl,
-              Insets.sm,
-            ),
-            decoration: BoxDecoration(
-              color: palette.card,
-              border: Border(top: BorderSide(color: palette.hairline)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: _Legenda(
-                telefon: true,
-                jednimRadkem: telefon == _Telefon.naSirku,
-              ),
+        ),
+        Container(
+          key: const Key('plan-legenda-dole'),
+          padding: const EdgeInsets.fromLTRB(
+            Insets.xl,
+            Insets.sm,
+            Insets.xl,
+            Insets.sm,
+          ),
+          decoration: BoxDecoration(
+            color: palette.card,
+            border: Border(top: BorderSide(color: palette.hairline)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: _Legenda(
+              telefon: true,
+              jednimRadkem: telefon == _Telefon.naSirku,
             ),
           ),
-        ],
-      );
-    }
-
-    return RefreshIndicator.adaptive(
-      onRefresh: () => ref.refresh(planKlempirnyProvider.future),
-      child: ListView(
-        padding: const EdgeInsets.all(Insets.xl),
-        children: [
-          _FiltryPlanu(polozky: vsechny),
-          const SizedBox(height: Insets.md),
-          // Tři čísla dávají dohromady počet zakázek - jako skupiny pod sebou.
-          pocet,
-          const SizedBox(height: Insets.sm),
-          const _Legenda(),
-          const SizedBox(height: Insets.md),
-          if (kody.isNotEmpty) ...[
-            _SpolecneKody(kody: kody),
-            const SizedBox(height: Insets.lg),
-          ],
-          Container(
-            decoration: BoxDecoration(
-              color: palette.card,
-              borderRadius: BorderRadius.circular(Radii.card),
-              border: Border.all(color: palette.hairline),
-              boxShadow: palette.cardShadow,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: osa,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -640,8 +477,35 @@ class _SpolecneKody extends StatelessWidget {
   }
 }
 
-/// Časová osa: záhlaví dnů, pod ním řádek na zakázku. Když se dny do
-/// šířky nevejdou (telefon), osa se posouvá do stran.
+/// Skupiny řádků pod sebou: v období, naplánované jindy, bez plánu.
+List<(String?, List<PolozkaPlanu>)> _skupinyPlanu(
+  WidgetRef ref,
+  List<PolozkaPlanu> polozky,
+  List<DateTime> dny,
+) {
+  final radky = rozdelPolozky(
+    polozky,
+    dny.first,
+    dny.last,
+    razeni: ref.watch(planRazeniProvider),
+    // Pořadí dílenských stavů pro řazení - výchozí číselník, kroky
+    // klempírny v něm jdou za sebou.
+    poradiStavu: ref.watch(nabidkaStavuProvider(null)).valueOrNull ?? const [],
+    dnes: ref.watch(tedProvider),
+  );
+  return [
+    for (final (nadpis, sekce) in [
+      (null, radky.vObdobi),
+      ('NAPLÁNOVANÉ JINDY', radky.jindy),
+      ('BEZ PLÁNU', radky.bezPlanu),
+    ])
+      if (sekce.isNotEmpty)
+        (nadpis == null ? null : '$nadpis · ${sekce.length}', sekce),
+  ];
+}
+
+/// Časová osa na telefonu: záhlaví dnů, pod ním řádek na zakázku. Když se
+/// dny do šířky nevejdou, osa se posouvá do stran.
 class _Osa extends ConsumerWidget {
   const _Osa({
     required this.polozky,
@@ -659,12 +523,7 @@ class _Osa extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final razeni = ref.watch(planRazeniProvider);
-    final dnesek = ref.watch(tedProvider);
-    // Pořadí dílenských stavů pro řazení - výchozí číselník, kroky
-    // klempírny v něm jdou za sebou.
-    final poradiStavu =
-        ref.watch(nabidkaStavuProvider(null)).valueOrNull ?? const [];
+    final skupiny = _skupinyPlanu(ref, polozky, dny);
     return LayoutBuilder(
       builder: (context, constraints) {
         // V Kompaktní bez myši (tablet, telefon) je ikona osy vidět
@@ -689,15 +548,6 @@ class _Osa extends ConsumerWidget {
           },
         );
         final sirka = sirky.fold(levy, (soucet, s) => soucet + s);
-        final radky = rozdelPolozky(
-          polozky,
-          dny.first,
-          dny.last,
-          razeni: razeni,
-          poradiStavu: poradiStavu,
-          dnes: dnesek,
-        );
-
         final mrizka = SizedBox(
           width: sirka,
           child: Column(
@@ -712,23 +562,17 @@ class _Osa extends ConsumerWidget {
                 telefon: telefon,
               ),
               if (polozky.isEmpty) const _Prazdno(),
-              for (final (nadpis, sekce) in [
-                (null, radky.vObdobi),
-                ('NAPLÁNOVANÉ JINDY', radky.jindy),
-                ('BEZ PLÁNU', radky.bezPlanu),
-              ])
-                if (sekce.isNotEmpty) ...[
-                  if (nadpis != null)
-                    _NadpisSekce(text: '$nadpis · ${sekce.length}'),
-                  for (final p in sekce)
-                    _Radek(
-                      polozka: p,
-                      dny: dny,
-                      levy: levy,
-                      sirky: sirky,
-                      onOpenOrder: onOpenOrder,
-                    ),
-                ],
+              for (final (nadpis, sekce) in skupiny) ...[
+                if (nadpis != null) _NadpisSekce(text: nadpis),
+                for (final p in sekce)
+                  _Radek(
+                    polozka: p,
+                    dny: dny,
+                    levy: levy,
+                    sirky: sirky,
+                    onOpenOrder: onOpenOrder,
+                  ),
+              ],
             ],
           ),
         );
@@ -752,7 +596,11 @@ class _ZahlaviDnu extends ConsumerWidget {
     required this.zatez,
     required this.kapacity,
     this.telefon = _Telefon.ne,
+    this.posun,
   });
+
+  /// Tablet: vodorovný posun mřížky - levá buňka zůstává na místě.
+  final ScrollController? posun;
 
   final List<DateTime> dny;
   final double levy;
@@ -775,88 +623,113 @@ class _ZahlaviDnu extends ConsumerWidget {
       color: palette.text,
     );
 
-    final radek = IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Na užším sloupci (tablet na výšku) řazení pod „Zakázka“ a bez
+    // vysvětlivky - do 60 px se vejdou dva řádky.
+    final siroky = !naTelefonu && levy >= 280;
+    final leva = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: Insets.base,
+        vertical: naTelefonu ? Insets.base : 0,
+      ),
+      child: Column(
+        mainAxisAlignment: naTelefonu
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: levy,
-            child: Padding(
-              padding: const EdgeInsets.all(Insets.base),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _RazeniVHlavicce(styl: styl, dvaRadky: naTelefonu),
-                  if (!naTelefonu)
-                    Text(
-                      'Vytížení K · P · L · celkem',
-                      style: AppTextStyles.metaSmall.copyWith(
-                        color: palette.muted,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          for (final (i, d) in dny.indexed)
-            _HlavickaDne(
-              key: Key('plan-hlavicka-${d.day}'),
-              den: d,
-              dny: dny,
-              sirka: sirky[i],
-              dnes: _jeDnes(d, dnes),
-              novyTyden: i > 0 && i % 7 == 0,
-              vytizeni: vytizeniDne(zatez[d], kapacity[d]),
-              jednimRadkem: telefon == _Telefon.naSirku,
+          _RazeniVHlavicce(styl: styl, dvaRadky: !siroky),
+          if (siroky)
+            Text(
+              'Vytížení K · M · L · celkem',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
             ),
         ],
       ),
     );
+    final dnyRadku = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: levy, child: naTelefonu ? leva : null),
+        for (final (i, d) in dny.indexed)
+          _HlavickaDne(
+            key: Key('plan-hlavicka-${d.day}'),
+            den: d,
+            dny: dny,
+            sirka: sirky[i],
+            dnes: _jeDnes(d, dnes),
+            novyTyden: i > 0 && i % 7 == 0,
+            vytizeni: vytizeniDne(zatez[d], kapacity[d]),
+            jednimRadkem: telefon == _Telefon.naSirku,
+            tablet: !naTelefonu,
+          ),
+      ],
+    );
     return Container(
+      height: naTelefonu ? null : 60,
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.hairline)),
+        color: naTelefonu ? null : _podkladMrizky(context),
+        border: Border(
+          bottom: BorderSide(
+            color: naTelefonu ? palette.hairline : palette.hairline2,
+          ),
+        ),
       ),
-      child: xTed == null
-          ? radek
-          : Stack(
-              clipBehavior: Clip.none,
-              children: [
-                radek,
-                // Čára „teď“ navazuje na čáru v řádcích, štítek dole.
-                Positioned(
-                  left: xTed - 0.75,
-                  width: 1.5,
-                  top: 0,
-                  bottom: 0,
-                  child: IgnorePointer(child: ColoredBox(color: palette.text)),
-                ),
-                Positioned(
-                  left: xTed - 14,
-                  width: 28,
-                  bottom: 3,
-                  child: IgnorePointer(
-                    child: Container(
-                      key: const Key('plan-ted'),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(vertical: 1),
-                      decoration: BoxDecoration(
-                        color: palette.text,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        'teď',
-                        style: AppTextStyles.metaSmall.copyWith(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: palette.card,
-                        ),
-                      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (naTelefonu)
+            IntrinsicHeight(child: dnyRadku)
+          else
+            Positioned.fill(child: dnyRadku),
+          if (xTed != null) ...[
+            // Čára „teď“ navazuje na čáru v řádcích, štítek dole.
+            Positioned(
+              left: xTed - 0.75,
+              width: 1.5,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(child: ColoredBox(color: palette.text)),
+            ),
+            Positioned(
+              left: xTed - 14,
+              width: 28,
+              bottom: 3,
+              child: IgnorePointer(
+                child: Container(
+                  key: const Key('plan-ted'),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  decoration: BoxDecoration(
+                    color: palette.text,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    'teď',
+                    style: AppTextStyles.metaSmall.copyWith(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: palette.card,
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
+          ],
+          if (posun case final posun?)
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: levy,
+              child: _Prilepeny(
+                posun: posun,
+                child: _LevySloupec(child: leva),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -942,16 +815,20 @@ class _RazeniVHlavicce extends ConsumerWidget {
                 ),
               ],
             )
-          : Wrap(
-              spacing: Insets.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
+          : Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Zakázka', style: styl),
-                Text(
-                  '${razeni.klic.popisek} $sipka',
-                  key: const Key('plan-razeni-aktivni'),
-                  style: AppTextStyles.metaSmall.copyWith(
-                    color: AppColors.accent,
+                const SizedBox(width: Insets.xs),
+                Flexible(
+                  child: Text(
+                    '${razeni.klic.popisek} $sipka',
+                    key: const Key('plan-razeni-aktivni'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.metaSmall.copyWith(
+                      color: AppColors.accent,
+                    ),
                   ),
                 ),
                 Icon(Icons.expand_more_rounded, size: 16, color: palette.muted),
@@ -1002,7 +879,7 @@ class _RazeniVHlavicce extends ConsumerWidget {
   };
 }
 
-/// Hlavička dne: datum a tři segmenty K/P/L s celkovým procentem. Klepnutím se
+/// Hlavička dne: datum a tři segmenty K/M/L s celkovým procentem. Klepnutím se
 /// otevře rozpad po dílnách. Víkend ukazatel nemá a klepnout na něj nejde.
 class _HlavickaDne extends StatefulWidget {
   const _HlavickaDne({
@@ -1014,7 +891,12 @@ class _HlavickaDne extends StatefulWidget {
     required this.novyTyden,
     required this.vytizeni,
     this.jednimRadkem = false,
+    this.tablet = false,
   });
+
+  /// Tablet: hlavička 60 px jako na webu - datum s vytížením, pod nimi
+  /// proužky dílen ([_ObsahDneTabletu]).
+  final bool tablet;
 
   final DateTime den;
   final List<DateTime> dny;
@@ -1089,29 +971,68 @@ class _HlavickaDneState extends State<_HlavickaDne> {
         onTap: vikend ? null : _otevriDetail,
         child: Padding(
           // Úzký víkend s menším okrajem, ať se číslo dne vejde.
-          padding: kompaktni || vikend
+          padding: widget.tablet
+              ? EdgeInsets.symmetric(horizontal: vikend ? 2 : 10)
+              : kompaktni || vikend
               ? const EdgeInsets.all(Insets.sm)
               : widget.jednimRadkem
               ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
               : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (widget.jednimRadkem && !jeUzkyDen(d))
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '${_dnyTydne[d.weekday - 1]} ',
+          child: widget.tablet && !vikend
+              ? _ObsahDneTabletu(
+                  den: d,
+                  sirka: widget.sirka - 21,
+                  vytizeni: widget.vytizeni,
+                  barvaDatumu: barvaDatumu,
+                )
+              : Column(
+                  crossAxisAlignment: widget.tablet
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (widget.jednimRadkem && !jeUzkyDen(d))
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${_dnyTydne[d.weekday - 1]} ',
+                              style: AppTextStyles.metaSmall.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: barvaDatumu ?? palette.muted,
+                              ),
+                            ),
+                            TextSpan(
+                              text: AppDateFormat.dayMonth(d),
+                              style: AppTextStyles.cardBody.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    barvaDatumu ??
+                                    (vikend ? palette.muted : palette.text),
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        softWrap: false,
+                      )
+                    else ...[
+                      Text(
+                        _dnyTydne[d.weekday - 1],
                         style: AppTextStyles.metaSmall.copyWith(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: barvaDatumu ?? palette.muted,
                         ),
                       ),
-                      TextSpan(
-                        text: AppDateFormat.dayMonth(d),
+                      Text(
+                        jeUzkyDen(d) ? '${d.day}.' : AppDateFormat.dayMonth(d),
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        softWrap: false,
                         style: AppTextStyles.cardBody.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -1121,54 +1042,28 @@ class _HlavickaDneState extends State<_HlavickaDne> {
                         ),
                       ),
                     ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  softWrap: false,
-                )
-              else ...[
-                Text(
-                  _dnyTydne[d.weekday - 1],
-                  style: AppTextStyles.metaSmall.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: barvaDatumu ?? palette.muted,
-                  ),
+                    if (!vikend) ...[
+                      SizedBox(height: widget.jednimRadkem ? 4 : 6),
+                      _MiniUkazatel(
+                        den: d,
+                        vytizeni: widget.vytizeni,
+                        kompaktni: kompaktni,
+                        // Na šířku jen procenta - hodiny jsou v detailu dne.
+                        bezHodin: widget.jednimRadkem,
+                        maxSirkaCelkem:
+                            (widget.sirka - (kompaktni ? 2 * Insets.sm : 24)) *
+                            0.65,
+                      ),
+                    ],
+                  ],
                 ),
-                Text(
-                  jeUzkyDen(d) ? '${d.day}.' : AppDateFormat.dayMonth(d),
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  softWrap: false,
-                  style: AppTextStyles.cardBody.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color:
-                        barvaDatumu ?? (vikend ? palette.muted : palette.text),
-                  ),
-                ),
-              ],
-              if (!vikend) ...[
-                SizedBox(height: widget.jednimRadkem ? 4 : 6),
-                _MiniUkazatel(
-                  den: d,
-                  vytizeni: widget.vytizeni,
-                  kompaktni: kompaktni,
-                  // Na šířku jen procenta - hodiny jsou v detailu dne.
-                  bezHodin: widget.jednimRadkem,
-                  maxSirkaCelkem:
-                      (widget.sirka - (kompaktni ? 2 * Insets.sm : 24)) * 0.65,
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );
   }
 }
 
-/// Tři segmenty K/P/L a celkem. Barvu nese celý segment, délka je stálá.
+/// Tři segmenty K/M/L a celkem. Barvu nese celý segment, délka je stálá.
 class _MiniUkazatel extends StatelessWidget {
   const _MiniUkazatel({
     required this.den,
@@ -1524,7 +1419,7 @@ class _Srafa extends CustomPainter {
 class _Legenda extends StatelessWidget {
   const _Legenda({this.telefon = false, this.jednimRadkem = false});
 
-  /// Telefon: písmo 11, vytížení na konci (lišta dole pod mřížkou).
+  /// Telefon: písmo 11 a kratší popisky pásem.
   final bool telefon;
 
   /// Telefon na šířku: jeden řádek, co se nevejde, posune se do strany.
@@ -1535,51 +1430,42 @@ class _Legenda extends StatelessWidget {
     final palette = context.palette;
     final textStyl = AppTextStyles.metaSmall.copyWith(
       color: palette.text,
-      fontSize: telefon ? 11 : null,
+      fontSize: telefon ? 11 : 12.5,
     );
-    final vytizeni = Container(
+    final vytizeni = Wrap(
       key: const Key('plan-legenda-vytizeni'),
-      padding: telefon
-          ? EdgeInsets.zero
-          : const EdgeInsets.only(right: Insets.md),
-      decoration: telefon
-          ? null
-          : BoxDecoration(
-              border: Border(right: BorderSide(color: palette.hairline2)),
+      spacing: Insets.xs,
+      runSpacing: Insets.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('Vytížení', style: textStyl),
+        for (final (uroven, popisek) in [
+          (UrovenVytizeni.nizke, telefon ? '< 50 %' : 'pod 50 %'),
+          (UrovenVytizeni.ok, '50–84'),
+          (UrovenVytizeni.plno, '85–100'),
+          (UrovenVytizeni.pres, telefon ? '> 100' : 'nad 100'),
+        ])
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+            decoration: BoxDecoration(
+              color: _barvyVytizeni(context, uroven).pozadi,
+              borderRadius: BorderRadius.circular(5),
             ),
-      child: Wrap(
-        spacing: Insets.xs,
-        runSpacing: Insets.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text('Vytížení', style: textStyl),
-          for (final (uroven, popisek) in const [
-            (UrovenVytizeni.nizke, '< 50 %'),
-            (UrovenVytizeni.ok, '50–84'),
-            (UrovenVytizeni.plno, '85–100'),
-            (UrovenVytizeni.pres, '> 100'),
-          ])
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-              decoration: BoxDecoration(
-                color: _barvyVytizeni(context, uroven).pozadi,
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: Text(
-                popisek,
-                style: AppTextStyles.monoLabel.copyWith(
-                  fontSize: telefon ? 10.5 : 11.5,
-                  letterSpacing: 0,
-                  fontWeight: FontWeight.w600,
-                  color: _barvyVytizeni(context, uroven).naPozadi,
-                ),
-              ),
+            child: Text(
+              popisek,
+              style:
+                  (telefon ? AppTextStyles.monoLabel : AppTextStyles.metaSmall)
+                      .copyWith(
+                        fontSize: telefon ? 10.5 : 11.5,
+                        letterSpacing: 0,
+                        fontWeight: FontWeight.w600,
+                        color: _barvyVytizeni(context, uroven).naPozadi,
+                      ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
     final polozky = <Widget>[
-      if (!telefon) vytizeni,
       for (final (stav, nazev) in const [
         (StavPruhu.planovano, 'Plánováno'),
         (StavPruhu.probiha, 'Probíhá'),
@@ -1651,7 +1537,7 @@ class _Legenda extends StatelessWidget {
           Text('Teď', style: textStyl),
         ],
       ),
-      if (telefon) vytizeni,
+      vytizeni,
     ];
     if (jednimRadkem) {
       return SingleChildScrollView(
@@ -1688,7 +1574,11 @@ class _Radek extends ConsumerWidget {
     required this.levy,
     required this.sirky,
     required this.onOpenOrder,
+    this.posun,
   });
+
+  /// Tablet: vodorovný posun mřížky - levá buňka zůstává na místě.
+  final ScrollController? posun;
 
   final PolozkaPlanu polozka;
   final List<DateTime> dny;
@@ -1782,316 +1672,339 @@ class _Radek extends ConsumerWidget {
       den: den,
     );
 
+    final podbarveni = osaOtevrena
+        ? (context.isDarkMode
+              ? const Color(0x244599FE)
+              : const Color(0xFFEEF5FE))
+        : null;
+    final leva = Container(
+      width: levy,
+      // Blížící se termín oranžově, prošlý červeně - okraj vlevo.
+      foregroundDecoration: barvaTerminu == null
+          ? null
+          : BoxDecoration(
+              border: Border(
+                left: BorderSide(color: barvaTerminu.text, width: 4),
+              ),
+            ),
+      child: _BunkaSOsou(
+        zakazkaId: polozka.zakazkaId,
+        kompaktni: hustota == HustotaPlanu.compact,
+        naTelefonu: naTelefonu,
+        onOsa: osa,
+        child: InkWell(
+          key: Key('plan-zakazka-${polozka.zakazkaId}'),
+          onTap: detail ? () => onOpenOrder(polozka.zakazkaId) : null,
+          // V Kompaktní je ikona osy jen pod myší - na dotyk podržení.
+          onLongPress: hustota == HustotaPlanu.compact ? osa : null,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: Insets.base,
+              right: telefonStandard ? 0 : Insets.base,
+            ),
+            child: telefonStandard
+                ? _BunkaTelefonu(
+                    polozka: polozka,
+                    termin: termin,
+                    barvaTerminu: barvaTerminu,
+                    smi: smi,
+                  )
+                : hustota == HustotaPlanu.compact
+                // Jeden řádek: SPZ · model · kód laku · termín zkráceně.
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          vuz,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.metaSmall.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: palette.text,
+                          ),
+                        ),
+                      ),
+                      ...barva,
+                      if (termin != null) ...[
+                        const SizedBox(width: Insets.sm),
+                        Tooltip(
+                          message:
+                              'Předpokládaný termín dokončení '
+                              '${AppDateFormat.date(termin.termin)}',
+                          child: Text(
+                            kratkyTermin(termin),
+                            key: Key('plan-termin-${polozka.zakazkaId}'),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.clip,
+                            style: AppTextStyles.metaSmall.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: barvaTerminu?.text ?? palette.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              vuz,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.cardBody.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: palette.text,
+                              ),
+                            ),
+                          ),
+                          ...barva,
+                        ],
+                      ),
+                      Text(
+                        '${polozka.zakazkaId} · ${polozka.zakaznik}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.metaSmall.copyWith(
+                          color: palette.muted,
+                        ),
+                      ),
+                      if (polozka.zakazka case final zakazka?
+                          when podrobna) ...[
+                        // VIN a kdo zodpovídá - jeden řádek, co se nevejde,
+                        // je v detailu zakázky.
+                        if (_vozARuce(zakazka) case final text?)
+                          Text(
+                            text,
+                            key: Key('plan-vuz-${polozka.zakazkaId}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.metaSmall.copyWith(
+                              fontSize: 11,
+                              color: palette.muted,
+                            ),
+                          ),
+                      ],
+                      if (podrobna) ...[
+                        if (terminText != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: terminText,
+                          ),
+                        if (polozka.zakazka case final zakazka?) ...[
+                          const SizedBox(height: 4),
+                          _StavDilny(zakazka: zakazka, smi: smi),
+                        ],
+                      ] else ...[
+                        // Standardní: štítek dílenského stavu a termín vedle sebe.
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            if (polozka.zakazka case final zakazka?)
+                              Flexible(
+                                flex: 5,
+                                child: _StavDilny(
+                                  zakazka: zakazka,
+                                  smi: smi,
+                                  jenZnacka: true,
+                                  tesne: true,
+                                ),
+                              ),
+                            if (terminText != null) ...[
+                              const SizedBox(width: Insets.sm),
+                              Flexible(flex: 7, child: terminText),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+    final osaDnu = SizedBox(
+      width: _delka(0, dny.length),
+      child: Stack(
+        children: [
+          Row(
+            children: [
+              for (final (i, d) in dny.indexed)
+                Container(
+                  width: sirky[i],
+                  decoration: _dekoraceDne(context, d, i, dnes),
+                  child: InkWell(
+                    key: Key('plan-den-${polozka.zakazkaId}-${d.day}'),
+                    // V sobotu a v neděli je zavřeno, úkon tam nezačíná.
+                    onTap: smi && !jeVikend(d) ? () => pridej(d) : null,
+                    child: smi && !jeVikend(d)
+                        ? Align(
+                            // V Podrobné s plánem dole v pásu pod pruhy.
+                            alignment: plan == null || !podrobna
+                                ? Alignment.center
+                                : Alignment.bottomCenter,
+                            child: Icon(
+                              Icons.add_rounded,
+                              size: 18,
+                              color: palette.muted.withValues(alpha: 0.45),
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+            ],
+          ),
+          // Plán mimo zobrazené dny - aspoň kdy je.
+          if (plan != null && pruhy.isEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Center(
+                  child: Text(
+                    '${plan.hotovo ? 'Hotovo' : 'Naplánováno'} '
+                    '${obdobiPlanu(plan.od, plan.do_)}',
+                    key: Key('plan-jindy-${polozka.zakazkaId}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.metaSmall.copyWith(
+                      color: palette.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          for (final p in pruhy)
+            Builder(
+              builder: (context) {
+                final s = skutecnost[p.ukon.id]!;
+                final konecOsy = DateTime(
+                  dny.last.year,
+                  dny.last.month,
+                  dny.last.day + 1,
+                );
+                final useknutyZleva = s.zacatek.isBefore(dny[p.prvni]);
+                final useknutyZprava = s.konec.isAfter(konecOsy);
+                // Konec v půlnoci (konec plánu) - mezera jako mezi
+                // dny; konec teď / při dokončení přesně na čase.
+                // Useknutý zleva rovně u kraje, levý okraj za ním.
+                final vPulnoc = s.konec.hour == 0 && s.konec.minute == 0;
+                final vlevo = useknutyZleva ? -1.0 : xCasu(s.zacatek) + 4;
+                final vpravo =
+                    xCasu(s.konec) - (vPulnoc || useknutyZprava ? 4 : 0);
+                final sirka = math.max(vpravo - vlevo, 8.0);
+                // Úseky v pruhu (od jeho levého kraje), jen viditelné.
+                double vPruhu(DateTime t) =>
+                    (xCasu(t) - vlevo).clamp(0.0, sirka);
+                final srafy = [
+                  for (final u in s.srafy)
+                    if (vPruhu(u.do_) - vPruhu(u.od) > 1.5)
+                      (
+                        od: vPruhu(u.od),
+                        do_: u.do_.isBefore(s.konec) ? vPruhu(u.do_) : sirka,
+                        predStartem: u.predStartem,
+                      ),
+                ];
+                final hranice = [
+                  for (final h in s.hranice)
+                    if (h.isAfter(dny.first) && h.isBefore(konecOsy)) vPruhu(h),
+                ];
+                return Positioned(
+                  left: vlevo,
+                  width: sirka,
+                  top: rozvrh.odsazeni + p.linka * rozvrh.krok,
+                  height: rozvrh.pruh,
+                  child: _Pruh(
+                    polozka: polozka,
+                    smi: smi,
+                    ukon: p.ukon,
+                    stav: stavPruhu(polozka, p.ukon),
+                    stitek: s.stitek,
+                    cip: s.cip,
+                    srafy: srafy,
+                    hranice: hranice,
+                    podrobna: podrobna,
+                    sKodem: podrobna && sirka >= _sirkaProKod,
+                    useknutyZleva: useknutyZleva,
+                    useknutyZprava: useknutyZprava,
+                  ),
+                );
+              },
+            ),
+          // Čára „teď“ přes celý řádek.
+          if (dny.any((d) => _jeDnes(d, ted)))
+            Positioned(
+              left: xCasu(ted) - 0.75,
+              width: 1.5,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: ColoredBox(
+                  key: Key('plan-ted-${polozka.zakazkaId}'),
+                  color: palette.text,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
     return Container(
       key: Key('plan-radek-${polozka.zakazkaId}'),
       height: rozvrh.vyska,
       decoration: BoxDecoration(
-        color: osaOtevrena
-            ? (context.isDarkMode
-                  ? const Color(0x244599FE)
-                  : const Color(0xFFEEF5FE))
-            : null,
+        color: podbarveni,
         border: Border(bottom: BorderSide(color: palette.hairline)),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: levy,
-            // Blížící se termín oranžově, prošlý červeně - okraj vlevo.
-            foregroundDecoration: barvaTerminu == null
-                ? null
-                : BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: barvaTerminu.text, width: 4),
-                    ),
-                  ),
-            child: _BunkaSOsou(
-              zakazkaId: polozka.zakazkaId,
-              kompaktni: hustota == HustotaPlanu.compact,
-              naTelefonu: naTelefonu,
-              onOsa: osa,
-              child: InkWell(
-                key: Key('plan-zakazka-${polozka.zakazkaId}'),
-                onTap: detail ? () => onOpenOrder(polozka.zakazkaId) : null,
-                // V Kompaktní je ikona osy jen pod myší - na dotyk podržení.
-                onLongPress: hustota == HustotaPlanu.compact ? osa : null,
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: Insets.base,
-                    right: telefonStandard ? 0 : Insets.base,
-                  ),
-                  child: telefonStandard
-                      ? _BunkaTelefonu(
-                          polozka: polozka,
-                          termin: termin,
-                          barvaTerminu: barvaTerminu,
-                          smi: smi,
-                        )
-                      : hustota == HustotaPlanu.compact
-                      // Jeden řádek: SPZ · model · kód laku · termín zkráceně.
-                      ? Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                vuz,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.metaSmall.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.text,
-                                ),
-                              ),
-                            ),
-                            ...barva,
-                            if (termin != null) ...[
-                              const SizedBox(width: Insets.sm),
-                              Tooltip(
-                                message:
-                                    'Předpokládaný termín dokončení '
-                                    '${AppDateFormat.date(termin.termin)}',
-                                child: Text(
-                                  kratkyTermin(termin),
-                                  key: Key('plan-termin-${polozka.zakazkaId}'),
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.clip,
-                                  style: AppTextStyles.metaSmall.copyWith(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: barvaTerminu?.text ?? palette.muted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    vuz,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.cardBody.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.text,
-                                    ),
-                                  ),
-                                ),
-                                ...barva,
-                              ],
-                            ),
-                            Text(
-                              '${polozka.zakazkaId} · ${polozka.zakaznik}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.metaSmall.copyWith(
-                                color: palette.muted,
-                              ),
-                            ),
-                            if (polozka.zakazka case final zakazka?
-                                when podrobna) ...[
-                              // VIN a kdo zodpovídá - jeden řádek, co se nevejde,
-                              // je v detailu zakázky.
-                              if (_vozARuce(zakazka) case final text?)
-                                Text(
-                                  text,
-                                  key: Key('plan-vuz-${polozka.zakazkaId}'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.metaSmall.copyWith(
-                                    fontSize: 11,
-                                    color: palette.muted,
-                                  ),
-                                ),
-                            ],
-                            if (podrobna) ...[
-                              if (terminText != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: terminText,
-                                ),
-                              if (polozka.zakazka case final zakazka?) ...[
-                                const SizedBox(height: 4),
-                                _StavDilny(zakazka: zakazka, smi: smi),
-                              ],
-                            ] else ...[
-                              // Standardní: štítek dílenského stavu a termín vedle sebe.
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  if (polozka.zakazka case final zakazka?)
-                                    Flexible(
-                                      child: _StavDilny(
-                                        zakazka: zakazka,
-                                        smi: smi,
-                                        jenZnacka: true,
-                                      ),
-                                    ),
-                                  if (terminText != null) ...[
-                                    const SizedBox(width: Insets.sm),
-                                    Flexible(child: terminText),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                ),
+      child: switch (posun) {
+        null => Row(children: [leva, osaDnu]),
+        final posun => Stack(
+          children: [
+            Positioned(left: levy, top: 0, bottom: 0, child: osaDnu),
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              child: _Prilepeny(
+                posun: posun,
+                child: _LevySloupec(podbarveni: podbarveni, child: leva),
               ),
             ),
-          ),
-          SizedBox(
-            width: _delka(0, dny.length),
-            child: Stack(
-              children: [
-                Row(
-                  children: [
-                    for (final (i, d) in dny.indexed)
-                      Container(
-                        width: sirky[i],
-                        decoration: BoxDecoration(
-                          // Dnešek přes celou mřížku - světlejší než hlavička.
-                          color: _jeDnes(d, dnes)
-                              ? (context.isDarkMode
-                                    ? const Color(0x144599FE)
-                                    : const Color(0xFFF4F8FF))
-                              : jeVikend(d)
-                              ? palette.background
-                              : null,
-                          border: Border(
-                            left: i > 0 && i % 7 == 0
-                                ? BorderSide(color: palette.hairline2, width: 2)
-                                : BorderSide(color: palette.hairline),
-                          ),
-                        ),
-                        child: InkWell(
-                          key: Key('plan-den-${polozka.zakazkaId}-${d.day}'),
-                          // V sobotu a v neděli je zavřeno, úkon tam nezačíná.
-                          onTap: smi && !jeVikend(d) ? () => pridej(d) : null,
-                          child: smi && !jeVikend(d)
-                              ? Align(
-                                  // V Podrobné s plánem dole v pásu pod pruhy.
-                                  alignment: plan == null || !podrobna
-                                      ? Alignment.center
-                                      : Alignment.bottomCenter,
-                                  child: Icon(
-                                    Icons.add_rounded,
-                                    size: 18,
-                                    color: palette.muted.withValues(
-                                      alpha: 0.45,
-                                    ),
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ),
-                  ],
-                ),
-                // Plán mimo zobrazené dny - aspoň kdy je.
-                if (plan != null && pruhy.isEmpty)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Text(
-                          '${plan.hotovo ? 'Hotovo' : 'Naplánováno'} '
-                          '${obdobiPlanu(plan.od, plan.do_)}',
-                          key: Key('plan-jindy-${polozka.zakazkaId}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.metaSmall.copyWith(
-                            color: palette.muted,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                for (final p in pruhy)
-                  Builder(
-                    builder: (context) {
-                      final s = skutecnost[p.ukon.id]!;
-                      final konecOsy = DateTime(
-                        dny.last.year,
-                        dny.last.month,
-                        dny.last.day + 1,
-                      );
-                      final useknutyZleva = s.zacatek.isBefore(dny[p.prvni]);
-                      final useknutyZprava = s.konec.isAfter(konecOsy);
-                      // Konec v půlnoci (konec plánu) - mezera jako mezi
-                      // dny; konec teď / při dokončení přesně na čase.
-                      // Useknutý zleva rovně u kraje, levý okraj za ním.
-                      final vPulnoc = s.konec.hour == 0 && s.konec.minute == 0;
-                      final vlevo = useknutyZleva ? -1.0 : xCasu(s.zacatek) + 4;
-                      final vpravo =
-                          xCasu(s.konec) - (vPulnoc || useknutyZprava ? 4 : 0);
-                      final sirka = math.max(vpravo - vlevo, 8.0);
-                      // Úseky v pruhu (od jeho levého kraje), jen viditelné.
-                      double vPruhu(DateTime t) =>
-                          (xCasu(t) - vlevo).clamp(0.0, sirka);
-                      final srafy = [
-                        for (final u in s.srafy)
-                          if (vPruhu(u.do_) - vPruhu(u.od) > 1.5)
-                            (
-                              od: vPruhu(u.od),
-                              do_: u.do_.isBefore(s.konec)
-                                  ? vPruhu(u.do_)
-                                  : sirka,
-                              predStartem: u.predStartem,
-                            ),
-                      ];
-                      final hranice = [
-                        for (final h in s.hranice)
-                          if (h.isAfter(dny.first) && h.isBefore(konecOsy))
-                            vPruhu(h),
-                      ];
-                      return Positioned(
-                        left: vlevo,
-                        width: sirka,
-                        top: rozvrh.odsazeni + p.linka * rozvrh.krok,
-                        height: rozvrh.pruh,
-                        child: _Pruh(
-                          polozka: polozka,
-                          smi: smi,
-                          ukon: p.ukon,
-                          stav: stavPruhu(polozka, p.ukon),
-                          stitek: s.stitek,
-                          cip: s.cip,
-                          srafy: srafy,
-                          hranice: hranice,
-                          podrobna: podrobna,
-                          sKodem: podrobna && sirka >= _sirkaProKod,
-                          useknutyZleva: useknutyZleva,
-                          useknutyZprava: useknutyZprava,
-                        ),
-                      );
-                    },
-                  ),
-                // Čára „teď“ přes celý řádek.
-                if (dny.any((d) => _jeDnes(d, ted)))
-                  Positioned(
-                    left: xCasu(ted) - 0.75,
-                    width: 1.5,
-                    top: 0,
-                    bottom: 0,
-                    child: IgnorePointer(
-                      child: ColoredBox(
-                        key: Key('plan-ted-${polozka.zakazkaId}'),
-                        color: palette.text,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      },
     );
   }
+}
+
+/// Pozadí sloupce dne: dnešek přes celou mřížku (světlejší než hlavička),
+/// víkend šedě, silnější čára na začátku druhého týdne.
+BoxDecoration _dekoraceDne(
+  BuildContext context,
+  DateTime d,
+  int i,
+  DateTime dnes,
+) {
+  final palette = context.palette;
+  return BoxDecoration(
+    color: _jeDnes(d, dnes)
+        ? (context.isDarkMode
+              ? const Color(0x144599FE)
+              : const Color(0xFFF4F8FF))
+        : jeVikend(d)
+        ? palette.background
+        : null,
+    border: Border(
+      left: i > 0 && i % 7 == 0
+          ? BorderSide(color: palette.hairline2, width: 2)
+          : BorderSide(color: palette.hairline),
+    ),
+  );
 }
 
 /// Vodorovná poloha okamžiku [t] na ose dnů (bez levého sloupce) - den
@@ -2276,17 +2189,25 @@ class _Pruh extends ConsumerWidget {
             ),
             const SizedBox(width: Insets.sm),
           ],
+          // Pod názvem barva pruhu, ať přes něj nejde šrafa.
           Expanded(
-            child: Text(
-              poznamka.isEmpty || !podrobna
-                  ? ukon.typ.nazev
-                  : '${ukon.typ.nazev} · $poznamka',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.metaSmall.copyWith(
-                fontSize: podrobna ? null : 11.5,
-                color: barvy.text,
-                fontWeight: FontWeight.w700,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: EdgeInsets.only(right: srafy.isEmpty ? 0 : 4),
+                color: srafy.isEmpty ? null : barvy.pozadi,
+                child: Text(
+                  poznamka.isEmpty || !podrobna
+                      ? ukon.typ.nazev
+                      : '${ukon.typ.nazev} · $poznamka',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.metaSmall.copyWith(
+                    fontSize: podrobna ? null : 11.5,
+                    color: barvy.text,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ),
@@ -2387,13 +2308,20 @@ class _CipPruhu extends StatelessWidget {
 
 /// Oddělovač skupiny řádků - naplánované jindy, bez plánu.
 class _NadpisSekce extends StatelessWidget {
-  const _NadpisSekce({required this.text});
+  const _NadpisSekce({required this.text, this.posun});
 
   final String text;
+
+  /// Tablet: při posunu mřížky do strany nadpis zůstává vlevo.
+  final ScrollController? posun;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final nadpis = Text(
+      text,
+      style: AppTextStyles.overline.copyWith(color: palette.muted),
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(
         Insets.base,
@@ -2405,10 +2333,10 @@ class _NadpisSekce extends StatelessWidget {
         color: palette.background,
         border: Border(bottom: BorderSide(color: palette.hairline)),
       ),
-      child: Text(
-        text,
-        style: AppTextStyles.overline.copyWith(color: palette.muted),
-      ),
+      child: switch (posun) {
+        null => nadpis,
+        final posun => _Prilepeny(posun: posun, child: nadpis),
+      },
     );
   }
 }
@@ -2602,9 +2530,13 @@ class _StavDilny extends ConsumerWidget {
     required this.zakazka,
     this.smi = true,
     this.jenZnacka = false,
+    this.tesne = false,
   });
 
   final ServiceOrder zakazka;
+
+  /// Tablet: jen šířka štítku - termín je hned vedle něj.
+  final bool tesne;
 
   /// Standardní hustota: jen štítek, bez poznámky a času.
   final bool jenZnacka;
@@ -2630,6 +2562,7 @@ class _StavDilny extends ConsumerWidget {
       behavior: HitTestBehavior.opaque,
       // V úzkém sloupci (telefon) se zkracuje štítek i poznámka, čas zůstává.
       child: Row(
+        mainAxisSize: tesne ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Flexible(
             child: StitekStavu(
@@ -2738,28 +2671,6 @@ class _TerminVPlanu extends StatelessWidget {
   }
 }
 
-/// Filtry plánu - hledání a stejné výběry jako lišta seznamu zakázek,
-/// navíc kód laku a stav plánu. Nabídka jen z hodnot, které v plánu jsou.
-/// Na telefonu je hledání v hlavičce a výběry ve spodním listu
-/// ([_otevritFiltry]).
-class _FiltryPlanu extends StatelessWidget {
-  const _FiltryPlanu({required this.polozky});
-
-  final List<PolozkaPlanu> polozky;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _HledaniPlanu(),
-        const SizedBox(height: Insets.md),
-        _VyberyPlanu(polozky: polozky),
-      ],
-    );
-  }
-}
-
 /// Hledání v plánu (SPZ, VIN, zakázka, zákazník). Text drží
 /// [planFiltrProvider] - po Zrušit filtry se pole vyprázdní samo.
 class _HledaniPlanu extends ConsumerStatefulWidget {
@@ -2821,7 +2732,8 @@ class _HledaniPlanuState extends ConsumerState<_HledaniPlanu> {
   }
 }
 
-/// Výběry filtrů plánu. [vZalomeni] - pod sebou se zalomením (spodní list
+/// Výběry filtrů plánu - stejné jako lišta seznamu zakázek, navíc kód laku
+/// a stav plánu. Nabídka jen z hodnot, které v plánu jsou. [vZalomeni] - pod sebou se zalomením (spodní list
 /// na telefonu), jinak v řádku, který se posouvá do strany.
 class _VyberyPlanu extends ConsumerWidget {
   const _VyberyPlanu({required this.polozky, this.vZalomeni = false});
@@ -2958,6 +2870,10 @@ class _VyberyPlanu extends ConsumerWidget {
     }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Insets.xxl,
+        vertical: Insets.base,
+      ),
       child: Row(
         children: [
           for (final (i, v) in vybery.indexed) ...[
@@ -3131,28 +3047,14 @@ class _OvladaniTelefonuState extends ConsumerState<_OvladaniTelefonu> {
           key: const Key('plan-kapacita'),
           tooltip: 'Lidé a kapacity',
           icon: Icons.groups_outlined,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => KapacitaScreen(
-                pobocka: pobocka,
-                nazev:
-                    pobocky
-                        ?.where((p) => p.kod == pobocka)
-                        .firstOrNull
-                        ?.nazev ??
-                    pobocka,
-              ),
-            ),
-          ),
+          onPressed: () => _otevriKapacitu(context, pobocka, pobocky),
         ),
       if (ref.watch(mojePravaProvider).valueOrNull?.jeAdmin ?? false)
         ikona(
           key: const Key('plan-admin'),
           tooltip: 'Správa',
           icon: Icons.admin_panel_settings_outlined,
-          onPressed: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const AdminScreen())),
+          onPressed: () => _otevriAdmin(context),
         ),
     ];
     final zpet = IconButton(
@@ -3197,9 +3099,7 @@ class _OvladaniTelefonuState extends ConsumerState<_OvladaniTelefonu> {
           padding: EdgeInsets.symmetric(horizontal: naSirku ? 10 : 14),
           minimumSize: Size(0, vyskaTlacitka),
         ),
-        onPressed: () => ref.read(planZacatekProvider.notifier).state = pondeli(
-          ref.read(dnesProvider),
-        ),
+        onPressed: () => _naDnesek(ref),
         child: const Text('Dnes'),
       ),
     );
@@ -3360,7 +3260,7 @@ class _OvladaniTelefonuState extends ConsumerState<_OvladaniTelefonu> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Transform.translate(offset: const Offset(-8, 0), child: zpet),
-              Expanded(child: _Nadpis(palette: palette, telefon: true)),
+              Expanded(child: _Nadpis(palette: palette)),
               ...ikony,
             ],
           ),

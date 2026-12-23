@@ -81,15 +81,81 @@ class WorkshopSideNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final tmava = context.isDarkMode;
     if (kompaktni) return _kompaktni(context);
+    return RamNavigace(
+      // Bílý klíč - na bílé liště na navy dlaždici jako ikona aplikace.
+      // Pevný rozměr - dokud se obrázek nenačte, dlaždice nesmí
+      // splasknout do čárky.
+      logo: Container(
+        width: tmava ? null : 40,
+        height: tmava ? null : 40,
+        padding: EdgeInsets.all(tmava ? 0 : 4),
+        decoration: BoxDecoration(
+          color: tmava ? null : AppColors.primary,
+          borderRadius: BorderRadius.circular(Radii.button),
+        ),
+        child: Image.asset(
+          'assets/icon/png/adaptive/renoworkshop-foreground-432.png',
+          height: tmava ? 34 : 32,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+        ),
+      ),
+      onAplikace: onAplikace,
+      polozky: [
+        for (final (tab, popisek, ikona, ikonaAktivni) in _polozky)
+          if ((tab != WorkshopTab.admin || zobrazitAdmin) &&
+              (tab != WorkshopTab.reporty || zobrazitReporty)) ...[
+            PolozkaNavigace(
+              popisek: popisek,
+              ikona: tab == active ? ikonaAktivni : ikona,
+              jeAktivni: tab == active,
+              onTap: () => onSelect(tab),
+              pocet: tab == WorkshopTab.orders ? pocetZmen : 0,
+            ),
+            if (tab == WorkshopTab.orders)
+              PolozkaNavigace(
+                key: const Key('nav-vyhledat'),
+                popisek: 'Vyhledat',
+                ikona: Icons.document_scanner_outlined,
+                jeAktivni: false,
+                onTap: onVyhledat,
+              ),
+          ],
+      ],
+    );
+  }
+}
+
+/// Rám svislého pruhu na tabletu: logo, položky pod sebou, pod linkou
+/// Aplikace. Zakázky i plánovač klempírny mají stejný.
+///
+/// Iniciály přihlášeného tu nejsou - jsou v hlavičce zakázek i s volbou
+/// vzhledu, dvakrát vedle sebe působily jako chyba.
+class RamNavigace extends StatelessWidget {
+  const RamNavigace({
+    super.key,
+    required this.logo,
+    required this.polozky,
+    this.onAplikace,
+  });
+
+  final Widget logo;
+  final List<Widget> polozky;
+
+  /// Přepínač aplikací. `null` = není.
+  final VoidCallback? onAplikace;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       // I s okrajem displeje vlevo - obsah odsadí SafeArea.
       width: context.sirkaNavigace,
       decoration: BoxDecoration(
         color: palette.hlavicka,
-        border: tmava
+        border: context.isDarkMode
             ? null
             : Border(right: BorderSide(color: palette.hairline2)),
       ),
@@ -100,53 +166,18 @@ class WorkshopSideNav extends StatelessWidget {
             const SizedBox(height: Insets.xl),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Insets.base),
-              // Bílý klíč - na bílé liště na navy dlaždici jako ikona aplikace.
-              // Pevný rozměr - dokud se obrázek nenačte, dlaždice nesmí
-              // splasknout do čárky.
-              child: Container(
-                width: tmava ? null : 40,
-                height: tmava ? null : 40,
-                padding: EdgeInsets.all(tmava ? 0 : 4),
-                decoration: BoxDecoration(
-                  color: tmava ? null : AppColors.primary,
-                  borderRadius: BorderRadius.circular(Radii.button),
-                ),
-                child: Image.asset(
-                  'assets/icon/png/adaptive/renoworkshop-foreground-432.png',
-                  height: tmava ? 34 : 32,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.medium,
-                ),
-              ),
+              child: logo,
             ),
             const SizedBox(height: Insets.xxl),
-            for (final (tab, popisek, ikona, ikonaAktivni) in _polozky)
-              if ((tab != WorkshopTab.admin || zobrazitAdmin) &&
-                  (tab != WorkshopTab.reporty || zobrazitReporty)) ...[
-                _Polozka(
-                  popisek: popisek,
-                  ikona: tab == active ? ikonaAktivni : ikona,
-                  jeAktivni: tab == active,
-                  onTap: () => onSelect(tab),
-                  pocet: tab == WorkshopTab.orders ? pocetZmen : 0,
-                ),
-                const SizedBox(height: Insets.sm),
-                if (tab == WorkshopTab.orders) ...[
-                  _Polozka(
-                    key: const Key('nav-vyhledat'),
-                    popisek: 'Vyhledat',
-                    ikona: Icons.document_scanner_outlined,
-                    jeAktivni: false,
-                    onTap: onVyhledat,
-                  ),
-                  const SizedBox(height: Insets.sm),
-                ],
-              ],
+            for (final polozka in polozky) ...[
+              polozka,
+              const SizedBox(height: Insets.sm),
+            ],
             if (onAplikace case final otevri?) ...[
               const SizedBox(height: Insets.sm),
               Container(width: 32, height: 1, color: palette.hairline2),
               const SizedBox(height: Insets.md),
-              _Polozka(
+              PolozkaNavigace(
                 key: const Key('nav-aplikace'),
                 popisek: 'Aplikace',
                 ikona: Icons.apps_rounded,
@@ -154,8 +185,6 @@ class WorkshopSideNav extends StatelessWidget {
                 onTap: otevri,
               ),
             ],
-            // Iniciály přihlášeného tu nejsou - jsou v hlavičce zakázek
-            // i s volbou vzhledu, dvakrát vedle sebe působily jako chyba.
           ],
         ),
       ),
@@ -205,7 +234,7 @@ extension on WorkshopSideNav {
                   in WorkshopSideNav._polozky)
                 if ((tab != WorkshopTab.admin || zobrazitAdmin) &&
                     (tab != WorkshopTab.reporty || zobrazitReporty)) ...[
-                  _Polozka(
+                  PolozkaNavigace(
                     popisek: popisek,
                     ikona: tab == active ? ikonaAktivni : ikona,
                     jeAktivni: tab == active,
@@ -215,7 +244,7 @@ extension on WorkshopSideNav {
                   ),
                   const SizedBox(height: 4),
                   if (tab == WorkshopTab.orders) ...[
-                    _Polozka(
+                    PolozkaNavigace(
                       key: const Key('nav-vyhledat'),
                       popisek: 'Vyhledat',
                       ikona: Icons.document_scanner_outlined,
@@ -234,8 +263,9 @@ extension on WorkshopSideNav {
   }
 }
 
-class _Polozka extends StatelessWidget {
-  const _Polozka({
+/// Jedna položka svislého pruhu - ikona a popisek pod ní.
+class PolozkaNavigace extends StatelessWidget {
+  const PolozkaNavigace({
     super.key,
     required this.popisek,
     required this.ikona,
@@ -266,6 +296,8 @@ class _Polozka extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: Container(
           width: kompaktni ? 60 : null,
+          // Krátký popisek (Plán) má dlaždici jako ostatní.
+          constraints: BoxConstraints(minWidth: kompaktni ? 60 : 56),
           margin: kompaktni
               ? null
               : const EdgeInsets.symmetric(horizontal: Insets.sm),

@@ -1380,7 +1380,7 @@ void main() {
 
     expect(zdroj.obdobiPlanu, (DateTime(2026, 10, 12), DateTime(2026, 10, 18)));
     expect(find.text('12. 10. – 18. 10. 2026'), findsOneWidget);
-    expect(find.text('14. 10.'), findsOneWidget);
+    expect(find.textContaining('St 14. 10.'), findsOneWidget);
     // Brno: dvě zakázky, obě s kódem 416.
     expect(find.byKey(const Key('plan-radek-ZK-26-0001')), findsOneWidget);
     expect(find.byKey(const Key('plan-radek-ZK-26-0002')), findsOneWidget);
@@ -1733,6 +1733,8 @@ void main() {
           ),
         ),
       ],
+      // Celé hodiny jsou v hlavičce jen v širokém sloupci.
+      velikost: const Size(1600, 1000),
     );
     zdroj.kapacityPlanu = {
       '1': {
@@ -1743,7 +1745,7 @@ void main() {
     };
     await otevriPlanovac(tester);
 
-    // V hlavičce jen ukazatel: názvy dílen až v detailu, písmena pod segmenty.
+    // V hlavičce jen ukazatel: názvy dílen až v detailu, písmena u proužků.
     expect(find.byKey(const Key('plan-detail-vytizeni')), findsNothing);
     expect(find.text('Klempírna'), findsNothing);
     expect(find.text('K'), findsNWidgets(5));
@@ -2111,6 +2113,7 @@ void main() {
       await spust(
         tester,
         zakazky: [buildOrderDto(utvar: '11215', canPlanBodyshop: true)],
+        velikost: const Size(1600, 1000),
       );
       zdroj.kapacityPlanu = {
         '1': {
@@ -2861,6 +2864,149 @@ void main() {
     await tester.tap(find.byKey(const Key('plan-zrusit-filtry')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('plan-radek-ZK-26-0002')), findsOneWidget);
+  });
+
+  group('tablet: rozložení jako seznam zakázek a web', () {
+    List<ServiceOrderDto> hodne() => [
+      for (var i = 1; i <= 25; i++)
+        buildOrderDto(
+          id: 'ZK-26-${'$i'.padLeft(4, '0')}',
+          utvar: '11215',
+          canPlanBodyshop: true,
+          bodyshopPlan: plan('2026-10-13', '2026-10-14'),
+        ),
+    ];
+
+    testWidgets('lišta vlevo, hlavička v řádku, ovládání, legenda dole', (
+      tester,
+    ) async {
+      await spust(tester, zakazky: hodne());
+      await otevriPlanovac(tester);
+
+      // Hlavička jako u zakázek: 56 px, hledání v řádku s nadpisem.
+      final hlavicka = tester.getRect(
+        find.byKey(const Key('plan-hlavicka-tabletu')),
+      );
+      expect(hlavicka.height, 56);
+      expect(hlavicka.left, 92);
+      expect(
+        hlavicka.contains(
+          tester.getCenter(find.byKey(const Key('plan-hledani'))),
+        ),
+        isTrue,
+      );
+      expect(find.byKey(const Key('menu-uzivatele')), findsOneWidget);
+      expect(find.text('Vytížení K · M · L · celkem'), findsOneWidget);
+
+      // Mřížka od kraje ke kraji, pod ní legenda až dolů.
+      final mrizka = tester.getRect(find.byKey(const Key('plan-mrizka')));
+      final legenda = tester.getRect(
+        find.byKey(const Key('plan-legenda-dole')),
+      );
+      expect((mrizka.left, mrizka.right), (92, 1280));
+      expect(mrizka.bottom, legenda.top);
+      expect(legenda.bottom, 1000);
+      expect(
+        find.text(
+          'Klepnutím na den zobrazíte vytížení · klepnutím do mřížky '
+          'přidáte úkon',
+        ),
+        findsOneWidget,
+      );
+
+      // Aplikace v liště: jsme v plánu, Zakázky vedou zpátky na seznam.
+      await tester.tap(find.byKey(const Key('nav-aplikace')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('aplikace-plan')),
+          matching: find.text('Jste zde'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('aplikace-zakazky')));
+      await tester.pumpAndSettle();
+      expect(find.text('Zakázky na dílně'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('mřížka se posouvá uvnitř: záhlaví a zakázky zůstávají', (
+      tester,
+    ) async {
+      await spust(tester, zakazky: hodne(), velikost: const Size(1024, 768));
+      await otevriPlanovac(tester);
+      await tester.tap(find.text('14 dní'));
+      await tester.pumpAndSettle();
+      final den = find.byKey(const Key('plan-hlavicka-19'));
+      final bunka = find.byKey(const Key('plan-zakazka-ZK-26-0002'));
+      final prvni = tester.getRect(den);
+      final vlevo = tester.getTopLeft(bunka).dx;
+
+      // Do strany: dny jedou, sloupec se zakázkou stojí.
+      await tester.drag(
+        find.byKey(const Key('plan-mrizka')),
+        const Offset(-150, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(den).left, lessThan(prvni.left - 50));
+      expect(tester.getTopLeft(bunka).dx, vlevo);
+
+      // Dolů: řádky jedou, záhlaví dnů stojí.
+      final radek = tester.getTopLeft(bunka).dy;
+      await tester.drag(
+        find.byKey(const Key('plan-mrizka')),
+        const Offset(0, -60),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(bunka).dy, lessThan(radek - 20));
+      expect(tester.getRect(den).top, prvni.top);
+
+      // Klepnutí v posunuté mřížce trefí správný den i zakázku pod ní.
+      await tester.tap(find.byKey(const Key('plan-den-ZK-26-0004-20')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('20. 10.'), findsWidgets);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-zakazka-ZK-26-0004')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-hlavicka-tabletu')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('jen prohlížet: nápověda bez přidávání, Kapacita není', (
+      tester,
+    ) async {
+      await spust(
+        tester,
+        zakazky: hodne(),
+        prava: const MojePrava(
+          role: 'user',
+          poradace: {'10026': 'W'},
+          planovac: {'1': 'R'},
+        ),
+      );
+      await otevriPlanovac(tester);
+      expect(find.text('Klepnutím na den zobrazíte vytížení'), findsOneWidget);
+      expect(find.byKey(const Key('plan-kapacita')), findsNothing);
+      expect(find.byKey(const Key('plan-admin')), findsNothing);
+      expect(find.byKey(const Key('plan-nastaveni')), findsOneWidget);
+    });
+
+    testWidgets('na výšku bez lišty: Nastavení a Admin v hlavičce', (
+      tester,
+    ) async {
+      await spust(tester, zakazky: hodne(), velikost: const Size(744, 1133));
+      await otevriPlanovac(tester);
+      expect(find.byKey(const Key('nav-aplikace')), findsNothing);
+      expect(find.byKey(const Key('plan-nastaveni')), findsOneWidget);
+      expect(find.byKey(const Key('plan-admin')), findsOneWidget);
+      expect(find.byKey(const Key('plan-hledani')), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(const Key('plan-legenda-dole'))).bottom,
+        1133,
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('plánovač: admin má v hlavičce Admin', (tester) async {

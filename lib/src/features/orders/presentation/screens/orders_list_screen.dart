@@ -2,9 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../app/router.dart';
 import '../../../akce/presentation/akce_panel.dart';
 import '../../../akce/presentation/kampane_panel.dart';
 import '../../../../core/layout/rozlozeni.dart';
@@ -29,6 +27,7 @@ import '../widgets/tabulka_zakazek.dart';
 import '../../../settings/domain/entities/nastaveni.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../../plan/presentation/prepinac_aplikaci.dart';
+import '../../../../core/widgets/menu_uzivatele.dart';
 import '../../../../core/chyby/zobrazeni_chyby.dart';
 import '../../../../core/widgets/hlaska_chyby.dart';
 
@@ -485,11 +484,12 @@ class _ListHeader extends ConsumerWidget {
       vyska: nizke ? 40 : Sizes.searchFieldHeight,
       zaobleni: nizke ? 12 : Radii.input,
     );
-    // Přepínač aplikací jako na webu - Zakázky / Plán klempírny. Ve
-    // sloupci vedle detailu je v boční navigaci, v úzkém sloupci by
-    // zalomil nadpis.
+    // Přepínač aplikací - Zakázky / Plán klempírny. Na tabletu je položkou
+    // Aplikace v boční navigaci a podruhé tu není (Jan 23. 12. 2026);
+    // telefon na výšku ani na šířku ji v navigaci nemá.
+    final maVNavigaci = context.jeTablet && !context.jeTelefonNaSirku;
     List<Widget> prepinac({required bool velky}) => [
-      if (!naTablet) ...[
+      if (!maVNavigaci) ...[
         PrepinacAplikaci(naTmavem: naTmavem, velky: velky),
         SizedBox(width: velky ? Insets.xs : 6),
       ],
@@ -504,7 +504,7 @@ class _ListHeader extends ConsumerWidget {
       const SizedBox(width: Insets.sm),
       _PrepinacZobrazeni(naTmavem: naTmavem, vyska: velka ? 32 : 30),
       const SizedBox(width: Insets.sm),
-      _MenuUzivatele(
+      MenuUzivatele(
         jmeno: employee?.displayName,
         email: employee?.email,
         initials: employee?.initials ?? 'RW',
@@ -1036,69 +1036,6 @@ class _TlacitkoHeliosu extends StatelessWidget {
                   )
                 : Icon(Icons.sync_rounded, size: 19, color: barva),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Avatar v hlavičce otevře Nastavení - jako na webu (Jan 15. 12. 2026).
-/// Vzhled se přepíná tam, rychlá nabídka u avataru zrušena.
-class _MenuUzivatele extends StatelessWidget {
-  const _MenuUzivatele({
-    required this.jmeno,
-    required this.email,
-    required this.initials,
-    this.velikost = 34,
-  });
-
-  final String? jmeno;
-  final String? email;
-  final String initials;
-  final double velikost;
-
-  @override
-  Widget build(BuildContext context) {
-    final popis = ['Nastavení', ?jmeno, ?email].join('\n');
-    return Tooltip(
-      message: popis,
-      child: Semantics(
-        button: true,
-        label: 'Nastavení',
-        child: InkWell(
-          key: const Key('menu-uzivatele'),
-          customBorder: const CircleBorder(),
-          onTap: () => context.go(AppRoutes.settings),
-          child: _EmployeeAvatar(initials: initials, velikost: velikost),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmployeeAvatar extends StatelessWidget {
-  const _EmployeeAvatar({required this.initials, this.velikost = 34});
-
-  final String initials;
-  final double velikost;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: velikost,
-      height: velikost,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppColors.accent,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        initials,
-        style: const TextStyle(
-          fontFamily: AppFonts.sans,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
         ),
       ),
     );
