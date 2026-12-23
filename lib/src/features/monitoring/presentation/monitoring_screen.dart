@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/dimens.dart';
 import '../../../core/utils/date_formats.dart';
+import '../../../core/widgets/stranka_webu.dart';
 import '../../orders/domain/repositories/service_order_repository.dart';
 import '../domain/monitoring.dart';
 import 'monitoring_providers.dart';
@@ -69,7 +70,9 @@ class _Barvy {
 /// stránka Monitoring na webu: kolik lidí RenoWorkshop používá, kdy a co
 /// v něm dělají. Klepnutím na uživatele jeho časová osa.
 class MonitoringScreen extends ConsumerWidget {
-  const MonitoringScreen({super.key});
+  const MonitoringScreen({super.key, this.onZpet});
+
+  final VoidCallback? onZpet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,47 +82,44 @@ class MonitoringScreen extends ConsumerWidget {
 
     return ColoredBox(
       color: palette.background,
-      child: LayoutBuilder(
-        builder: (context, rozmery) {
-          final siroke = rozmery.maxWidth >= _sirkaVedleSebe;
-          return RefreshIndicator.adaptive(
-            onRefresh: () => ref.refresh(monitoringProvider(dni).future),
-            child: ListView(
-              key: const Key('monitoring'),
-              padding: EdgeInsets.fromLTRB(
-                siroke ? Insets.xl : Insets.lg,
-                Insets.base,
-                siroke ? Insets.xl : Insets.lg,
-                Insets.giant,
-              ),
-              children: [
-                _Obdobi(dni: dni, prehled: prehled.valueOrNull),
-                const SizedBox(height: Insets.base),
-                ...prehled.when(
-                  skipLoadingOnReload: true,
-                  loading: () => const [
-                    Padding(
-                      padding: EdgeInsets.all(Insets.giant),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  ],
-                  error: (chyba, _) => [
-                    Padding(
-                      padding: const EdgeInsets.all(Insets.xl),
-                      child: Text(
-                        chyba is ServiceOrderException
-                            ? chyba.message
-                            : 'Monitoring se nepodařilo načíst.',
-                        textAlign: TextAlign.center,
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, rozmery) {
+            final siroke = rozmery.maxWidth >= _sirkaVedleSebe;
+            return RefreshIndicator.adaptive(
+              onRefresh: () => ref.refresh(monitoringProvider(dni).future),
+              child: ListView(
+                key: const Key('monitoring'),
+                padding: okrajeStranky(context),
+                children: [
+                  _Hlavicka(dni: dni, prehled: prehled, onZpet: onZpet),
+                  ...prehled.when(
+                    skipLoadingOnReload: true,
+                    loading: () => const [
+                      Padding(
+                        padding: EdgeInsets.all(Insets.giant),
+                        child: Center(child: CircularProgressIndicator()),
                       ),
-                    ),
-                  ],
-                  data: (p) => _obsah(context, p, siroke: siroke, dni: dni),
-                ),
-              ],
-            ),
-          );
-        },
+                    ],
+                    error: (chyba, _) => [
+                      Padding(
+                        padding: const EdgeInsets.all(Insets.xl),
+                        child: Text(
+                          chyba is ServiceOrderException
+                              ? chyba.message
+                              : 'Monitoring se nepodařilo načíst.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                    data: (p) => _obsah(context, p, siroke: siroke, dni: dni),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -246,42 +246,35 @@ class MonitoringScreen extends ConsumerWidget {
   }
 }
 
-class _Obdobi extends ConsumerWidget {
-  const _Obdobi({required this.dni, required this.prehled});
+class _Hlavicka extends ConsumerWidget {
+  const _Hlavicka({required this.dni, required this.prehled, this.onZpet});
 
   final int dni;
-  final PrehledMonitoringu? prehled;
+  final AsyncValue<PrehledMonitoringu> prehled;
+  final VoidCallback? onZpet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
-    final p = prehled;
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: Insets.lg,
-      runSpacing: Insets.sm,
-      children: [
-        Text(
-          p == null
-              ? 'Z logu přístupů a událostí'
-              : '${AppDateFormat.dayMonth(p.od)} – ${AppDateFormat.dayMonth(p.do_)}'
-                    ' · z logu přístupů a událostí',
-          style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
-        ),
-        SegmentedButton<int>(
+    final p = prehled.valueOrNull;
+    return HlavickaStranky(
+      nadpis: 'Monitoring používání',
+      onZpet: onZpet,
+      popis: p == null
+          ? 'Z logu přístupů a událostí'
+          : '${AppDateFormat.dayMonth(p.od)} – ${AppDateFormat.dayMonth(p.do_)}'
+                ' · z logu přístupů a událostí',
+      ovladani: OvladaniStranky(
+        volba: PilulkyVolby<int>(
           key: const Key('monitoring-obdobi'),
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: [
-            for (final o in obdobiMonitoringu)
-              ButtonSegment(value: o.dni, label: Text(o.popisek)),
-          ],
-          selected: {dni},
-          onSelectionChanged: (v) =>
-              ref.read(obdobiMonitoringuProvider.notifier).state = v.first,
+          volby: [for (final o in obdobiMonitoringu) (o.dni, o.popisek)],
+          vybrana: dni,
+          onVyber: (v) =>
+              ref.read(obdobiMonitoringuProvider.notifier).state = v,
         ),
-      ],
+        onObnovit: prehled.isLoading
+            ? null
+            : () => ref.invalidate(monitoringProvider(dni)),
+      ),
     );
   }
 }

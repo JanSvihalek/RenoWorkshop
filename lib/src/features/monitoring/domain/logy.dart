@@ -3,6 +3,10 @@
 /// Admin › Logy na webu (`GET /admin/logs/access|events|options`).
 library;
 
+import 'package:intl/intl.dart';
+
+import '../../../core/utils/date_formats.dart';
+
 enum DruhLogu {
   pristupy('access', 'Přístupy'),
   udalosti('events', 'Události');
@@ -33,6 +37,18 @@ const volbyKliku = [
   ('bez_kliku', 'Bez kliknutí'),
   ('kliky', 'Jen kliknutí'),
 ];
+
+/// Kolik řádků na stránku jde vybrat.
+const velikostiStrankyLogu = [50, 100, 200, 500];
+
+/// „1–100 z 2 345“
+String popisStrankyLogu(int offset, int pocet, int celkem) => celkem == 0
+    ? '0 záznamů'
+    : '${cisloLogu(offset + 1)}–${cisloLogu(offset + pocet)} '
+          'z ${cisloLogu(celkem)}';
+
+/// „1 234“ s mezerou po tisících.
+String cisloLogu(int n) => NumberFormat.decimalPattern('cs_CZ').format(n);
 
 String _den(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -308,7 +324,13 @@ class ZaznamLogu {
         ('E-mail', j['email']),
         ('Zařízení', j['device']),
         ('Verze', j['version']),
-        ('Přijato službou', j['receivedAt']),
+        (
+          'Přijato službou',
+          switch (_cas(j['receivedAt'])) {
+            final kdy? => AppDateFormat.dateTime(kdy),
+            null => null,
+          },
+        ),
         ('Záznam', j['id']),
       ])
         if (_text(v is String ? v : v?.toString()) case final t?) (k, t),

@@ -1,27 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/theme/dimens.dart';
 import '../../../core/utils/date_formats.dart';
+import '../../../core/utils/hledani.dart';
+import '../../../core/widgets/stranka_webu.dart';
 import '../../monitoring/domain/monitoring.dart' show popisKlienta;
 import '../../orders/domain/repositories/service_order_repository.dart';
 import '../domain/zarizeni.dart';
 import 'zarizeni_providers.dart';
 
+const _sloupce = [
+  SloupecTabulky('Zařízení', min: 120, podil: 157),
+  SloupecTabulky('Naposledy', min: 92, podil: 5),
+  SloupecTabulky('Poprvé', min: 92, podil: 33),
+  SloupecTabulky('Stav', min: 130, podil: 6),
+  SloupecTabulky('', min: 158, podil: 239, vpravo: true),
+];
+
 /// Admin › Zařízení - povolit, zablokovat a pojmenovat telefony, iPady
-/// a prohlížeče. Stejné jako na webu.
+/// a prohlížeče. Vypadá stejně jako na webu (`ZarizeniStranka.tsx`).
 class ZarizeniScreen extends ConsumerStatefulWidget {
-  const ZarizeniScreen({super.key});
+  const ZarizeniScreen({super.key, this.onZpet});
+
+  final VoidCallback? onZpet;
 
   @override
   ConsumerState<ZarizeniScreen> createState() => _ZarizeniScreenState();
 }
 
 class _ZarizeniScreenState extends ConsumerState<ZarizeniScreen> {
-  String _hledat = '';
+  final _hledat = TextEditingController();
+
+  @override
+  void dispose() {
+    _hledat.dispose();
+    super.dispose();
+  }
 
   Future<void> _uloz(Future<void> Function() zmena, String hotovo) async {
     final zpravy = ScaffoldMessenger.of(context);
@@ -38,27 +53,27 @@ class _ZarizeniScreenState extends ConsumerState<ZarizeniScreen> {
   Future<void> _nastavStav(Zarizeni z, StavZarizeni stav) async {
     final blokuje = stav == StavZarizeni.blokovano;
     if (blokuje) {
-      final ano = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Zablokovat zařízení?'),
-          content: Text(
+      final ano = await ukazOkno<bool>(
+        context,
+        (context) => OknoStranky(
+          nadpis: 'Zablokovat zařízení?',
+          sirka: 420,
+          akce: [
+            TlacitkoStranky(
+              popisek: 'Ponechat',
+              onTap: () => Navigator.pop(context),
+            ),
+            TlacitkoStranky(
+              key: const Key('zarizeni-zablokovat-ano'),
+              popisek: 'Zablokovat',
+              vzhled: VzhledTlacitka.nebezpecne,
+              onTap: () => Navigator.pop(context, true),
+            ),
+          ],
+          child: Text(
             '${z.popisek} (naposledy ${z.posledniKdo ?? '–'}) se odhlásí '
             'a nikdo se na něm nepřihlásí, dokud ho znovu nepovolíte.',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Ponechat'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text(
-                'Zablokovat',
-                style: TextStyle(color: AppColors.danger),
-              ),
-            ),
-          ],
         ),
       );
       if (ano != true || !mounted) return;
@@ -70,10 +85,7 @@ class _ZarizeniScreenState extends ConsumerState<ZarizeniScreen> {
   }
 
   Future<void> _pojmenuj(Zarizeni z) async {
-    final nazev = await showDialog<String>(
-      context: context,
-      builder: (_) => _OknoNazvu(z),
-    );
+    final nazev = await ukazOkno<String>(context, (_) => _OknoNazvu(z));
     if (nazev == null || !mounted) return;
     await _uloz(
       () => ref.read(zarizeniDataSourceProvider).pojmenujZarizeni(z.id, nazev),
@@ -83,208 +95,171 @@ class _ZarizeniScreenState extends ConsumerState<ZarizeniScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final male = AppTextStyles.metaSmall.copyWith(color: palette.muted);
     final prehled = ref.watch(prehledZarizeniProvider);
-    final slovo = _hledat.trim().toLowerCase();
     final data = prehled.valueOrNull;
+    final slovo = proHledani(_hledat.text);
     final videna = [
       for (final z in data?.zarizeni ?? const <Zarizeni>[])
-        if ([
-          'č. ${z.id}',
-          z.nazev,
-          z.pocitac,
-          z.ip,
-          z.popis,
-          z.posledniKdo,
-          z.prvniKdo,
-          z.stav.popis,
-        ].nonNulls.join(' ').toLowerCase().contains(slovo))
+        if (proHledani(
+          [
+            'č. ${z.id}',
+            z.nazev,
+            z.pocitac,
+            z.ip,
+            z.popis,
+            z.posledniKdo,
+            z.prvniKdo,
+            z.stav.popis,
+          ].nonNulls.join('|'),
+        ).contains(slovo))
           z,
     ];
 
-    return ColoredBox(
-      color: palette.background,
-      child: RefreshIndicator.adaptive(
-        onRefresh: () => ref.refresh(prehledZarizeniProvider.future),
-        child: ListView(
-          key: const Key('zarizeni'),
-          padding: const EdgeInsets.fromLTRB(
-            Insets.lg,
-            Insets.base,
-            Insets.lg,
-            Insets.giant,
-          ),
-          children: [
-            if (data != null) ...[
-              Text(
-                data.vynucovat
-                    ? 'Nové zařízení musí povolit admin, do té doby se na něm '
-                          'nikdo nepřihlásí.'
-                    : 'Nové zařízení se povolí samo při prvním přihlášení. '
-                          'Zablokované se nepřihlásí.',
-                style: male,
-              ),
-              const SizedBox(height: Insets.sm),
-            ],
-            TextField(
-              key: const Key('zarizeni-hledat'),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Hledat zařízení nebo uživatele',
-              ),
-              onChanged: (t) => setState(() => _hledat = t),
-            ),
-            const SizedBox(height: Insets.sm),
-            if (prehled.isLoading && data == null)
-              const Padding(
-                padding: EdgeInsets.all(Insets.xl),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (prehled.hasError)
-              Padding(
-                padding: const EdgeInsets.all(Insets.xl),
-                child: Column(
-                  children: [
-                    Text(switch (prehled.error) {
-                      ServiceOrderException(:final message) => message,
-                      _ => 'Zařízení se nepodařilo načíst.',
-                    }, textAlign: TextAlign.center),
-                    TextButton(
-                      onPressed: () => ref.invalidate(prehledZarizeniProvider),
-                      child: const Text('Zkusit znovu'),
-                    ),
-                  ],
-                ),
-              )
-            else if (videna.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(Insets.xl),
-                child: Text(
-                  slovo.isEmpty ? 'Zatím žádné zařízení.' : 'Nic nenalezeno.',
-                  textAlign: TextAlign.center,
-                  style: male,
-                ),
-              ),
-            for (final z in videna)
-              _Radek(
-                z,
-                onStav: (stav) => _nastavStav(z, stav),
-                onPojmenovat: () => _pojmenuj(z),
-              ),
-          ],
+    return StrankaWebu(
+      klicPosunu: const Key('zarizeni'),
+      onObnovit: () => ref.refresh(prehledZarizeniProvider.future),
+      hlavicka: HlavickaStranky(
+        nadpis: 'Zařízení',
+        onZpet: widget.onZpet,
+        popis: data == null
+            ? null
+            : data.vynucovat
+            ? 'Nové zařízení musí povolit admin, do té doby se na něm nikdo '
+                  'nepřihlásí.'
+            : 'Nové zařízení se povolí samo při prvním přihlášení. '
+                  'Zablokované se nepřihlásí.',
+        ovladani: PoleTextu(
+          key: const Key('zarizeni-hledat'),
+          controller: _hledat,
+          napoveda: 'Hledat zařízení nebo uživatele',
+          onZmena: (_) => setState(() {}),
         ),
       ),
+      children: [
+        if (prehled.hasError)
+          ChybaStranky(
+            prehled.error,
+            nahradni: 'Zařízení se nepodařilo načíst.',
+          )
+        else if (data == null)
+          const NacitaniStranky('Načítám zařízení…')
+        else if (videna.isEmpty)
+          PrazdnoStranky(
+            ikona: Icons.devices_outlined,
+            nadpis: slovo.isEmpty ? 'Zatím žádné zařízení' : 'Nic nenalezeno',
+            text: slovo.isEmpty
+                ? 'Zapíše se samo při prvním přihlášení.'
+                : 'Zkuste jiné hledání.',
+          ),
+        if (videna.isNotEmpty)
+          TabulkaStranky(
+            sloupce: _sloupce,
+            radky: [
+              for (final z in videna)
+                RadekTabulky(key: Key('zarizeni-${z.id}'), bunky: _bunky(z)),
+            ],
+          ),
+      ],
     );
   }
-}
 
-/// Tlačítko podle textu - v motivu je přes celou šířku.
-final _uzke = FilledButton.styleFrom(
-  minimumSize: const Size(0, Sizes.minTouchTarget),
-);
-
-class _Radek extends StatelessWidget {
-  const _Radek(this.z, {required this.onStav, required this.onPojmenovat});
-
-  final Zarizeni z;
-  final ValueChanged<StavZarizeni> onStav;
-  final VoidCallback onPojmenovat;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final male = AppTextStyles.metaSmall.copyWith(color: palette.muted);
-    final kdy = z.naposledy;
-    return Container(
-      key: Key('zarizeni-${z.id}'),
-      padding: const EdgeInsets.symmetric(vertical: Insets.sm),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.hairline)),
-      ),
-      child: Row(
+  List<Widget> _bunky(Zarizeni z) {
+    final barvy = BarvyWebu.of(context);
+    String cas(DateTime? kdy) => kdy == null ? '' : AppDateFormat.dateTime(kdy);
+    final naposledy = z.naposledy;
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  z.popisek,
-                  style: AppTextStyles.cardBody.copyWith(
-                    color: palette.text,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  [
-                    'č. ${z.id}',
-                    if (z.klient != null) popisKlienta(z.klient),
-                    if (z.klient == 'aplikace') ?z.verze,
-                    if (z.nazev != null) ?z.pocitac,
-                    if ((z.nazev ?? z.pocitac) != null) ?z.popis,
-                    ?z.ip,
-                    if (z.toto) 'toto zařízení',
-                  ].join(' · '),
-                  style: male,
-                ),
-                Text(
-                  [
-                    'Naposledy ${z.posledniKdo ?? '–'}',
-                    if (kdy != null) AppDateFormat.relativeDateTime(kdy),
-                  ].join(' · '),
-                  style: male,
-                ),
-                Text(
-                  [
-                    z.stav.popis,
-                    if (z.rozhodnuto case final kdy?) ...[
-                      ?z.rozhodl,
-                      AppDateFormat.relativeDateTime(kdy),
-                    ],
-                  ].join(' · '),
-                  style: male.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: switch (z.stav) {
-                      StavZarizeni.povoleno => palette.muted,
-                      StavZarizeni.ceka => const Color(0xFFB8740A),
-                      StavZarizeni.blokovano => AppColors.danger,
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (z.stav == StavZarizeni.ceka)
-            FilledButton(
-              key: Key('zarizeni-povolit-${z.id}'),
-              style: _uzke,
-              onPressed: () => onStav(StavZarizeni.povoleno),
-              child: const Text('Povolit'),
-            ),
-          PopupMenuButton<VoidCallback>(
-            key: Key('zarizeni-menu-${z.id}'),
-            tooltip: 'Další akce',
-            onSelected: (akce) => akce(),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: onPojmenovat,
-                child: const Text('Pojmenovat'),
+          Wrap(
+            spacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                z.popisek,
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              if (z.stav != StavZarizeni.povoleno)
-                PopupMenuItem(
-                  value: () => onStav(StavZarizeni.povoleno),
-                  child: const Text('Povolit'),
-                ),
-              if (z.stav != StavZarizeni.blokovano && !z.toto)
-                PopupMenuItem(
-                  value: () => onStav(StavZarizeni.blokovano),
-                  child: const Text('Zablokovat'),
+              if (z.toto)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.palette.hlavickaPrvek,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: const Text(
+                    'toto zařízení',
+                    style: TextStyle(fontSize: 12.5),
+                  ),
                 ),
             ],
+          ),
+          Text(
+            [
+              'č. ${z.id}',
+              if (z.klient != null) popisKlienta(z.klient),
+              if (z.klient == 'aplikace') ?z.verze,
+              if (z.nazev != null) ?z.pocitac,
+              if ((z.nazev ?? z.pocitac) != null) ?z.popis,
+              ?z.ip,
+            ].join(' · '),
+            style: malyText(context),
           ),
         ],
       ),
-    );
+      DvaRadky(
+        Text(z.posledniKdo ?? '–'),
+        naposledy == null
+            ? ''
+            : '${AppDateFormat.dayMonthSmart(naposledy)} '
+                  '${AppDateFormat.time(naposledy)}',
+      ),
+      DvaRadky(Text(z.prvniKdo ?? '–'), cas(z.poprve)),
+      DvaRadky(
+        NezalomenyText(
+          z.stav.popis,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: switch (z.stav) {
+              StavZarizeni.povoleno => null,
+              StavZarizeni.ceka => barvy.oranzova,
+              StavZarizeni.blokovano => barvy.nebezpeci,
+            },
+          ),
+        ),
+        z.rozhodl == null || z.rozhodnuto == null
+            ? ''
+            : '${z.rozhodl} · ${cas(z.rozhodnuto)}',
+      ),
+      Wrap(
+        alignment: WrapAlignment.end,
+        children: [
+          TlacitkoStranky(
+            key: Key('zarizeni-pojmenovat-${z.id}'),
+            popisek: 'Pojmenovat',
+            ikona: Icons.edit,
+            onTap: () => _pojmenuj(z),
+          ),
+          if (z.stav != StavZarizeni.povoleno)
+            TlacitkoStranky(
+              key: Key('zarizeni-povolit-${z.id}'),
+              popisek: 'Povolit',
+              ikona: Icons.check,
+              onTap: () => _nastavStav(z, StavZarizeni.povoleno),
+            ),
+          if (z.stav != StavZarizeni.blokovano && !z.toto)
+            TlacitkoStranky(
+              key: Key('zarizeni-zablokovat-${z.id}'),
+              popisek: 'Zablokovat',
+              ikona: Icons.lock_outline,
+              vzhled: VzhledTlacitka.textoveNebezpecne,
+              onTap: () => _nastavStav(z, StavZarizeni.blokovano),
+            ),
+        ],
+      ),
+    ];
   }
 }
 
@@ -306,27 +281,28 @@ class _OknoNazvuState extends State<_OknoNazvu> {
     super.dispose();
   }
 
+  void _uloz() => Navigator.pop(context, _nazev.text.trim());
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Název zařízení'),
-    content: TextField(
-      key: const Key('zarizeni-nazev'),
-      controller: _nazev,
-      autofocus: true,
-      maxLength: 100,
-      decoration: const InputDecoration(hintText: 'iPad příjem Brno'),
-      onSubmitted: (t) => Navigator.pop(context, t.trim()),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Zrušit'),
-      ),
-      FilledButton(
-        style: _uzke,
-        onPressed: () => Navigator.pop(context, _nazev.text.trim()),
-        child: const Text('Uložit'),
+  Widget build(BuildContext context) => OknoStranky(
+    nadpis: 'Název zařízení',
+    podnadpis: widget.z.popis,
+    sirka: 440,
+    akce: [
+      TlacitkoStranky(popisek: 'Zrušit', onTap: () => Navigator.pop(context)),
+      TlacitkoStranky(
+        popisek: 'Uložit',
+        vzhled: VzhledTlacitka.hlavni,
+        onTap: _uloz,
       ),
     ],
+    child: PoleTextu(
+      key: const Key('zarizeni-nazev'),
+      controller: _nazev,
+      napoveda: 'iPad příjem Brno',
+      maxDelka: 100,
+      autofocus: true,
+      onPotvrdit: (_) => _uloz(),
+    ),
   );
 }

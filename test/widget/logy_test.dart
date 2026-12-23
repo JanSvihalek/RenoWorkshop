@@ -21,7 +21,7 @@ void main() {
 
   late FakeServiceOrderDataSource zdroj;
 
-  Future<void> spust(WidgetTester tester, {double sirka = 400}) async {
+  Future<void> spust(WidgetTester tester, {double sirka = 1180}) async {
     tester.view.physicalSize = Size(sirka, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -56,24 +56,27 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> naKonec(WidgetTester tester, Finder cil) =>
-      tester.scrollUntilVisible(
-        cil,
-        800,
-        scrollable: find.descendant(
-          of: find.byKey(const Key('logy')),
-          matching: find.byType(Scrollable),
-        ),
-      );
+  Future<void> tukni(WidgetTester tester, Finder cil) async {
+    await tester.ensureVisible(cil);
+    await tester.pumpAndSettle();
+    await tester.tap(cil);
+    await tester.pumpAndSettle();
+  }
 
-  testWidgets('přístupy: první stránka, další stránka, filtr podle uživatele', (
-    tester,
-  ) async {
+  Future<void> vyber(WidgetTester tester, String klic, String volba) async {
+    await tukni(tester, find.byKey(Key(klic)));
+    await tester.tap(find.text(volba).last);
+    await tester.pumpAndSettle();
+  }
+
+  Map<String, String> dotaz() => zdroj.dotazyLogu.last.$2;
+
+  testWidgets('přístupy: stránkování a filtr podle uživatele', (tester) async {
     await spust(tester);
 
-    final (druh, dotaz) = zdroj.dotazyLogu.single;
+    final (druh, prvni) = zdroj.dotazyLogu.single;
     expect(druh, DruhLogu.pristupy);
-    expect(dotaz, {
+    expect(prvni, {
       'from': '2026-11-13',
       'to': '2026-11-19',
       'show': 'akce',
@@ -82,77 +85,102 @@ void main() {
       'offset': '0',
       'limit': '100',
     });
-    expect(find.text('100 z 140 záznamů'), findsOneWidget);
+    expect(find.text('1–100 z 140'), findsNWidgets(2));
 
-    await naKonec(tester, find.byKey(const Key('logy-dalsi')));
-    await tester.tap(find.byKey(const Key('logy-dalsi')));
-    await tester.pumpAndSettle();
-    expect(zdroj.dotazyLogu.last.$2['offset'], '100');
+    // Předchozí na první stránce nic neudělá.
+    await tukni(tester, find.byKey(const Key('logy-predchozi')));
+    expect(zdroj.dotazyLogu, hasLength(1));
 
-    await tester.drag(find.byKey(const Key('logy')), const Offset(0, 20000));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('logy-jen-akce')));
-    await tester.pumpAndSettle();
-    expect(zdroj.dotazyLogu.last.$2['show'], 'vse');
+    await tukni(tester, find.byKey(const Key('logy-dalsi-dole')));
+    expect(dotaz()['offset'], '100');
+    expect(find.text('101–140 z 140'), findsNWidgets(2));
+    await tukni(tester, find.byKey(const Key('logy-predchozi')));
+    expect(dotaz()['offset'], '0');
 
-    // Klepnutí na jméno vyfiltruje jen toho uživatele.
-    await tester.drag(find.byKey(const Key('logy')), const Offset(0, 20000));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Eva Malá').first);
-    await tester.pumpAndSettle();
-    expect(zdroj.dotazyLogu.last.$2['email'], 'eva.mala@example.cz');
-    expect(zdroj.dotazyLogu.last.$2['offset'], '0');
-    expect(find.text('Filtr (1)'), findsOneWidget);
+    await vyber(tester, 'logy-na-stranku', '50 na stránku');
+    expect(dotaz()['limit'], '50');
+
+    await vyber(tester, 'logy-filtr-zobrazit', 'Všechny požadavky');
+    expect(dotaz()['show'], 'vse');
+
+    // Klepnutí na jméno vyfiltruje jen toho uživatele - od první stránky.
+    await tukni(tester, find.byKey(const Key('logy-dalsi')));
+    expect(dotaz()['offset'], '50');
+    await tukni(tester, find.text('Eva Malá').first);
+    expect(dotaz()['email'], 'eva.mala@example.cz');
+    expect(dotaz()['offset'], '0');
+
+    await tukni(tester, find.text('Zrušit filtr (1)'));
+    expect(dotaz().containsKey('email'), isFalse);
+    // Volba Zobrazit zůstává.
+    expect(dotaz()['show'], 'vse');
   });
 
   testWidgets('řádek se rozbalí, chyba služby je vidět celá', (tester) async {
     await spust(tester);
 
-    await naKonec(tester, find.byKey(const Key('log-8995')));
-    await tester.tap(find.byKey(const Key('log-8995')));
-    await tester.pumpAndSettle();
+    await tukni(tester, find.text('19. 11. 2026, 8:25'));
     expect(find.text('internal: Database timeout'), findsOneWidget);
-    expect(find.text('Otevřít zakázku ZK-26-0015'), findsOneWidget);
+    // Otevřený je vždy jen jeden.
+    await tukni(tester, find.text('19. 11. 2026, 8:18'));
+    expect(find.text('internal: Database timeout'), findsNothing);
+    expect(find.text('10.0.0.6'), findsOneWidget);
   });
 
-  testWidgets('filtr v okně a řazení; události mají vlastní pole', (
+  testWidgets('filtr, řazení hlavičkou; události mají vlastní pole', (
     tester,
   ) async {
     await spust(tester);
 
-    await tester.tap(find.byKey(const Key('logy-filtr')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('logy-filtr-vysledek')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Chyby služby 5xx').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('logy-filtr-pouzit')));
-    await tester.pumpAndSettle();
-    expect(zdroj.dotazyLogu.last.$2['result'], '5xx');
+    await vyber(tester, 'logy-filtr-vysledek', 'Chyby služby 5xx');
+    expect(dotaz()['result'], '5xx');
 
-    await tester.tap(find.byKey(const Key('logy-razeni')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Doba').last);
-    await tester.pumpAndSettle();
-    expect(zdroj.dotazyLogu.last.$2['sort'], 'trvani');
-    expect(zdroj.dotazyLogu.last.$2['dir'], 'desc');
+    await tukni(tester, find.byKey(const Key('razeni-trvani')));
+    expect(dotaz()['sort'], 'trvani');
+    expect(dotaz()['dir'], 'desc');
+    await tukni(tester, find.byKey(const Key('razeni-trvani')));
+    expect(dotaz()['dir'], 'asc');
 
-    await tester.tap(find.text('Události'));
+    // Text se pošle až po dopsání, jedním dotazem.
+    final pred = zdroj.dotazyLogu.length;
+    final cesta = find.byKey(const Key('logy-filtr-cesta'));
+    await tester.enterText(cesta, 'sta');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(cesta, 'stavy');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(zdroj.dotazyLogu, hasLength(pred));
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    final (druh, dotaz) = zdroj.dotazyLogu.last;
-    expect(druh, DruhLogu.udalosti);
+    expect(zdroj.dotazyLogu, hasLength(pred + 1));
+    expect(dotaz()['path'], 'stavy');
+
+    await tukni(tester, find.text('Události'));
+    expect(zdroj.dotazyLogu.last.$1, DruhLogu.udalosti);
     // Výsledek i Jen akce patří jen k přístupům, řazení se vrátí na čas.
     // U událostí je show volba kliknutí.
-    expect(dotaz.containsKey('result'), isFalse);
-    expect(dotaz['show'], 'vse');
-    expect(dotaz['sort'], 'cas');
+    expect(dotaz().containsKey('result'), isFalse);
+    expect(dotaz()['show'], 'vse');
+    expect(dotaz()['sort'], 'cas');
     expect(find.text('sit_nedostupna'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('logy-kliky')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bez kliknutí').last);
-    await tester.pumpAndSettle();
-    expect(zdroj.dotazyLogu.last.$2['show'], 'bez_kliku');
+    await vyber(tester, 'logy-filtr-kliky', 'Bez kliknutí');
+    expect(dotaz()['show'], 'bez_kliku');
+  });
+
+  testWidgets('telefon: pole pod sebou, tabulka do strany', (tester) async {
+    await spust(tester, sirka: 390);
+    final od = tester.getRect(find.byKey(const Key('logy-od')));
+    final do_ = tester.getRect(find.byKey(const Key('logy-do')));
+    expect(do_.top, greaterThan(od.bottom));
+    expect(do_.left, od.left);
+    await tukni(tester, find.byKey(const Key('razeni-trvani')));
+    expect(dotaz()['sort'], 'trvani');
+    expect(tester.takeException(), isNull);
+  });
+
+  test('popis stránky', () {
+    expect(popisStrankyLogu(0, 0, 0), '0 záznamů');
+    expect(popisStrankyLogu(100, 40, 140), '101–140 z 140');
   });
 
   test('dotaz: jen neprázdná pole daného logu', () {

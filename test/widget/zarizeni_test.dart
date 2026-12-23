@@ -21,7 +21,7 @@ void main() {
 
   late FakeServiceOrderDataSource zdroj;
 
-  Future<void> spust(WidgetTester tester, {double sirka = 400}) async {
+  Future<void> spust(WidgetTester tester, {double sirka = 1180}) async {
     tester.view.physicalSize = Size(sirka, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -67,33 +67,38 @@ void main() {
 
   testWidgets('zablokování se potvrzuje, tohle zařízení nejde', (tester) async {
     await spust(tester);
-    await tester.tap(find.byKey(const Key('zarizeni-menu-1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Zablokovat'), findsNothing);
-    await tester.tapAt(Offset.zero);
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('zarizeni-zablokovat-1')), findsNothing);
 
-    Future<void> zablokuj(String odpoved) async {
-      await tester.tap(find.byKey(const Key('zarizeni-menu-2')));
+    Future<void> zablokuj(Finder odpoved) async {
+      await tester.tap(find.byKey(const Key('zarizeni-zablokovat-2')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Zablokovat'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(odpoved));
+      await tester.tap(odpoved);
       await tester.pumpAndSettle();
     }
 
-    await zablokuj('Ponechat');
+    await zablokuj(find.text('Ponechat'));
     expect(zdroj.zarizeni.last.stav, StavZarizeni.povoleno);
-    await zablokuj('Zablokovat');
+    await zablokuj(find.byKey(const Key('zarizeni-zablokovat-ano')));
     expect(zdroj.zarizeni.last.stav, StavZarizeni.blokovano);
     expect(find.text('Zablokováno'), findsOneWidget);
   });
 
+  testWidgets('telefon: k tlačítkům se tabulka posune do strany', (
+    tester,
+  ) async {
+    await spust(tester, sirka: 390);
+    final povolit = find.byKey(const Key('zarizeni-povolit-4'));
+    await tester.ensureVisible(povolit);
+    await tester.pumpAndSettle();
+    await tester.tap(povolit);
+    await tester.pumpAndSettle();
+    expect(zdroj.zarizeni.first.stav, StavZarizeni.povoleno);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('pojmenování a hledání podle uživatele', (tester) async {
     await spust(tester);
-    await tester.tap(find.byKey(const Key('zarizeni-menu-2')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pojmenovat'));
+    await tester.tap(find.byKey(const Key('zarizeni-pojmenovat-2')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('zarizeni-nazev')),
@@ -103,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Telefon mistr'), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('zarizeni-hledat')), 'dvořák');
+    await tester.enterText(find.byKey(const Key('zarizeni-hledat')), 'dvorak');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('zarizeni-2')), findsOneWidget);
     expect(find.byKey(const Key('zarizeni-1')), findsNothing);

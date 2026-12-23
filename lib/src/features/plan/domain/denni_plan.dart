@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../core/utils/hledani.dart';
 import '../../orders/domain/entities/plan_klempirny.dart';
 import 'prehled_planu.dart';
 
@@ -491,27 +492,17 @@ StavBloku stavBloku(PraceDne p, int? ted) {
   }
 }
 
-const _diakritika = 'áäčďéěëíňóöřšťúůüýž';
-const _bezDiakritiky = 'aacdeeeinoorstuuuyz';
-
-String _proHledani(String text) => String.fromCharCodes(
-  text.toLowerCase().runes.where((r) => r != 0x20).map((r) {
-    final i = _diakritika.indexOf(String.fromCharCode(r));
-    return i < 0 ? r : _bezDiakritiky.codeUnitAt(i);
-  }),
-);
-
 /// Zakázky podle SPZ, čísla, modelu a zákazníka - bez ohledu na diakritiku,
 /// velikost písmen a mezery.
 List<ZakazkaKPrirazeni> hledejZakazky(
   List<ZakazkaKPrirazeni> zakazky,
   String hledani,
 ) {
-  final dotaz = _proHledani(hledani);
+  final dotaz = proHledani(hledani);
   if (dotaz.isEmpty) return zakazky;
   return [
     for (final z in zakazky)
-      if (_proHledani(
+      if (proHledani(
         [z.id, ?z.spz, ?z.model, ?z.zakaznik].join('|'),
       ).contains(dotaz))
         z,

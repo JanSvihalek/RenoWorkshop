@@ -5,211 +5,145 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/theme/dimens.dart';
 import '../../../core/utils/date_formats.dart';
-import '../../orders/domain/repositories/service_order_repository.dart';
+import '../../../core/widgets/stranka_webu.dart';
 import '../../orders/presentation/controllers/orders_providers.dart';
 import '../domain/reporty.dart';
 import 'reporty_providers.dart';
 
-/// Od jaké šířky je obsah zúžený na střed - na tabletu by řádky byly
-/// zbytečně dlouhé.
-const _maxSirka = 900.0;
+const _tucne = TextStyle(fontWeight: FontWeight.w700);
 
-/// Barva stavu, který pořád běží - jako „probíhá" na webu.
-Color _barvaProbiha(BuildContext context) =>
-    context.isDarkMode ? const Color(0xFFE8A93A) : const Color(0xFFB8740A);
-
-/// Reporty pro vedoucí (záložka Reporty) - stejné jako stránka Reporty na
-/// webu. Doby dílenských stavů za období, klepnutím na stav jednotlivé
-/// zakázky. Vidí admin a vedoucí, kterým admin povolil Reporty u pořadače.
+/// Reporty pro vedoucí (záložka Reporty) - vypadá stejně jako stránka
+/// Reporty na webu (`ReportyStranka.tsx`). Doby dílenských stavů za období,
+/// klepnutím na stav jednotlivé zakázky. Vidí admin a vedoucí, kterým admin
+/// povolil Reporty u pořadače.
 class ReportyScreen extends ConsumerWidget {
   const ReportyScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
+    final smi = ref.watch(mojePravaProvider).valueOrNull?.vidiReporty ?? true;
+    if (!smi) {
+      return ColoredBox(
+        color: context.palette.background,
+        child: const Center(
+          child: PrazdnoStranky(
+            ikona: Icons.lock_outline,
+            nadpis: 'Reporty vidí vedoucí',
+            text: 'Přístup k reportům vám u pořadače nastaví admin.',
+          ),
+        ),
+      );
+    }
+
     final dotaz = ref.watch(dotazReportuProvider);
     final report = ref.watch(dobyStavuProvider(dotaz));
-    final smi = ref.watch(mojePravaProvider).valueOrNull?.vidiReporty ?? true;
+    final r = report.valueOrNull;
+    void zmen(DotazReportu novy) =>
+        ref.read(dotazReportuProvider.notifier).state = novy;
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      appBar: AppBar(
-        backgroundColor: palette.background,
-        surfaceTintColor: Colors.transparent,
-        automaticallyImplyLeading: false,
-        title: Text(
-          'Reporty',
-          style: AppTextStyles.sectionTitle.copyWith(color: palette.text),
+    return StrankaWebu(
+      klicPosunu: const Key('reporty'),
+      onObnovit: () => ref.refresh(dobyStavuProvider(dotaz).future),
+      hlavicka: HlavickaStranky(
+        nadpis: 'Reporty',
+        popis:
+            'Doby dílenských stavů · '
+            '${r == null ? 'načítám…' : '${AppDateFormat.date(r.od)} – ${AppDateFormat.date(r.do_)}'}',
+        ovladani: OvladaniStranky(
+          volba: PilulkyVolby<int>(
+            key: const Key('reporty-obdobi'),
+            volby: [for (final o in obdobiReportu) (o.dni, o.popisek)],
+            vybrana: dotaz.rychlaVolba(),
+            onVyber: (dni) =>
+                zmen(DotazReportu.poslednich(dni, poradac: dotaz.poradac)),
+          ),
+          onObnovit: report.isLoading
+              ? null
+              : () => ref.invalidate(dobyStavuProvider(dotaz)),
         ),
       ),
-      body: !smi
-          ? const _BezPrava()
-          : RefreshIndicator.adaptive(
-              onRefresh: () => ref.refresh(dobyStavuProvider(dotaz).future),
-              child: ListView(
-                key: const Key('reporty'),
-                padding: const EdgeInsets.fromLTRB(
-                  Insets.lg,
-                  Insets.sm,
-                  Insets.lg,
-                  Insets.giant,
-                ),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: _maxSirka),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _Filtr(
-                            dotaz: dotaz,
-                            poradace: report.valueOrNull?.poradace ?? const [],
-                          ),
-                          const SizedBox(height: Insets.base),
-                          _KartaDobStavu(dotaz: dotaz, report: report),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      children: [
+        _Filtr(dotaz: dotaz, onZmena: zmen),
+        _KartaDobStavu(dotaz: dotaz, report: report),
+      ],
     );
   }
 }
 
-class _BezPrava extends StatelessWidget {
-  const _BezPrava();
+/// Vlastní období od–do a pořadač.
+class _Filtr extends ConsumerStatefulWidget {
+  const _Filtr({required this.dotaz, required this.onZmena});
+
+  final DotazReportu dotaz;
+  final ValueChanged<DotazReportu> onZmena;
+
+  @override
+  ConsumerState<_Filtr> createState() => _FiltrState();
+}
+
+class _FiltrState extends ConsumerState<_Filtr> {
+  /// Pořadače z poslední odpovědi - při načítání jiného období výběr
+  /// nesmí zmizet a poskočit s ním celá stránka.
+  List<({String kod, String nazev})> _poradace = const [];
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Insets.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.lock_outline, size: 40, color: palette.muted),
-            const SizedBox(height: Insets.md),
-            Text(
-              'Reporty vidí vedoucí',
-              style: AppTextStyles.cardBody.copyWith(
-                color: palette.text,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: Insets.xs),
-            Text(
-              'Přístup k reportům vám u pořadače nastaví admin.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Období (rychlá volba nebo vlastní od–do) a pořadač.
-class _Filtr extends ConsumerWidget {
-  const _Filtr({required this.dotaz, required this.poradace});
-
-  final DotazReportu dotaz;
-  final List<({String kod, String nazev})> poradace;
-
-  void _zmen(WidgetRef ref, DotazReportu novy) =>
-      ref.read(dotazReportuProvider.notifier).state = novy;
-
-  Future<void> _vlastni(BuildContext context, WidgetRef ref) async {
-    final dnes = DateTime.now();
-    final vybrane = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2026),
-      lastDate: DateTime(dnes.year, dnes.month, dnes.day),
-      initialDateRange: DateTimeRange(start: dotaz.od, end: dotaz.do_),
-      helpText: 'Období reportu',
-      saveText: 'Použít',
-    );
-    if (vybrane == null) return;
-    _zmen(ref, dotaz.copyWith(od: vybrane.start, do_: vybrane.end));
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
-    final rychla = dotaz.rychlaVolba();
-    final popisObdobi =
-        '${AppDateFormat.date(dotaz.od)} – ${AppDateFormat.date(dotaz.do_)}';
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: Insets.lg,
-      runSpacing: Insets.sm,
+    final dotaz = widget.dotaz;
+    _poradace =
+        ref.watch(dobyStavuProvider(dotaz)).valueOrNull?.poradace ?? _poradace;
+    final ted = DateTime.now();
+    final dnes = DateTime(ted.year, ted.month, ted.day);
+    return MrizkaFiltru(
       children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: Insets.sm,
-          runSpacing: Insets.xs,
-          children: [
-            SegmentedButton<int>(
-              key: const Key('reporty-obdobi'),
-              showSelectedIcon: false,
-              emptySelectionAllowed: true,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              segments: [
-                for (final o in obdobiReportu)
-                  ButtonSegment(value: o.dni, label: Text(o.popisek)),
-              ],
-              selected: {?rychla},
-              onSelectionChanged: (v) {
-                if (v.isEmpty) return;
-                _zmen(
-                  ref,
-                  DotazReportu.poslednich(v.first, poradac: dotaz.poradac),
-                );
-              },
-            ),
-            TextButton.icon(
-              key: const Key('reporty-vlastni-obdobi'),
-              onPressed: () => _vlastni(context, ref),
-              icon: const Icon(Icons.date_range, size: 18),
-              label: Text(
-                popisObdobi,
-                style: AppTextStyles.metaSmall.copyWith(
-                  color: rychla == null ? AppColors.accent : palette.muted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+        PoleFiltru(
+          popisek: 'Od',
+          child: PoleData(
+            key: const Key('reporty-od'),
+            hodnota: dotaz.od,
+            od: DateTime(2026),
+            do_: dotaz.do_,
+            onZmena: (den) => widget.onZmena(dotaz.copyWith(od: den)),
+          ),
         ),
-        if (poradace.length > 1)
-          DropdownButton<String?>(
-            key: const Key('reporty-poradac'),
-            value: poradace.any((p) => p.kod == dotaz.poradac)
-                ? dotaz.poradac
-                : null,
-            underline: const SizedBox.shrink(),
-            style: AppTextStyles.cardBody.copyWith(color: palette.text),
-            items: [
-              const DropdownMenuItem(
-                value: null,
-                child: Text('Všechny pořadače'),
-              ),
-              for (final p in poradace)
-                DropdownMenuItem(value: p.kod, child: Text(p.nazev)),
-            ],
-            onChanged: (kod) => _zmen(ref, dotaz.copyWith(poradac: () => kod)),
+        PoleFiltru(
+          popisek: 'Do',
+          child: PoleData(
+            key: const Key('reporty-do'),
+            hodnota: dotaz.do_,
+            od: dotaz.od,
+            do_: dnes,
+            onZmena: (den) => widget.onZmena(dotaz.copyWith(do_: den)),
+          ),
+        ),
+        if (_poradace.length > 1)
+          PoleFiltru(
+            popisek: 'Pořadač',
+            child: PoleVyberu<String?>(
+              key: const Key('reporty-poradac'),
+              hodnota: dotaz.poradac,
+              volby: [
+                (null, 'Všechny'),
+                for (final p in _poradace) (p.kod, p.nazev),
+              ],
+              onZmena: (kod) =>
+                  widget.onZmena(dotaz.copyWith(poradac: () => kod)),
+            ),
           ),
       ],
     );
   }
 }
+
+const _sloupceStavu = [
+  SloupecTabulky('Stav', min: 96, podil: 143),
+  SloupecTabulky('Počet', min: 60, podil: 1, vpravo: true),
+  SloupecTabulky('Průměr', min: 160, podil: 91),
+  SloupecTabulky('Medián', min: 90, podil: 41, vpravo: true),
+  SloupecTabulky('Nejkratší', min: 88, podil: 22, vpravo: true),
+  SloupecTabulky('Nejdelší', min: 88, podil: 14, vpravo: true),
+  SloupecTabulky('Probíhá', min: 72, podil: 27, vpravo: true),
+];
 
 class _KartaDobStavu extends StatelessWidget {
   const _KartaDobStavu({required this.dotaz, required this.report});
@@ -219,328 +153,160 @@ class _KartaDobStavu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final male = AppTextStyles.metaSmall.copyWith(color: palette.muted);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Insets.xl,
-        Insets.lg,
-        Insets.xl,
-        Insets.lg,
-      ),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.hairline),
-        boxShadow: palette.cardShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Doby stavů',
-            style: AppTextStyles.cardBody.copyWith(
-              color: palette.text,
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Od zahájení stavu do zahájení dalšího stavu na zakázce (bez '
-            'dalšího do Dokončit). Kalendářní čas včetně nocí a víkendů, '
-            'zrušené stavy se nepočítají. Stavy zahájené v období, jen ty, '
-            'které má pořadač zakázky teď v nabídce. '
-            'Klepnutím na stav uvidíte zakázky.',
-            style: male,
-          ),
-          const SizedBox(height: Insets.base),
-          ...report.when(
-            skipLoadingOnReload: true,
-            loading: () => const [
-              Padding(
-                padding: EdgeInsets.all(Insets.xl),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            ],
-            error: (chyba, _) => [
-              Text(
-                chyba is ServiceOrderException
-                    ? chyba.message
-                    : 'Report se nepodařilo načíst.',
-                style: male,
-              ),
-            ],
-            data: (r) => r.stavy.isEmpty
-                ? [
-                    Text(
-                      'V tomto období nebyl zahájený žádný stav.',
-                      style: male,
-                    ),
-                  ]
-                : [
-                    for (final (i, s) in r.stavy.indexed) ...[
-                      if (i > 0) Divider(height: 1, color: palette.hairline),
-                      _RadekStavu(
-                        stav: s,
-                        maxPrumer: r.maxPrumer,
-                        dotaz: dotaz,
+    return KartaStranky(
+      nadpis: 'Doby stavů',
+      popis:
+          'Od zahájení stavu do zahájení dalšího stavu na zakázce (bez '
+          'dalšího do Dokončit). Kalendářní čas včetně nocí a víkendů, '
+          'zrušené stavy se nepočítají. Stavy zahájené v období, jen ty, '
+          'které má pořadač zakázky teď v nabídce. Klepnutím na řádek '
+          'uvidíte zakázky.',
+      child: report.when(
+        skipLoadingOnReload: true,
+        loading: () => const NacitaniStranky('Počítám doby stavů…'),
+        error: (chyba, _) =>
+            ChybaStranky(chyba, nahradni: 'Report se nepodařilo načíst.'),
+        data: (r) => r.stavy.isEmpty
+            ? Text(
+                'V tomto období nebyl zahájený žádný stav.',
+                style: malyText(context),
+              )
+            : TabulkaStranky(
+                sloupce: _sloupceStavu,
+                radky: [
+                  for (final s in r.stavy)
+                    RadekTabulky(
+                      key: Key('report-stav-${s.kod}'),
+                      onTap: () => ukazOkno<void>(
+                        context,
+                        (_) => OknoVyskytu(dotaz: dotaz, stav: s),
                       ),
-                    ],
-                  ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RadekStavu extends StatelessWidget {
-  const _RadekStavu({
-    required this.stav,
-    required this.maxPrumer,
-    required this.dotaz,
-  });
-
-  final DobaStavu stav;
-  final int maxPrumer;
-  final DotazReportu dotaz;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final male = AppTextStyles.metaSmall.copyWith(color: palette.muted);
-    final podil = stav.prumer == null || maxPrumer <= 0
-        ? 0.0
-        : (stav.prumer! / maxPrumer).clamp(0.02, 1.0);
-    return InkWell(
-      key: Key('report-stav-${stav.kod}'),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => VyskytyStavuScreen(dotaz: dotaz, stav: stav),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Insets.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text(
-                    stav.nazev,
-                    style: AppTextStyles.cardBody.copyWith(
-                      color: palette.text,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  // Ø = průměr.
-                  'Ø ${formatDoby(stav.prumer)}',
-                  style: AppTextStyles.cardBody.copyWith(
-                    color: palette.text,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(width: Insets.xs),
-                Icon(Icons.chevron_right, size: 18, color: palette.muted),
-              ],
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: podil,
-                minHeight: 6,
-                backgroundColor: palette.hairline,
-                color: AppColors.accent,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text.rich(
-              TextSpan(
-                style: male,
-                children: [
-                  TextSpan(
-                    text:
-                        'medián ${formatDoby(stav.median)} · nejkratší '
-                        '${formatDoby(stav.min)} · nejdelší '
-                        '${formatDoby(stav.max)} · ${stav.pocet}× skončeno',
-                  ),
-                  if (stav.probiha > 0)
-                    TextSpan(
-                      text: ' · ${stav.probiha}× probíhá',
-                      style: TextStyle(
-                        color: _barvaProbiha(context),
-                        fontWeight: FontWeight.w600,
-                      ),
+                      bunky: [
+                        Text(s.nazev, style: _tucne),
+                        Text('${s.pocet}'),
+                        _Prumer(minut: s.prumer, nejvic: r.maxPrumer),
+                        NezalomenyText(formatDoby(s.median)),
+                        NezalomenyText(formatDoby(s.min)),
+                        NezalomenyText(formatDoby(s.max)),
+                        Text(s.probiha > 0 ? '${s.probiha}' : '–'),
+                      ],
                     ),
                 ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
 }
 
+/// Průměr a pod ním pruh vůči nejdelšímu průměru.
+class _Prumer extends StatelessWidget {
+  const _Prumer({required this.minut, required this.nejvic});
+
+  final int? minut;
+  final int nejvic;
+
+  @override
+  Widget build(BuildContext context) {
+    final minut = this.minut ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NezalomenyText(formatDoby(this.minut)),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: ColoredBox(
+            color: context.palette.hairline,
+            child: SizedBox(
+              height: 6,
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: minut <= 0 || nejvic <= 0
+                    ? 0
+                    : (minut / nejvic).clamp(0.02, 1.0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+const _sloupceVyskytu = [
+  SloupecTabulky('Zakázka', min: 130, podil: 153),
+  SloupecTabulky('Zahájeno', min: 146, podil: 42),
+  SloupecTabulky('Skončeno', min: 146, podil: 42),
+  SloupecTabulky('Doba', min: 96, podil: 17, vpravo: true),
+];
+
 /// Jednotlivé zakázky se stavem - nejdelší nahoře, běžící na konci.
-/// Klepnutím detail zakázky.
-class VyskytyStavuScreen extends ConsumerWidget {
-  const VyskytyStavuScreen({
-    super.key,
-    required this.dotaz,
-    required this.stav,
-  });
+/// Klepnutím na SPZ detail zakázky; po návratu je okno pořád otevřené.
+class OknoVyskytu extends ConsumerWidget {
+  const OknoVyskytu({super.key, required this.dotaz, required this.stav});
 
   final DotazReportu dotaz;
   final DobaStavu stav;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
-    final klic = (dotaz: dotaz, stav: stav.kod);
-    final vyskyty = ref.watch(vyskytyStavuProvider(klic));
-    final male = AppTextStyles.metaSmall.copyWith(color: palette.muted);
-    return Scaffold(
-      backgroundColor: palette.background,
-      appBar: AppBar(
-        backgroundColor: palette.background,
-        surfaceTintColor: Colors.transparent,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              stav.nazev,
-              style: AppTextStyles.sectionTitle.copyWith(color: palette.text),
-            ),
-            Text(
-              'Průměr ${formatDoby(stav.prumer)} · medián '
-              '${formatDoby(stav.median)} · ${stav.pocet}× skončeno'
-              '${stav.probiha > 0 ? ', ${stav.probiha}× probíhá' : ''}',
-              style: male,
-            ),
-          ],
-        ),
-      ),
-      body: vyskyty.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (chyba, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(Insets.xl),
-            child: Text(
-              chyba is ServiceOrderException
-                  ? chyba.message
-                  : 'Zakázky se nepodařilo načíst.',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-        data: (r) => r.vyskyty.isEmpty
-            ? Center(child: Text('Žádné zakázky.', style: male))
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _maxSirka),
-                  child: ListView.separated(
-                    key: const Key('reporty-vyskyty'),
-                    padding: const EdgeInsets.only(bottom: Insets.giant),
-                    itemCount: r.vyskyty.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: palette.hairline),
-                    itemBuilder: (context, i) =>
-                        _RadekVyskytu(vyskyt: r.vyskyty[i]),
-                  ),
-                ),
-              ),
-      ),
+    final vyskyty = ref.watch(
+      vyskytyStavuProvider((dotaz: dotaz, stav: stav.kod)),
     );
-  }
-}
-
-class _RadekVyskytu extends StatelessWidget {
-  const _RadekVyskytu({required this.vyskyt});
-
-  final VyskytStavu vyskyt;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final v = vyskyt;
-    final male = AppTextStyles.metaSmall.copyWith(color: palette.muted);
-    final konec = switch (v.konec) {
-      KonecStavu.dalsiStav => '→ ${v.dalsi ?? 'další stav'}',
-      KonecStavu.dokonceno => 'Dokončeno',
-      KonecStavu.probiha => 'probíhá',
-    };
-    return InkWell(
-      onTap: () => context.push(AppRoutes.orderDetail(v.zakazka)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Insets.lg,
-          vertical: Insets.md,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    v.spz ?? v.zakazka,
-                    style: AppTextStyles.cardBody.copyWith(
-                      color: palette.text,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    [if (v.spz != null) v.zakazka, ?v.model].join(' · '),
-                    style: male,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text.rich(
-                    TextSpan(
-                      style: male,
-                      children: [
-                        TextSpan(text: AppDateFormat.dateTime(v.zahajeno)),
-                        if (v.skonceno case final skonceno?)
-                          TextSpan(
-                            text: ' – ${AppDateFormat.dateTime(skonceno)}',
-                          ),
-                        TextSpan(
-                          text: ' · $konec',
-                          style: v.konec == KonecStavu.probiha
-                              ? TextStyle(
-                                  color: _barvaProbiha(context),
-                                  fontWeight: FontWeight.w600,
-                                )
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
+    return OknoStranky(
+      nadpis: stav.nazev,
+      podnadpis:
+          'Průměr ${formatDoby(stav.prumer)} · medián '
+          '${formatDoby(stav.median)} · ${stav.pocet}× skončeno'
+          '${stav.probiha > 0 ? ', ${stav.probiha}× probíhá' : ''}',
+      sirka: 820,
+      child: vyskyty.when(
+        loading: () => const NacitaniStranky('Načítám zakázky…'),
+        error: (chyba, _) =>
+            ChybaStranky(chyba, nahradni: 'Zakázky se nepodařilo načíst.'),
+        data: (r) => r.vyskyty.isEmpty
+            ? Text('Žádné zakázky.', style: malyText(context))
+            : TabulkaStranky(
+                sloupce: _sloupceVyskytu,
+                radky: [
+                  for (final v in r.vyskyty)
+                    RadekTabulky(bunky: _bunky(context, v)),
                 ],
               ),
-            ),
-            const SizedBox(width: Insets.md),
-            Text(
-              formatDoby(v.minut),
-              style: AppTextStyles.cardBody.copyWith(
-                color: palette.text,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
+
+  List<Widget> _bunky(BuildContext context, VyskytStavu v) => [
+    DvaRadky(
+      OdkazTabulky(
+        v.spz ?? v.zakazka,
+        onTap: () => context.push(AppRoutes.orderDetail(v.zakazka)),
+      ),
+      [if (v.spz != null) v.zakazka, ?v.model].join(' · '),
+    ),
+    NezalomenyText(AppDateFormat.dateTime(v.zahajeno)),
+    if (v.skonceno case final skonceno?)
+      DvaRadky(
+        NezalomenyText(AppDateFormat.dateTime(skonceno)),
+        v.konec == KonecStavu.dokonceno
+            ? 'Dokončeno'
+            : '→ ${v.dalsi ?? 'další stav'}',
+      )
+    else
+      Text(
+        'probíhá',
+        style: TextStyle(
+          color: BarvyWebu.of(context).oranzova,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    NezalomenyText(formatDoby(v.minut), style: _tucne),
+  ];
 }

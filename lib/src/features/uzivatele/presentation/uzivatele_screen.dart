@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/dimens.dart';
 import '../../../core/utils/date_formats.dart';
+import '../../../core/widgets/stranka_webu.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../orders/domain/repositories/service_order_repository.dart';
 import '../domain/uzivatele.dart';
@@ -23,19 +24,9 @@ const _sirkaVedleSebe = 840.0;
 /// Uživatelé a práva na webu: vlevo seznam s hledáním, filtry a shrnutím
 /// práv, vpravo detail vybraného. Na telefonu seznam a klepnutím detail.
 class UzivateleScreen extends ConsumerStatefulWidget {
-  const UzivateleScreen({
-    super.key,
-    this.jakoZalozka = false,
-    this.vnorena = false,
-  });
+  const UzivateleScreen({super.key, this.onZpet});
 
-  /// Záložka Admin v hlavní navigaci - bez šipky zpět. Jinak samostatná
-  /// obrazovka.
-  final bool jakoZalozka;
-
-  /// Uvnitř obrazovky Admin (záložka Uživatelé a práva) - bez vlastní
-  /// horní lišty, tu má Admin.
-  final bool vnorena;
+  final VoidCallback? onZpet;
 
   @override
   ConsumerState<UzivateleScreen> createState() => _UzivateleScreenState();
@@ -78,128 +69,110 @@ class _UzivateleScreenState extends ConsumerState<UzivateleScreen> {
     final palette = context.palette;
     final prehled = ref.watch(prehledUzivateluProvider);
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      appBar: widget.vnorena
-          ? null
-          : AppBar(
-              backgroundColor: palette.background,
-              surfaceTintColor: Colors.transparent,
-              automaticallyImplyLeading: !widget.jakoZalozka,
-              title: Text(
-                'Uživatelé a práva',
-                style: AppTextStyles.sectionTitle.copyWith(color: palette.text),
+    return ColoredBox(
+      color: palette.background,
+      child: SafeArea(
+        bottom: false,
+        child: prehled.when(
+          skipLoadingOnReload: true,
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (chyba, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(Insets.xl),
+              child: Text(
+                chyba is ServiceOrderException
+                    ? chyba.message
+                    : 'Uživatele se nepodařilo načíst.',
+                textAlign: TextAlign.center,
               ),
             ),
-      body: prehled.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (chyba, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(Insets.xl),
-            child: Text(
-              chyba is ServiceOrderException
-                  ? chyba.message
-                  : 'Uživatele se nepodařilo načíst.',
-              textAlign: TextAlign.center,
-            ),
           ),
-        ),
-        data: (p) => LayoutBuilder(
-          builder: (context, rozmery) {
-            final vedleSebe = rozmery.maxWidth >= _sirkaVedleSebe;
-            final dotaz = _hledani.trim().toLowerCase();
-            final seznam = [
-              for (final u in p.uzivatele)
-                if (_filtr.plati(u) &&
-                    (dotaz.isEmpty ||
-                        '${u.jmeno ?? ''} ${u.email}'.toLowerCase().contains(
-                          dotaz,
-                        )))
-                  u,
-            ];
-            final vybrany = _vybrany ?? seznam.firstOrNull?.email;
-            final seznamKarta = _SeznamUzivatelu(
-              prehled: p,
-              seznam: seznam,
-              filtr: _filtr,
-              vybrany: vedleSebe ? vybrany : null,
-              vedleSebe: vedleSebe,
-              onHledani: (t) => setState(() => _hledani = t),
-              onFiltr: (f) => setState(() => _filtr = f),
-              onVyber: (u) => vedleSebe
-                  ? setState(() => _vybrany = u.email)
-                  : _otevri(u.email),
-              onPridat: (email) => _pridat(email, vedleSebe: vedleSebe),
-            );
+          data: (p) => LayoutBuilder(
+            builder: (context, rozmery) {
+              final vedleSebe = rozmery.maxWidth >= _sirkaVedleSebe;
+              final dotaz = _hledani.trim().toLowerCase();
+              final seznam = [
+                for (final u in p.uzivatele)
+                  if (_filtr.plati(u) &&
+                      (dotaz.isEmpty ||
+                          '${u.jmeno ?? ''} ${u.email}'.toLowerCase().contains(
+                            dotaz,
+                          )))
+                    u,
+              ];
+              final vybrany = _vybrany ?? seznam.firstOrNull?.email;
+              final seznamKarta = _SeznamUzivatelu(
+                prehled: p,
+                seznam: seznam,
+                filtr: _filtr,
+                vybrany: vedleSebe ? vybrany : null,
+                vedleSebe: vedleSebe,
+                onHledani: (t) => setState(() => _hledani = t),
+                onFiltr: (f) => setState(() => _filtr = f),
+                onVyber: (u) => vedleSebe
+                    ? setState(() => _vybrany = u.email)
+                    : _otevri(u.email),
+                onPridat: (email) => _pridat(email, vedleSebe: vedleSebe),
+              );
 
-            if (!vedleSebe) {
-              return RefreshIndicator.adaptive(
-                onRefresh: () => ref.refresh(prehledUzivateluProvider.future),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    Insets.lg,
-                    Insets.xs,
-                    Insets.lg,
-                    Insets.giant,
+              if (!vedleSebe) {
+                return RefreshIndicator.adaptive(
+                  onRefresh: () => ref.refresh(prehledUzivateluProvider.future),
+                  child: ListView(
+                    padding: okrajeStranky(context),
+                    children: [
+                      _Uvod(onZpet: widget.onZpet),
+                      seznamKarta,
+                    ],
                   ),
+                );
+              }
+              return Padding(
+                padding: okrajeStranky(context).copyWith(bottom: Insets.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _Uvod(),
-                    const SizedBox(height: Insets.md),
-                    seznamKarta,
+                    _Uvod(onZpet: widget.onZpet),
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 380,
+                            child: SingleChildScrollView(child: seznamKarta),
+                          ),
+                          const SizedBox(width: Insets.xl),
+                          Expanded(
+                            child: vybrany == null
+                                ? const SizedBox.shrink()
+                                : SingleChildScrollView(
+                                    child: _Karta(
+                                      child: DetailUzivatele(
+                                        key: ValueKey(vybrany),
+                                        email: vybrany,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               );
-            }
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Insets.xl,
-                Insets.xs,
-                Insets.xl,
-                Insets.lg,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Uvod(),
-                  const SizedBox(height: Insets.md),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 380,
-                          child: SingleChildScrollView(child: seznamKarta),
-                        ),
-                        const SizedBox(width: Insets.xl),
-                        Expanded(
-                          child: vybrany == null
-                              ? const SizedBox.shrink()
-                              : SingleChildScrollView(
-                                  child: _Karta(
-                                    child: DetailUzivatele(
-                                      key: ValueKey(vybrany),
-                                      email: vybrany,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+            },
+          ),
         ),
       ),
     );
   }
 }
 
-/// Podtitulek a stavový řádek se zelenou tečkou.
+/// Nadpis, podtitulek a stavový řádek se zelenou tečkou.
 class _Uvod extends ConsumerWidget {
-  const _Uvod();
+  const _Uvod({this.onZpet});
+
+  final VoidCallback? onZpet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -208,39 +181,30 @@ class _Uvod extends ConsumerWidget {
     final barva = stav?.chyba == true
         ? AppColors.danger
         : _Barvy.of(context).zapis;
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: Insets.lg,
-      runSpacing: Insets.xs,
-      children: [
-        Text(
-          'Vyberte uživatele a nastavte mu práva. Změna se uloží hned.',
-          style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: barva, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: Insets.xs),
-            Flexible(
-              child: Text(
-                stav?.text ?? 'Změny se ukládají hned.',
-                key: const Key('uzivatele-stav'),
-                style: AppTextStyles.metaSmall.copyWith(
-                  color: stav?.chyba == true
-                      ? AppColors.danger
-                      : palette.muted2,
-                ),
+    return HlavickaStranky(
+      nadpis: 'Uživatelé a práva',
+      onZpet: onZpet,
+      popis: 'Vyberte uživatele a nastavte mu práva. Změna se uloží hned.',
+      ovladani: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: barva, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: Insets.xs),
+          Flexible(
+            child: Text(
+              stav?.text ?? 'Změny se ukládají hned.',
+              key: const Key('uzivatele-stav'),
+              style: AppTextStyles.metaSmall.copyWith(
+                color: stav?.chyba == true ? AppColors.danger : palette.muted2,
               ),
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

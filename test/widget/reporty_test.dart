@@ -74,25 +74,60 @@ void main() {
     expect(zdroj.dotazyReportu, hasLength(1));
     expect(zdroj.dotazyReportu.single.$1.rychlaVolba(), 90);
     expect(find.text('Odvoz do Čestlic'), findsOneWidget);
-    expect(find.text('Ø 4 h 10 min'), findsOneWidget);
+    // Tabulka jako na webu.
+    for (final sloupec in ['Stav', 'Počet', 'Průměr', 'Medián', 'Probíhá']) {
+      expect(find.text(sloupec), findsOneWidget, reason: sloupec);
+    }
+    expect(find.text('4 h 10 min'), findsOneWidget);
 
     // Období Rok - nový dotaz.
     await tester.tap(find.text('Rok'));
     await tester.pumpAndSettle();
     expect(zdroj.dotazyReportu.last.$1.rychlaVolba(), 365);
 
+    // Jen jeden pořadač.
+    await tester.tap(find.byKey(const Key('reporty-poradac')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BMW CLI').last);
+    await tester.pumpAndSettle();
+    expect(zdroj.dotazyReportu.last.$1.poradac, '16015');
+
+    // Vlastní začátek období z kalendáře - žádná rychlá volba.
+    await tester.tap(find.text('3 měsíce'));
+    await tester.pumpAndSettle();
+    final den = zdroj.dotazyReportu.last.$1.od.day == 15 ? 16 : 15;
+    await tester.tap(find.byKey(const Key('reporty-od')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('$den'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(zdroj.dotazyReportu.last.$1.od.day, den);
+    expect(zdroj.dotazyReportu.last.$1.rychlaVolba(), isNull);
+
     // Rozkliknutí stavu - jednotlivé zakázky, nejdelší nahoře.
     await tester.ensureVisible(
       find.byKey(const Key('report-stav-odvoz_cestlice')),
     );
-    await tester.tap(find.byKey(const Key('report-stav-odvoz_cestlice')));
+    await tester.tap(find.text('Odvoz do Čestlic'));
     await tester.pumpAndSettle();
-    expect(find.byType(VyskytyStavuScreen), findsOneWidget);
+    expect(find.byType(OknoVyskytu), findsOneWidget);
     expect(zdroj.dotazyReportu.last.$2, 'odvoz_cestlice');
     expect(find.text('8AZ 4512'), findsOneWidget);
     expect(find.text('3 d 2 h'), findsWidgets);
     expect(find.textContaining('→ Montáž'), findsWidgets);
     expect(find.textContaining('probíhá'), findsWidgets);
+
+    // Klepnutí na SPZ otevře zakázku, po návratu je okno pořád otevřené.
+    await tester.tap(find.text('8AZ 4512'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OknoVyskytu), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(OknoVyskytu), findsOneWidget);
+    await tester.tap(find.byTooltip('Zavřít'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OknoVyskytu), findsNothing);
+    expect(find.byType(ReportyScreen), findsOneWidget);
   });
 
   testWidgets('bez práva k reportům záložka není', (tester) async {

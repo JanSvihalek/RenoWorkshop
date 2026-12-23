@@ -3,10 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/log_udalosti_provider.dart';
 import '../../../core/layout/rozlozeni.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/theme/dimens.dart';
 import '../../../core/widgets/ram_aplikace.dart';
+import '../../../core/widgets/stranka_webu.dart';
 import '../../../core/widgets/ukazkova_data_pruh.dart';
 import '../../monitoring/presentation/logy_screen.dart';
 import '../../monitoring/presentation/monitoring_screen.dart';
@@ -21,15 +19,8 @@ const cestaAdminu = '/admin';
 /// Záložky Adminu. [cesta] jde do logu událostí - v routeru je Admin jedna
 /// obrazovka a záložky přepíná sám. Stejné cesty má log webu.
 enum _Sekce {
-  uzivatele(
-    'Uživatelé',
-    'Uživatelé a práva',
-    Icons.group_outlined,
-    Icons.group,
-    cestaAdminu,
-  ),
+  uzivatele('Uživatelé', Icons.group_outlined, Icons.group, cestaAdminu),
   monitoring(
-    'Monitoring',
     'Monitoring',
     Icons.insert_chart_outlined,
     Icons.insert_chart,
@@ -37,29 +28,20 @@ enum _Sekce {
   ),
   logy(
     'Logy',
-    'Logy',
     Icons.receipt_long_outlined,
     Icons.receipt_long,
     '$cestaAdminu/logy',
   ),
   zarizeni(
     'Zařízení',
-    'Zařízení',
     Icons.devices_outlined,
     Icons.devices,
     '$cestaAdminu/zarizeni',
   );
 
-  const _Sekce(
-    this.popisek,
-    this.nadpis,
-    this.ikona,
-    this.ikonaAktivni,
-    this.cesta,
-  );
+  const _Sekce(this.popisek, this.ikona, this.ikonaAktivni, this.cesta);
 
   final String popisek;
-  final String nadpis;
   final IconData ikona;
   final IconData ikonaAktivni;
   final String cesta;
@@ -87,7 +69,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final zpet = widget.onBack;
     // Data stejně vydá služba jen adminovi; tohle je pro toho, komu se
     // role změnila za běhu.
     final prava = ref.watch(mojePravaProvider).valueOrNull;
@@ -115,46 +97,27 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
       child: Column(
         children: [
           Expanded(
-            child: Scaffold(
-              backgroundColor: palette.background,
-              appBar: AppBar(
-                backgroundColor: palette.background,
-                surfaceTintColor: Colors.transparent,
-                leading: IconButton(
-                  key: const Key('admin-zpet'),
-                  onPressed: widget.onBack,
-                  tooltip: 'Zpět',
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  color: palette.text,
-                ),
-                title: Text(
-                  admin ? _sekce.nadpis : 'Admin',
-                  style: AppTextStyles.sectionTitle.copyWith(
-                    color: palette.text,
-                  ),
-                ),
-              ),
-              body: !admin
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(Insets.xxl),
-                        child: Text(
-                          'Admin vidí jen správce RenoWorkshopu.',
-                          key: const Key('admin-bez-pristupu'),
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.cardBody.copyWith(
-                            color: palette.muted,
-                          ),
+            child: !admin
+                ? SafeArea(
+                    bottom: false,
+                    child: ListView(
+                      padding: okrajeStranky(context),
+                      children: [
+                        HlavickaStranky(nadpis: 'Admin', onZpet: zpet),
+                        const PrazdnoStranky(
+                          key: Key('admin-bez-pristupu'),
+                          ikona: Icons.lock_outline,
+                          nadpis: 'Admin vidí jen správce RenoWorkshopu',
                         ),
-                      ),
-                    )
-                  : switch (_sekce) {
-                      _Sekce.uzivatele => const UzivateleScreen(vnorena: true),
-                      _Sekce.monitoring => const MonitoringScreen(),
-                      _Sekce.logy => const LogyScreen(),
-                      _Sekce.zarizeni => const ZarizeniScreen(),
-                    },
-            ),
+                      ],
+                    ),
+                  )
+                : switch (_sekce) {
+                    _Sekce.uzivatele => UzivateleScreen(onZpet: zpet),
+                    _Sekce.monitoring => MonitoringScreen(onZpet: zpet),
+                    _Sekce.logy => LogyScreen(onZpet: zpet),
+                    _Sekce.zarizeni => ZarizeniScreen(onZpet: zpet),
+                  },
           ),
           // Nad lištou dole drží spodní okraj obrazovky lišta.
           UkazkovaDataPruh(dolniOkraj: context.maBocniNavigaci),
