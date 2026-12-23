@@ -32,6 +32,11 @@ void main() {
     expect(cisla(const OrderFilter(zpracovatelIds: {OrderFilter.nikdo})), [
       'ZK-3',
     ]);
+    // „Někdo“ - má kohokoli, opak „Nikdo“.
+    expect(cisla(const OrderFilter(zpracovatelIds: {OrderFilter.nekdo})), [
+      'ZK-1',
+      'ZK-2',
+    ]);
     expect(cisla(const OrderFilter()), hasLength(3));
     // Víc lidí naráz, i s „Nikdo".
     expect(cisla(const OrderFilter(zpracovatelIds: {502, OrderFilter.nikdo})), [
@@ -62,6 +67,7 @@ void main() {
 
     expect(podle({'dilna'}), ['ZK-1']);
     expect(podle({OrderFilter.bezSkupiny}), ['ZK-3']);
+    expect(podle({OrderFilter.cokoli}), ['ZK-1', 'ZK-2']);
     expect(podle({'prijem', OrderFilter.bezSkupiny}), ['ZK-2', 'ZK-3']);
     expect(
       const OrderFilter(skupinyKody: {'dilna'}).copyWith(skupinyKody: {}),

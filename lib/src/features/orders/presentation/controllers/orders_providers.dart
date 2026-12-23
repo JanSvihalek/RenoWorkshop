@@ -151,7 +151,29 @@ final nabidkaStavuProvider = FutureProvider.family<List<NabidkaStavu>, String?>(
   },
 );
 
-/// Volby filtru Skupina: bez skupiny, skupiny z číselníku a ty, které
+/// Volby filtru Stav dílna: má stav, bez stavu a [stavy] (kód → název).
+/// Stejné volby a pořadí jako na webu, i u ostatních výběrů níž.
+Map<String, String> moznostiStavu(Map<String, String> stavy) => {
+  OrderFilter.cokoli: 'Má stav',
+  OrderFilter.bez: 'Bez stavu',
+  ...stavy,
+};
+
+/// Volby filtru Zodpovídá: uvedeno, neuvedeno a [jmena].
+Map<String, String> moznostiZodpovida(Iterable<String> jmena) => {
+  OrderFilter.cokoli: 'Uvedeno',
+  OrderFilter.bez: 'Neuvedeno',
+  for (final jmeno in jmena) jmeno: jmeno,
+};
+
+/// Volby filtru Zpracovává nad jmény lidí.
+const volbyZpracovatele = <int, String>{
+  OrderFilter.ja: 'Já',
+  OrderFilter.nekdo: 'Někdo',
+  OrderFilter.nikdo: 'Nikdo',
+};
+
+/// Volby filtru Skupina: má / bez skupiny, skupiny z číselníku a ty, které
 /// u načtených zakázek jsou (i kdyby z číselníku zmizely).
 Map<String, String> moznostiSkupin(
   List<SkupinaKVyberu> nabidka,
@@ -159,6 +181,7 @@ Map<String, String> moznostiSkupin(
   Iterable<String> vybrane = const [],
 ]) {
   final moznosti = {
+    OrderFilter.cokoli: 'Má skupinu',
     OrderFilter.bezSkupiny: 'Bez skupiny',
     for (final s in zakazky.map((z) => z.skupina).nonNulls) s.kod: s.nazev,
     for (final s in nabidka) s.kod: s.nazev,
@@ -443,7 +466,8 @@ class OrderFilterController extends Notifier<OrderFilter> {
   void setMechanici(Set<String> jmena) =>
       state = state.copyWith(mechanicNames: jmena);
 
-  /// [OrderFilter.nikdo] = zakázky bez zpracovatele, [OrderFilter.ja] = moje.
+  /// [OrderFilter.nikdo] = zakázky bez zpracovatele, [OrderFilter.nekdo] =
+  /// s jakýmkoli, [OrderFilter.ja] = moje.
   void setZpracovatele(Set<int> ids) =>
       state = state.copyWith(zpracovatelIds: ids);
 

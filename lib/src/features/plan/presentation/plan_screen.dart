@@ -2860,8 +2860,7 @@ class _VyberyPlanu extends ConsumerWidget {
       for (final m in zakazky.map((z) => z.mechanicName).nonNulls) m: m,
     });
     final zpracovatele = <int, String>{
-      OrderFilter.ja: 'Já',
-      OrderFilter.nikdo: 'Nikdo',
+      ...volbyZpracovatele,
       ...serad({
         for (final z in zakazky)
           if (z.zpracovatel case final k?) k.id: k.jmeno,
@@ -2896,13 +2895,13 @@ class _VyberyPlanu extends ConsumerWidget {
         key: const Key('plan-filtr-stav'),
         popisek: 'Stav dílna',
         hodnoty: filtr.statusCodes,
-        moznosti: stavy,
+        moznosti: moznostiStavu(stavy),
         onZmena: (v) => zmen((f) => f.copyWith(statusCodes: v)),
       ),
       FiltrVyberVice<String>(
         popisek: 'Zodpovídá',
         hodnoty: filtr.mechanicNames,
-        moznosti: lide,
+        moznosti: moznostiZodpovida(lide.keys),
         onZmena: (v) => zmen((f) => f.copyWith(mechanicNames: v)),
       ),
       FiltrVyberVice<String>(

@@ -98,10 +98,10 @@ class FiltrLista extends ConsumerWidget {
               kompaktni: kompaktni,
               popisek: 'Stav dílna',
               hodnoty: filter.statusCodes,
-              moznosti: {
+              moznosti: moznostiStavu({
                 for (final stav in stavy)
                   if (stav.kod != null) stav.kod!: stav.nazev,
-              },
+              }),
               onZmena: controller.setStatusy,
             ),
             const SizedBox(width: Insets.sm),
@@ -117,7 +117,7 @@ class FiltrLista extends ConsumerWidget {
               kompaktni: kompaktni,
               popisek: 'Zodpovídá',
               hodnoty: filter.mechanicNames,
-              moznosti: {for (final clovek in lide) clovek: clovek},
+              moznosti: moznostiZodpovida(lide),
               onZmena: controller.setMechanici,
             ),
             const SizedBox(width: Insets.sm),
@@ -135,8 +135,7 @@ class FiltrLista extends ConsumerWidget {
               popisek: 'Zpracovává',
               hodnoty: filter.zpracovatelIds,
               moznosti: {
-                OrderFilter.ja: 'Já',
-                OrderFilter.nikdo: 'Nikdo',
+                ...volbyZpracovatele,
                 for (final kdo in zpracovatele) kdo.id: kdo.jmeno,
                 // Výchozí zpracovatelé z nastavení, kteří zrovna nemají
                 // žádnou zakázku - jinak by filtr platil neviditelně.

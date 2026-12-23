@@ -67,6 +67,21 @@ void main() {
       expect(zpet.pocetVychozichFiltru, 1);
     });
 
+    test('„má cokoli“ tam a zpět, na účtu hvězdička jako web', () {
+      const n = Nastaveni(
+        vychoziZodpovedni: [OrderFilter.cokoli],
+        vychoziSkupiny: [OrderFilter.cokoli],
+        vychoziZpracovatele: [OrderFilter.nekdo],
+      );
+      final naUctu = filtrZakazekDoUctu(n, null);
+      expect(naUctu, {'responsible': '*', 'group': '*', 'assignee': '*'});
+      final zpet = filtrZakazekZUctu(const Nastaveni(), naUctu);
+      expect(zpet.vychoziZodpovedni, [OrderFilter.cokoli]);
+      expect(zpet.vychoziSkupiny, [OrderFilter.cokoli]);
+      expect(zpet.vychoziZpracovatele, [OrderFilter.nekdo]);
+      expect(zpet.jmenaZpracovatelu, {OrderFilter.nekdo: 'Někdo'});
+    });
+
     test('rozsah změn: na účet jen jiný než výchozí, z účtu zpět', () {
       Map<String, Object?> casti(RozsahZmen r, [Map<String, Object?>? z]) =>
           castiAplikace(Nastaveni(rozsahZmen: r), const PohledPlanu(), z ?? {});

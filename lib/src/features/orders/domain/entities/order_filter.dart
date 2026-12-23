@@ -43,17 +43,19 @@ class OrderFilter {
   /// Čísla pořadačů z Heliosu.
   final Set<String> poradacKody;
 
-  /// Kódy dílenských stavů z číselníku.
+  /// Kódy dílenských stavů z číselníku, [bez] = bez stavu, [cokoli] = má
+  /// jakýkoli stav.
   final Set<String> statusCodes;
 
   /// Stavy z Heliosu tak, jak je zakázka ukazuje („Zpracováváno").
   /// Podle textu, ne čísla: aplikace číslo stavu nedostává.
   final Set<String> heliosStavy;
 
+  /// Zodpovědné osoby, [bez] = neuvedeno, [cokoli] = kdokoli.
   final Set<String> mechanicNames;
 
   /// Id zpracovatelů (zaměstnanec v Heliosu), [nikdo] = zakázky, které
-  /// nikdo nezpracovává, [ja] = moje.
+  /// nikdo nezpracovává, [nekdo] = zpracovává kdokoli, [ja] = moje.
   final Set<int> zpracovatelIds;
 
   /// Hodnota v [zpracovatelIds] pro zakázky bez zpracovatele. Id z Heliosu
@@ -64,11 +66,24 @@ class OrderFilter {
   /// přihlášený ([mujEmail]). Jako volba Já na webu.
   static const ja = -1;
 
-  /// Kódy skupin (Příjem, Dílna), [bezSkupiny] = zakázky bez skupiny.
+  /// Hodnota v [zpracovatelIds] pro zakázky, které zpracovává kdokoli -
+  /// opak [nikdo].
+  static const nekdo = -2;
+
+  /// Hodnota výběru pro zakázky bez hodnoty (bez stavu, neuvedeno) - jako
+  /// na webu.
+  static const bez = '-';
+
+  /// Opak [bez] - zakázka má jakoukoli hodnotu („není prázdné“). Stejně na
+  /// webu i na účtu.
+  static const cokoli = '*';
+
+  /// Kódy skupin (Příjem, Dílna), [bezSkupiny] = zakázky bez skupiny,
+  /// [cokoli] = má jakoukoli.
   final Set<String> skupinyKody;
 
   /// Hodnota v [skupinyKody] pro zakázky bez skupiny - jako `-` na webu.
-  static const bezSkupiny = '-';
+  static const bezSkupiny = bez;
 
   /// E-mail přihlášeného (malými písmeny) - podle něj se pozná „Já".
   /// Není to filtr, jen údaj k němu.
@@ -139,6 +154,24 @@ class OrderFilter {
   static bool _sedi<T>(Set<T> vyber, T? hodnota) =>
       vyber.isEmpty || vyber.contains(hodnota);
 
+  /// Výběr s volbami [bez] a [cokoli]. [vyplneno] zvlášť jen u stavu
+  /// zapsaného volným textem - nemá kód, ale stav to je.
+  static bool _sediNeboBez(
+    Set<String> vyber,
+    String? hodnota, {
+    bool? vyplneno,
+  }) {
+    if (vyber.isEmpty) return true;
+    final ma = vyplneno ?? (hodnota != null && hodnota.isNotEmpty);
+    return vyber.any(
+      (v) => switch (v) {
+        bez => !ma,
+        cokoli => ma,
+        _ => v == hodnota,
+      },
+    );
+  }
+
   /// Projde zakázka filtrem? Bez řazení - plán klempírny filtruje své
   /// řádky stejně jako seznam zakázek.
   bool matches(ServiceOrder order) {
@@ -146,10 +179,16 @@ class OrderFilter {
     if (!_sedi(departmentCodes, order.department?.code)) return false;
     if (!_sedi(typZakazkyKody, order.typZakazky?.kod)) return false;
     if (!_sedi(poradacKody, order.poradac?.kod)) return false;
-    if (!_sedi(statusCodes, order.stav?.kod)) return false;
+    if (!_sediNeboBez(
+      statusCodes,
+      order.stav?.kod,
+      vyplneno: order.stav != null,
+    )) {
+      return false;
+    }
     if (!_sedi(heliosStavy, order.heliosStatus)) return false;
-    if (!_sedi(mechanicNames, order.mechanicName)) return false;
-    if (!_sedi(skupinyKody, order.skupina?.kod ?? bezSkupiny)) return false;
+    if (!_sediNeboBez(mechanicNames, order.mechanicName)) return false;
+    if (!_sediNeboBez(skupinyKody, order.skupina?.kod)) return false;
     if (zpracovatelIds.isNotEmpty &&
         !zpracovatelIds.any(_sediZpracovatel(order))) {
       return false;
@@ -162,6 +201,7 @@ class OrderFilter {
       final email = order.zpracovatel?.email?.trim().toLowerCase();
       return mujEmail != null && email == mujEmail;
     }
+    if (id == nekdo) return order.zpracovatel != null;
     return (order.zpracovatel?.id ?? nikdo) == id;
   };
 

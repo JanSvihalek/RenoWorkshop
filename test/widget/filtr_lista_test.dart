@@ -90,6 +90,24 @@ void main() {
     expect(vListe(find.text('K fakturaci')), findsOneWidget);
   });
 
+  testWidgets('„Uvedeno“ / „Má stav“ - filtr na jakoukoli hodnotu', (
+    tester,
+  ) async {
+    await prihlas(tester);
+
+    await klepni(tester, vListe(find.text('Stav dílna')));
+    expect(find.text('Bez stavu'), findsWidgets);
+    await tester.tap(find.text('Má stav'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vyber-vice-pouzit')));
+    await tester.pumpAndSettle();
+    expect(vListe(find.text('Má stav')), findsOneWidget);
+
+    await klepni(tester, vListe(find.text('Zodpovídá')));
+    expect(find.text('Uvedeno'), findsOneWidget);
+    expect(find.text('Neuvedeno'), findsOneWidget);
+  });
+
   testWidgets('víc hodnot naráz: zakázka sedí na kteroukoli', (tester) async {
     await prihlas(tester);
 

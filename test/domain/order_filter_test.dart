@@ -94,6 +94,51 @@ void main() {
       expect(stavy.activeCount, 1);
     });
 
+    test('„má stav“ a „bez stavu“, i u stavu bez kódu', () {
+      ServiceOrder zakazka(String id, {DilenskyStav? stav, String? kdo}) =>
+          ServiceOrder(
+            id: id,
+            licensePlate: '1AA 1111',
+            model: 'BMW 320d',
+            customerName: 'Petr Novák',
+            stav: stav,
+            vin: 'WBATEST0000000001',
+            mechanicName: kdo,
+          );
+      final vse = [
+        zakazka(
+          'S',
+          stav: const DilenskyStav(kod: 'lakovna', nazev: 'Lakovna'),
+        ),
+        // Zapsaný volným textem - nemá kód, ale stav to je.
+        zakazka(
+          'V',
+          stav: const DilenskyStav(nazev: 'Čeká na klíč'),
+          kdo: 'Jan Dvořák',
+        ),
+        zakazka('N'),
+      ];
+      Set<String> ids(OrderFilter f) => {for (final z in f.apply(vse)) z.id};
+
+      expect(ids(const OrderFilter(statusCodes: {OrderFilter.cokoli})), {
+        'S',
+        'V',
+      });
+      expect(ids(const OrderFilter(statusCodes: {OrderFilter.bez})), {'N'});
+      expect(ids(const OrderFilter(statusCodes: {'lakovna'})), {'S'});
+      expect(
+        ids(const OrderFilter(statusCodes: {'lakovna', OrderFilter.bez})),
+        {'S', 'N'},
+      );
+      expect(ids(const OrderFilter(mechanicNames: {OrderFilter.cokoli})), {
+        'V',
+      });
+      expect(ids(const OrderFilter(mechanicNames: {OrderFilter.bez})), {
+        'S',
+        'N',
+      });
+    });
+
     test('pořadí hodnot ve výběru nerozhoduje o rovnosti', () {
       expect(
         const OrderFilter(departmentCodes: {'11215', '12215'}) ==

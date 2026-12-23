@@ -36,17 +36,19 @@ class PohledPlanu {
   final RazeniPlanu razeni;
 }
 
-/// Zpracovatel na účtu: `me`, `none`, nebo id.
+/// Zpracovatel na účtu: `me`, `none`, `*` (kdokoli), nebo id.
 String? zpracovatelDoUctu(int? id) => switch (id) {
   null => null,
   OrderFilter.ja => 'me',
   OrderFilter.nikdo => 'none',
+  OrderFilter.nekdo => OrderFilter.cokoli,
   _ => '$id',
 };
 
 int? zpracovatelZUctu(Object? hodnota) => switch (hodnota) {
   'me' => OrderFilter.ja,
   'none' => OrderFilter.nikdo,
+  OrderFilter.cokoli => OrderFilter.nekdo,
   final String id => int.tryParse(id),
   _ => null,
 };
@@ -140,6 +142,7 @@ Nastaveni filtrZakazekZUctu(Nastaveni n, Map<String, Object?>? filtr) {
         id: switch (id) {
           OrderFilter.ja => 'Já',
           OrderFilter.nikdo => 'Nikdo',
+          OrderFilter.nekdo => 'Někdo',
           // Bez jména (nastavil ho web) - jméno z telefonu, jinak číslo.
           _ =>
             (zpracovatele.length == 1 ? jmenoZWebu : null) ??

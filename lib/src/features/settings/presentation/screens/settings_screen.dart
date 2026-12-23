@@ -14,7 +14,6 @@ import '../../../auth/presentation/controllers/stav_serveru.dart';
 import '../../../novinky/novinky.dart';
 import '../../../pruvodce/data/pruvodce_data_source.dart';
 import '../../../pruvodce/presentation/pruvodce_screen.dart';
-import '../../../orders/domain/entities/order_filter.dart';
 import '../../../orders/presentation/controllers/orders_providers.dart';
 import '../../../orders/presentation/widgets/filtr_lista.dart'
     show vyberViceHodnot;
@@ -409,8 +408,7 @@ class _VychoziFiltr extends ConsumerWidget {
     final zodpovedni = ref.watch(mechanicsProvider);
     final zpracovatele = ref.watch(zpracovateleProvider);
     final moznostiZpracovatele = <int, String>{
-      OrderFilter.ja: 'Já',
-      OrderFilter.nikdo: 'Nikdo',
+      ...volbyZpracovatele,
       for (final kdo in zpracovatele) kdo.id: kdo.jmeno,
       // Vybraní lidé, kteří zrovna nemají zakázku - jména z nastavení.
       for (final id in nastaveni.vychoziZpracovatele)
@@ -479,7 +477,7 @@ class _VychoziFiltr extends ConsumerWidget {
                 key: const Key('vychozi-zodpovida'),
                 popisek: 'Zodpovídá',
                 hodnoty: nastaveni.vychoziZodpovedni,
-                moznosti: {for (final jmeno in zodpovedni) jmeno: jmeno},
+                moznosti: moznostiZodpovida(zodpovedni),
                 onZmena: ovladani.zmenVychoziZodpovedne,
               ),
               _VyberVice<String>(
