@@ -12,6 +12,7 @@ import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart'
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
 import 'package:renoworkshop/src/features/uzivatele/domain/uzivatele.dart';
+import 'package:renoworkshop/src/features/zarizeni/presentation/zarizeni_screen.dart';
 
 import '../helpers/fake_service_order_data_source.dart';
 
@@ -64,7 +65,9 @@ void main() {
   }
 
   Future<void> otevriAdmin(WidgetTester tester) async {
-    await tester.tap(find.text('Admin'));
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('aplikace-admin')));
     await tester.pumpAndSettle();
   }
 
@@ -121,16 +124,76 @@ void main() {
     expect(FiltrUzivatelu.neprihlaseni.plati(admin), isFalse);
   });
 
-  testWidgets('uživatel, který není admin, záložku Admin nevidí', (
+  testWidgets('uživatel, který není admin, Admin v přepínači nevidí', (
     tester,
   ) async {
     await spust(
       tester,
       const MojePrava(role: 'user', poradace: {'10026': 'W'}),
     );
-    // Záložka Admin v navigaci jen pro admina.
-    expect(find.text('Admin'), findsNothing);
     expect(find.text('Nastavení'), findsWidgets);
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('aplikace-zakazky')), findsOneWidget);
+    expect(find.text('Admin'), findsNothing);
+  });
+
+  for (final (nazev, velikost, vlevo) in [
+    ('telefon na výšku', const Size(390, 844), false),
+    ('telefon na šířku', const Size(844, 390), true),
+    ('tablet na výšku', const Size(744, 1133), false),
+    ('tablet na šířku', const Size(1280, 800), true),
+  ]) {
+    testWidgets('Admin je samostatná aplikace s vlastní lištou: $nazev', (
+      tester,
+    ) async {
+      await spust(tester, MojePrava.vse);
+      tester.view.physicalSize = velikost;
+      await tester.pumpAndSettle();
+      // V liště zakázek Admin není, jen v přepínači.
+      expect(find.text('Admin'), findsNothing);
+      await otevriAdmin(tester);
+
+      for (final klic in [
+        'admin-uzivatele',
+        'admin-monitoring',
+        'admin-logy',
+        'admin-zarizeni',
+        'nav-aplikace',
+      ]) {
+        final r = tester.getRect(find.byKey(Key(klic)));
+        if (vlevo) {
+          expect(r.right, lessThanOrEqualTo(92), reason: klic);
+          expect(r.bottom, lessThanOrEqualTo(velikost.height), reason: klic);
+        } else {
+          expect(r.top, greaterThan(velikost.height - 80), reason: klic);
+        }
+      }
+      expect(find.text('Uživatelé a práva'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('admin-zarizeni')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ZarizeniScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('z Adminu do plánovače a zpět rovnou do zakázek', (tester) async {
+    await spust(tester, MojePrava.vse);
+    await otevriAdmin(tester);
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
+    await tester.pumpAndSettle();
+    expect(find.text('Jste zde'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('aplikace-plan')));
+    await tester.pumpAndSettle();
+    expect(find.text('Plán klempírny a lakovny'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('plan-zpet-do-zakazek')));
+    await tester.pumpAndSettle();
+    expect(find.text('Zakázky na dílně'), findsOneWidget);
+
+    await otevriAdmin(tester);
+    await tester.tap(find.byKey(const Key('admin-zpet')));
+    await tester.pumpAndSettle();
+    expect(find.text('Zakázky na dílně'), findsOneWidget);
   });
 
   testWidgets('tablet: seznam a detail vedle sebe, změna práva k pořadači', (

@@ -48,10 +48,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Přihlásit se přes Microsoft'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Admin').first);
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
     await tester.pumpAndSettle();
-    // Na telefonu je záložka až za okrajem posouvací lišty.
-    await tester.ensureVisible(find.byKey(const Key('admin-logy')));
+    await tester.tap(find.byKey(const Key('aplikace-admin')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('admin-logy')));
     await tester.pumpAndSettle();

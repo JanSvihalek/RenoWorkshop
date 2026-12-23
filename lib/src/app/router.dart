@@ -34,8 +34,10 @@ abstract final class AppRoutes {
   static const String orders = '/orders';
   static const String settings = '/settings';
 
-  /// Záložka Admin - jen pro admina (uživatelé a práva…).
-  static const String admin = '/admin';
+  /// Plán klempírny a Admin - samostatné aplikace v přepínači aplikací.
+  /// Admin jen pro admina (uživatelé a práva…).
+  static const String planovac = cestaPlanovace;
+  static const String admin = cestaAdminu;
 
   /// Záložka Reporty - admin a vedoucí s právem u pořadače.
   static const String reporty = '/reporty';
@@ -212,7 +214,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           // Pořadí větví musí sedět s WorkshopTab: zakázky, reporty,
-          // nastavení, admin.
+          // nastavení.
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -229,15 +231,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.admin,
-                builder: (context, state) =>
-                    const AdminScreen(jakoZalozka: true),
-              ),
-            ],
-          ),
         ],
       ),
       // Karta vozidla i detail zakázky jsou mimo rám schválně: na telefonu
@@ -245,12 +238,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Plánovač klempírny - otevírá ho přepínač aplikací a karta
       // Klempírna / lakovna. Přes celou obrazovku jako samostatný portál.
       GoRoute(
-        path: cestaPlanovace,
+        path: AppRoutes.planovac,
         builder: (context, state) => PlanScreen(
           onBack: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.orders),
           onOpenOrder: (id) => context.push(AppRoutes.orderDetail(id)),
           onOpenSettings: () => context.go(AppRoutes.settings),
+        ),
+      ),
+      // Admin - otevírá ho jen přepínač aplikací, jen adminovi.
+      GoRoute(
+        path: AppRoutes.admin,
+        builder: (context, state) => AdminScreen(
+          onBack: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.orders),
         ),
       ),
       GoRoute(

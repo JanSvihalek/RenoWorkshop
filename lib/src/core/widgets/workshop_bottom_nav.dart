@@ -11,7 +11,7 @@ import 'odznak_poctu.dart';
 /// Záložky spodní navigace.
 ///
 /// Pořadí je zároveň pořadí větví v routeru (`StatefulShellRoute`).
-enum WorkshopTab { orders, reporty, settings, admin }
+enum WorkshopTab { orders, reporty, settings }
 
 /// Spodní navigace dílny.
 class WorkshopBottomNav extends StatelessWidget {
@@ -21,7 +21,6 @@ class WorkshopBottomNav extends StatelessWidget {
     required this.onSelect,
     required this.onVyhledat,
     required this.onAplikace,
-    this.zobrazitAdmin = false,
     this.zobrazitReporty = false,
     this.pocetZmen = 0,
   });
@@ -32,12 +31,9 @@ class WorkshopBottomNav extends StatelessWidget {
   /// Položka Vyhledat - jen otevře skener, výsledek je v seznamu zakázek.
   final VoidCallback onVyhledat;
 
-  /// Přepínač aplikací (Zakázky / Plán klempírny) - poslední v liště, na
+  /// Přepínač aplikací (Zakázky / Plán klempírny / Admin) - poslední v liště, na
   /// všech záložkách (Jan 23. 12. 2026).
   final VoidCallback onAplikace;
-
-  /// Záložka Admin - jen pro admina.
-  final bool zobrazitAdmin;
 
   /// Záložka Reporty - admin a vedoucí s právem u pořadače.
   final bool zobrazitReporty;
@@ -64,12 +60,6 @@ class WorkshopBottomNav extends StatelessWidget {
       Icons.settings_outlined,
       Icons.settings,
     ),
-    _NavItem(
-      WorkshopTab.admin,
-      'Admin',
-      Icons.admin_panel_settings_outlined,
-      Icons.admin_panel_settings,
-    ),
   ];
 
   /// Není to záložka, ale akce - proto chybí mezi větvemi routeru. `tab` se
@@ -86,8 +76,7 @@ class WorkshopBottomNav extends StatelessWidget {
     return RamSpodniNavigace(
       polozky: [
         for (final item in _items) ...[
-          if ((item.tab != WorkshopTab.admin || zobrazitAdmin) &&
-              (item.tab != WorkshopTab.reporty || zobrazitReporty))
+          if (item.tab != WorkshopTab.reporty || zobrazitReporty)
             PolozkaSpodniNavigace(
               popisek: item.label,
               ikona: item.icon,

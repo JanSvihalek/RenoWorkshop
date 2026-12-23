@@ -23,7 +23,6 @@ class WorkshopSideNav extends StatelessWidget {
     required this.onSelect,
     required this.onVyhledat,
     required this.onAplikace,
-    this.zobrazitAdmin = false,
     this.zobrazitReporty = false,
     this.pocetZmen = 0,
     this.kompaktni = false,
@@ -35,12 +34,9 @@ class WorkshopSideNav extends StatelessWidget {
   /// Položka Vyhledat - jen otevře skener, výsledek je v seznamu zakázek.
   final VoidCallback onVyhledat;
 
-  /// Přepínač aplikací (Zakázky / Plán klempírny) - pod záložkami,
+  /// Přepínač aplikací (Zakázky / Plán klempírny / Admin) - pod záložkami,
   /// oddělený, protože vede jinam než do appky.
   final VoidCallback onAplikace;
-
-  /// Záložka Admin - jen pro admina.
-  final bool zobrazitAdmin;
 
   /// Záložka Reporty - admin a vedoucí s právem u pořadače.
   final bool zobrazitReporty;
@@ -70,12 +66,6 @@ class WorkshopSideNav extends StatelessWidget {
       'Nastavení',
       Icons.settings_outlined,
       Icons.settings,
-    ),
-    (
-      WorkshopTab.admin,
-      'Admin',
-      Icons.admin_panel_settings_outlined,
-      Icons.admin_panel_settings,
     ),
   ];
 
@@ -121,8 +111,7 @@ class WorkshopSideNav extends StatelessWidget {
       onAplikace: onAplikace,
       polozky: [
         for (final (tab, popisek, ikona, ikonaAktivni) in _polozky)
-          if ((tab != WorkshopTab.admin || zobrazitAdmin) &&
-              (tab != WorkshopTab.reporty || zobrazitReporty)) ...[
+          if (tab != WorkshopTab.reporty || zobrazitReporty) ...[
             PolozkaNavigace(
               popisek: popisek,
               ikona: tab == active ? ikonaAktivni : ikona,

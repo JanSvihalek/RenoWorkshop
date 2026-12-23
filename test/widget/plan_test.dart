@@ -2743,7 +2743,6 @@ void main() {
         'plan-nav-plan',
         'plan-nav-den',
         'plan-nastaveni',
-        'plan-admin',
         'nav-aplikace',
       ]) {
         final polozka = tester.getRect(find.byKey(Key(klic)));
@@ -3046,7 +3045,6 @@ void main() {
       await otevriPlanovac(tester);
       expect(find.text('Klepnutím na den zobrazíte vytížení'), findsOneWidget);
       expect(find.byKey(const Key('plan-kapacita')), findsNothing);
-      expect(find.byKey(const Key('plan-admin')), findsNothing);
       expect(find.byKey(const Key('plan-nastaveni')), findsOneWidget);
     });
 
@@ -3055,7 +3053,7 @@ void main() {
       await otevriPlanovac(tester);
       final lista = tester.getRect(find.byType(RamSpodniNavigace));
       expect(lista.bottom, 1133);
-      for (final klic in ['plan-nastaveni', 'plan-admin', 'nav-aplikace']) {
+      for (final klic in ['plan-nastaveni', 'nav-aplikace']) {
         expect(
           lista.contains(tester.getCenter(find.byKey(Key(klic)))),
           isTrue,
@@ -3071,10 +3069,13 @@ void main() {
     });
   });
 
-  testWidgets('plánovač: admin má v liště Admin', (tester) async {
+  testWidgets('plánovač: admin přejde do Adminu přepínačem', (tester) async {
     await spust(tester, zakazky: [buildOrderDto()]);
     await otevriPlanovac(tester);
-    await tester.tap(find.byKey(const Key('plan-admin')));
+    expect(find.text('Admin'), findsNothing);
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('aplikace-admin')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('uzivatel-novy-email')), findsOneWidget);
   });

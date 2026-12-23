@@ -9,28 +9,60 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/dimens.dart';
 import '../../orders/presentation/controllers/orders_providers.dart';
-import 'plan_screen.dart' show cestaPlanovace;
 
-/// Přepínač aplikací RenoWorkshopu (jako mřížka na webu): Zakázky a Plán
-/// klempírny - plánovač je obrazovka appky, přihlášení se neopakuje.
+/// Aplikace RenoWorkshopu v přepínači - stejné jako na webu
+/// (`rozlozeni/aplikace.ts`).
+enum AplikaceRenoWorkshopu {
+  zakazky(
+    'Zakázky',
+    'Zakázky na dílně - stavy, fotky, dokumenty, obálky',
+    Icons.build_rounded,
+    AppRoutes.orders,
+  ),
+  plan(
+    'Plán klempírny',
+    'Plánování klempírny a lakovny a průběh na dílně',
+    Icons.calendar_month_rounded,
+    AppRoutes.planovac,
+  ),
+  admin(
+    'Admin',
+    'Uživatelé a práva, monitoring, logy a zařízení',
+    Icons.admin_panel_settings,
+    AppRoutes.admin,
+  );
+
+  const AplikaceRenoWorkshopu(this.nazev, this.popis, this.ikona, this.cesta);
+
+  final String nazev;
+  final String popis;
+  final IconData ikona;
+  final String cesta;
+}
+
+/// Přepínač aplikací RenoWorkshopu (jako mřížka na webu): Zakázky, Plán
+/// klempírny a pro admina Admin - jsou to obrazovky appky, přihlášení se
+/// neopakuje.
 /// Otevírá ho položka Aplikace v navigaci: vedle svislého pruhu se panel
 /// vysune zleva, nad lištou dole (telefon na výšku) zespodu jako na webu.
 ///
-/// [vPlanovaci] - otevřený z plánovače: „Jste zde“ je u plánu a Zakázky
-/// vedou zpátky na seznam.
+/// [aktualni] - odkud se otevřel: má „Jste zde“ a nikam nevede.
 Future<void> zobrazPrepinacAplikaci(
   BuildContext context,
   WidgetRef ref, {
-  bool vPlanovaci = false,
+  AplikaceRenoWorkshopu aktualni = AplikaceRenoWorkshopu.zakazky,
 }) {
-  void otevriZakazky(BuildContext panel) {
+  void otevri(BuildContext panel, AplikaceRenoWorkshopu kam) {
     Navigator.of(panel).pop();
-    context.go(AppRoutes.orders);
-  }
-
-  void otevriPlanovac(BuildContext panel) {
-    Navigator.of(panel).pop();
-    context.push(cestaPlanovace);
+    if (kam == AplikaceRenoWorkshopu.zakazky) {
+      context.go(kam.cesta);
+    } else if (aktualni == AplikaceRenoWorkshopu.zakazky) {
+      context.push(kam.cesta);
+    } else {
+      // Mezi plánovačem a Adminem se vymění - zpět vede do zakázek, ne
+      // přes všechny aplikace, kterými člověk prošel.
+      context.pushReplacement(kam.cesta);
+    }
   }
 
   final palette = context.palette;
@@ -38,6 +70,17 @@ Future<void> zobrazPrepinacAplikaci(
   // a ten má práva zvlášť.
   final planovac =
       ref.read(vidiPlanovacProvider) || ref.read(vidiDenniPlanProvider);
+  final admin = ref.read(mojePravaProvider).valueOrNull?.jeAdmin ?? false;
+  final nabidka = [
+    for (final a in AplikaceRenoWorkshopu.values)
+      if (a == aktualni ||
+          switch (a) {
+            AplikaceRenoWorkshopu.zakazky => true,
+            AplikaceRenoWorkshopu.plan => planovac,
+            AplikaceRenoWorkshopu.admin => admin,
+          })
+        a,
+  ];
 
   Widget obsah(BuildContext panel) => Padding(
     padding: const EdgeInsets.all(Insets.base),
@@ -60,23 +103,15 @@ Future<void> zobrazPrepinacAplikaci(
             ),
           ),
         ),
-        _Dlazdice(
-          key: const Key('aplikace-zakazky'),
-          ikona: Icons.build_rounded,
-          nazev: 'Zakázky',
-          popis: 'Zakázky na dílně - stavy, fotky, dokumenty, obálky',
-          aktualni: !vPlanovaci,
-          onTap: vPlanovaci ? () => otevriZakazky(panel) : null,
-        ),
-        if (planovac) ...[
-          const SizedBox(height: Insets.xs),
+        for (final a in nabidka) ...[
+          if (a != nabidka.first) const SizedBox(height: Insets.xs),
           _Dlazdice(
-            key: const Key('aplikace-plan'),
-            ikona: Icons.calendar_month_rounded,
-            nazev: 'Plán klempírny',
-            popis: 'Plánování klempírny a lakovny a průběh na dílně',
-            aktualni: vPlanovaci,
-            onTap: vPlanovaci ? null : () => otevriPlanovac(panel),
+            key: Key('aplikace-${a.name}'),
+            ikona: a.ikona,
+            nazev: a.nazev,
+            popis: a.popis,
+            aktualni: a == aktualni,
+            onTap: a == aktualni ? null : () => otevri(panel, a),
           ),
         ],
       ],
