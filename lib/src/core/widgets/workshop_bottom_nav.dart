@@ -78,6 +78,41 @@ class WorkshopBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return RamSpodniNavigace(
+      polozky: [
+        for (final item in _items) ...[
+          if ((item.tab != WorkshopTab.admin || zobrazitAdmin) &&
+              (item.tab != WorkshopTab.reporty || zobrazitReporty))
+            PolozkaSpodniNavigace(
+              popisek: item.label,
+              ikona: item.icon,
+              ikonaAktivni: item.activeIcon,
+              jeAktivni: item.tab == active,
+              pocet: item.tab == WorkshopTab.orders ? pocetZmen : 0,
+              onTap: item.tab == active ? null : () => onSelect(item.tab),
+            ),
+          if (item.tab == WorkshopTab.orders)
+            PolozkaSpodniNavigace(
+              key: const Key('nav-vyhledat'),
+              popisek: _vyhledat.label,
+              ikona: _vyhledat.icon,
+              jeAktivni: false,
+              onTap: onVyhledat,
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Lišta dole - stejná v zakázkách i v plánovači na telefonu.
+class RamSpodniNavigace extends StatelessWidget {
+  const RamSpodniNavigace({super.key, required this.polozky});
+
+  final List<Widget> polozky;
+
+  @override
+  Widget build(BuildContext context) {
     final palette = context.palette;
     final isIOS = context.isIOS;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -97,31 +132,7 @@ class WorkshopBottomNav extends StatelessWidget {
             border: Border(top: BorderSide(color: palette.hairline)),
           ),
           child: Row(
-            children: [
-              for (final item in _items) ...[
-                if ((item.tab != WorkshopTab.admin || zobrazitAdmin) &&
-                    (item.tab != WorkshopTab.reporty || zobrazitReporty))
-                  Expanded(
-                    child: _NavButton(
-                      item: item,
-                      isActive: item.tab == active,
-                      pocet: item.tab == WorkshopTab.orders ? pocetZmen : 0,
-                      onTap: item.tab == active
-                          ? null
-                          : () => onSelect(item.tab),
-                    ),
-                  ),
-                if (item.tab == WorkshopTab.orders)
-                  Expanded(
-                    child: _NavButton(
-                      key: const Key('nav-vyhledat'),
-                      item: _vyhledat,
-                      isActive: false,
-                      onTap: onVyhledat,
-                    ),
-                  ),
-              ],
-            ],
+            children: [for (final polozka in polozky) Expanded(child: polozka)],
           ),
         ),
       ),
@@ -138,17 +149,24 @@ class _NavItem {
   final IconData activeIcon;
 }
 
-class _NavButton extends StatelessWidget {
-  const _NavButton({
+/// Položka lišty dole - ikona s popiskem.
+class PolozkaSpodniNavigace extends StatelessWidget {
+  const PolozkaSpodniNavigace({
     super.key,
-    required this.item,
-    required this.isActive,
+    required this.popisek,
+    required this.ikona,
+    this.ikonaAktivni,
+    required this.jeAktivni,
     required this.onTap,
     this.pocet = 0,
   });
 
-  final _NavItem item;
-  final bool isActive;
+  final String popisek;
+  final IconData ikona;
+
+  /// Plná ikona vybrané položky (jen Android).
+  final IconData? ikonaAktivni;
+  final bool jeAktivni;
   final VoidCallback? onTap;
   final int pocet;
 
@@ -159,11 +177,11 @@ class _NavButton extends StatelessWidget {
     final activeColor = context.isDarkMode
         ? AppColors.accent
         : AppColors.primary;
-    final color = isActive ? activeColor : palette.muted;
+    final color = jeAktivni ? activeColor : palette.muted;
 
     return Semantics(
       button: true,
-      selected: isActive,
+      selected: jeAktivni,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -174,19 +192,24 @@ class _NavButton extends StatelessWidget {
               pocet: pocet,
               child: Icon(
                 // Android: aktivní ikona plná, iOS: vždy outline.
-                isActive && !isIOS ? item.activeIcon : item.icon,
+                jeAktivni && !isIOS ? ikonaAktivni ?? ikona : ikona,
                 size: isIOS ? 22 : 24,
                 color: color,
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              item.label,
-              style: TextStyle(
-                fontFamily: AppFonts.sans,
-                fontSize: isIOS ? 10.5 : 11.5,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                color: color,
+            // Při větším písmu v zařízení se zmenší, ať je popisek celý.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                popisek,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: AppFonts.sans,
+                  fontSize: isIOS ? 10.5 : 11.5,
+                  fontWeight: jeAktivni ? FontWeight.w600 : FontWeight.w500,
+                  color: color,
+                ),
               ),
             ),
           ],

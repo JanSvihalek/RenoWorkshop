@@ -510,7 +510,11 @@ class _PrepinacVRamecku<T> extends StatelessWidget {
     required this.volby,
     required this.vybrana,
     required this.onVyber,
+    this.naTelefonu = false,
   });
+
+  /// Telefon: 44 px a volby přes celou šířku.
+  final bool naTelefonu;
 
   /// Pro čtečku obrazovky - vedle přepínače popisek není.
   final String popis;
@@ -527,7 +531,7 @@ class _PrepinacVRamecku<T> extends StatelessWidget {
       container: true,
       label: popis,
       child: Container(
-        height: 36,
+        height: naTelefonu ? 44 : 36,
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           color: palette.card,
@@ -539,30 +543,32 @@ class _PrepinacVRamecku<T> extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (hodnota, popisek, klic) in volby)
-              Semantics(
-                button: true,
-                selected: hodnota == vybrana,
-                child: Material(
-                  key: klic,
-                  color: hodnota == vybrana
-                      ? palette.hairline2
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(7),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: hodnota == vybrana ? null : () => onVyber(hodnota),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(
-                          popisek,
-                          maxLines: 1,
-                          style: AppTextStyles.chip.copyWith(
-                            fontSize: 13,
-                            color: hodnota == vybrana
-                                ? palette.text
-                                : palette.muted2,
+              _pres(
+                Semantics(
+                  button: true,
+                  selected: hodnota == vybrana,
+                  child: Material(
+                    key: klic,
+                    color: hodnota == vybrana
+                        ? palette.hairline2
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: hodnota == vybrana ? null : () => onVyber(hodnota),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            popisek,
+                            maxLines: 1,
+                            style: AppTextStyles.chip.copyWith(
+                              fontSize: 13,
+                              color: hodnota == vybrana
+                                  ? palette.text
+                                  : palette.muted2,
+                            ),
                           ),
                         ),
                       ),
@@ -575,6 +581,8 @@ class _PrepinacVRamecku<T> extends StatelessWidget {
       ),
     );
   }
+
+  Widget _pres(Widget volba) => naTelefonu ? Expanded(child: volba) : volba;
 }
 
 /// Tlačítko v bílém rámečku vedle přepínačů - Dnes, šipky, Kapacita.
@@ -690,7 +698,7 @@ class _LevySloupec extends StatelessWidget {
   }
 }
 
-/// Mřížka na tabletu: vyplní zbytek obrazovky a posouvá se uvnitř. Záhlaví
+/// Mřížka na tabletu a na telefonu na výšku: vyplní zbytek obrazovky a posouvá se uvnitř. Záhlaví
 /// dnů zůstává nahoře, sloupec se zakázkou vlevo.
 class _OsaTabletu extends ConsumerStatefulWidget {
   const _OsaTabletu({
@@ -699,7 +707,12 @@ class _OsaTabletu extends ConsumerStatefulWidget {
     required this.zatez,
     required this.kapacity,
     required this.onOpenOrder,
+    this.naTelefonu = false,
   });
+
+  /// Telefon na výšku: sloupec zakázek 168 px, den aspoň 118 px a dnešek po
+  /// otevření i po Dnes hned vedle zakázek.
+  final bool naTelefonu;
 
   final List<PolozkaPlanu> polozky;
   final List<DateTime> dny;
@@ -713,6 +726,45 @@ class _OsaTabletu extends ConsumerStatefulWidget {
 
 class _OsaTabletuState extends ConsumerState<_OsaTabletu> {
   final _posun = ScrollController();
+  var _sirky = const <double>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _naDnes();
+  }
+
+  @override
+  void didUpdateWidget(_OsaTabletu old) {
+    super.didUpdateWidget(old);
+    if (old.dny.first != widget.dny.first ||
+        old.dny.length != widget.dny.length) {
+      _naDnes();
+    }
+  }
+
+  /// Dnešek vedle sloupce zakázek; v jiném období od začátku.
+  void _naDnes({bool plynule = false}) {
+    if (!widget.naTelefonu) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_posun.hasClients) return;
+      final dnes = ref.read(dnesProvider);
+      final i = widget.dny.indexWhere((d) => _jeDnes(d, dnes));
+      final kam = math.min(
+        _sirky.take(math.max(i, 0)).fold(0.0, (soucet, s) => soucet + s),
+        _posun.position.maxScrollExtent,
+      );
+      if (plynule) {
+        _posun.animateTo(
+          kam,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      } else {
+        _posun.jumpTo(kam);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -723,6 +775,8 @@ class _OsaTabletuState extends ConsumerState<_OsaTabletu> {
   @override
   Widget build(BuildContext context) {
     final dny = widget.dny;
+    final naTelefonu = widget.naTelefonu;
+    ref.listen(_stisknutoDnesProvider, (_, _) => _naDnes(plynule: true));
     // Nadpisy skupin a zakázky v jedné řadě - staví se jen viditelné.
     final radky = <Object>[
       for (final (nadpis, sekce) in _skupinyPlanu(
@@ -736,12 +790,18 @@ class _OsaTabletuState extends ConsumerState<_OsaTabletu> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final sirka = constraints.maxWidth;
-          final levy = sirka >= 910
+          final levy = naTelefonu
+              ? 168.0
+              : sirka >= 910
               ? 336.0
               : sirka >= 730
               ? 280.0
               : 230.0;
-          final sirky = sirkySloupcu(dny, sirka - levy);
+          final sirky = _sirky = sirkySloupcu(
+            dny,
+            sirka - levy,
+            minDen: naTelefonu ? 118 : null,
+          );
           return RefreshIndicator.adaptive(
             // Mřížka je uvnitř vodorovného posunu, obnovuje jen svislý.
             notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
@@ -761,6 +821,7 @@ class _OsaTabletuState extends ConsumerState<_OsaTabletu> {
                       sirky: sirky,
                       zatez: widget.zatez,
                       kapacity: widget.kapacity,
+                      telefon: naTelefonu ? _Telefon.naVysku : _Telefon.ne,
                       posun: _posun,
                     ),
                     Expanded(

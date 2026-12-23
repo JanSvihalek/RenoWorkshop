@@ -423,7 +423,7 @@ bool jeUzkyDen(DateTime d) => jeVikend(d);
 
 /// Šířky sloupců - stejné pro hlavičku, pozadí řádků i pruhy. Když se dny do
 /// [dostupna] nevejdou, osa se posouvá do stran. [minDen] - nejužší
-/// pracovní den (telefon: 120, na šířku 132), jinak 120 / 80 ve 14 dnech.
+/// pracovní den (telefon: 118, na šířku 132), jinak 120 / 80 ve 14 dnech.
 List<double> sirkySloupcu(
   List<DateTime> dny,
   double dostupna, {
@@ -1258,14 +1258,22 @@ const Map<HustotaPlanu, RozmeryHustoty> rozmeryHustoty = {
   HustotaPlanu.detailed: (minimum: 102, pruh: 30, krok: 34, nad: 8, pod: 26),
 };
 
+/// Telefon na výšku: pruhy 32 px, ať se do nich trefí prst.
+const Map<HustotaPlanu, RozmeryHustoty> rozmeryTelefonu = {
+  HustotaPlanu.compact: (minimum: 46, pruh: 32, krok: 36, nad: 7, pod: 3),
+  HustotaPlanu.standard: (minimum: 80, pruh: 32, krok: 36, nad: 8, pod: 18),
+  HustotaPlanu.detailed: (minimum: 102, pruh: 32, krok: 36, nad: 8, pod: 26),
+};
+
 /// Výška řádku a odsazení první linky pruhů. Hustota dává jen minimum -
 /// překrývající se úkony jedou pod sebou a řádek se zvětší. V Kompaktní
 /// a Standardní jsou pruhy svisle uprostřed, v Podrobné nahoře.
 ({double vyska, double odsazeni, double pruh, double krok}) rozvrhRadku(
   HustotaPlanu hustota,
-  int linek,
-) {
-  final r = rozmeryHustoty[hustota]!;
+  int linek, {
+  bool telefon = false,
+}) {
+  final r = (telefon ? rozmeryTelefonu : rozmeryHustoty)[hustota]!;
   final vyska = math.max(r.minimum, r.nad + linek * r.krok + r.pod);
   final obsah = linek * r.krok - (r.krok - r.pruh);
   final odsazeni = hustota == HustotaPlanu.detailed || linek == 0

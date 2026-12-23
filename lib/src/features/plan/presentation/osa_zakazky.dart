@@ -1370,11 +1370,16 @@ class _BunkaSOsou extends ConsumerStatefulWidget {
     required this.onOsa,
     required this.child,
     this.naTelefonu = false,
+    this.naVysku = false,
   });
 
   final String zakazkaId;
   final bool kompaktni;
   final bool naTelefonu;
+
+  /// Telefon na výšku: ikona 36 px i v Kompaktní, místo pro ni drží jen
+  /// první řádek buňky.
+  final bool naVysku;
 
   /// `null` = zakázka nemá plán, osa není.
   final VoidCallback? onOsa;
@@ -1399,7 +1404,7 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
         RendererBinding.instance.mouseTracker.mouseIsConnected;
     final videt = !kompaktni || _mys || otevrena;
     final velka = widget.naTelefonu && !widget.kompaktni;
-    final rozmer = velka ? 36.0 : 28.0;
+    final rozmer = velka || widget.naVysku ? 36.0 : 28.0;
     const modra = Color(0xFF1F6FD1);
     final tlacitko = Material(
       color: otevrena
@@ -1436,7 +1441,7 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
         children: [
           Padding(
             padding: EdgeInsets.only(
-              right: kompaktni
+              right: kompaktni || widget.naVysku
                   ? 0
                   : velka
                   ? rozmer + 4
@@ -1446,10 +1451,10 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
           ),
           if (videt)
             if (velka)
-              Positioned(right: 2, top: 4, child: tlacitko)
+              Positioned(right: 2, top: widget.naVysku ? 2 : 4, child: tlacitko)
             else
               Positioned(
-                right: 4,
+                right: widget.naVysku ? 2 : 4,
                 top: 0,
                 bottom: 0,
                 child: Center(child: tlacitko),

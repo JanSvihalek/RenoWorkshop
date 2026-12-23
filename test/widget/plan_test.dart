@@ -1241,7 +1241,7 @@ void main() {
 
     // Souhrn: tři skupiny dávají dohromady počet zakázek.
     expect(
-      find.text('2 zakázek · v tomto týdnu 0 · jindy 0 · bez plánu 2'),
+      find.text('2 zakázky · v tomto týdnu 0 · jindy 0 · bez plánu 2'),
       findsOneWidget,
     );
     // Výchozí: Standardní, podle termínu dokončení.
@@ -2048,12 +2048,7 @@ void main() {
         velikost: const Size(390, 844),
       );
       await otevriPlanovac(tester);
-      await tester.ensureVisible(find.byKey(const Key('plan-hlavicka-13')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const Key('plan-hlavicka-13')),
-        warnIfMissed: false,
-      );
+      await tester.tap(find.byKey(const Key('plan-hlavicka-14')));
       await tester.pumpAndSettle();
       final detail = find.byKey(const Key('plan-detail-vytizeni'));
       expect(detail, findsOneWidget);
@@ -2594,7 +2589,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('telefon (návrh 15. 12. 2026)', () {
+  group('telefon', () {
     List<ServiceOrderDto> zakazky() => [
       buildOrderDto(
         utvar: '11215',
@@ -2604,19 +2599,70 @@ void main() {
       ),
     ];
 
-    testWidgets('na výšku: hledání a Filtry v hlavičce, výběry v listu, '
-        'legenda dole', (tester) async {
+    testWidgets('na výšku: záložky dole, dnešek vedle zakázek, ovládání '
+        'a legenda v Zobrazení', (tester) async {
+      await spust(tester, velikost: const Size(390, 844), zakazky: zakazky());
+      await otevriPlanovac(tester);
+
+      // Lišta dole jako u zakázek - Nastavení a přepínač aplikací v ní.
+      for (final klic in ['plan-nav-plan', 'plan-nastaveni', 'nav-aplikace']) {
+        final polozka = tester.getRect(find.byKey(Key(klic)));
+        expect(polozka.top, greaterThan(770), reason: klic);
+      }
+      expect(find.byKey(const Key('plan-legenda-dole')), findsNothing);
+
+      // Dnes (14.) hned za sloupcem zakázek, i po odsunutí a Dnes.
+      double dnesek() =>
+          tester.getTopLeft(find.byKey(const Key('plan-hlavicka-14'))).dx;
+      expect(dnesek(), closeTo(168, 1));
+      await tester.drag(
+        find.byKey(const Key('plan-osa-posun')),
+        const Offset(120, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(dnesek(), greaterThan(200));
+      await tester.tap(find.byKey(const Key('plan-dnes')));
+      await tester.pumpAndSettle();
+      expect(dnesek(), closeTo(168, 1));
+
+      // Název úkonu, který začal dřív, zůstává vidět u kraje.
+      final pruh = find.byKey(const Key('plan-pruh-ZK-26-0001-1'));
+      expect(tester.getTopLeft(pruh).dx, lessThan(100));
+      expect(tester.getSize(pruh).height, 32);
+      expect(
+        tester
+            .getTopLeft(
+              find.descendant(of: pruh, matching: find.text('LAKOVNA')),
+            )
+            .dx,
+        greaterThan(168),
+      );
+
+      expect(find.byKey(const Key('plan-hustota')), findsNothing);
+      await tester.tap(find.byKey(const Key('plan-zobrazeni')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-legenda')), findsOneWidget);
+      await tester.tap(find.text('14 dní'));
+      await tester.tap(find.text('Podrobná'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-zobrazeni-hotovo')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-hlavicka-23')), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('plan-radek-ZK-26-0001'))).height,
+        102,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('na výšku: hledání a Filtry v hlavičce, výběry v listu', (
+      tester,
+    ) async {
       await spust(tester, velikost: const Size(390, 844), zakazky: zakazky());
       await otevriPlanovac(tester);
       expect(find.byKey(const Key('plan-hledani')), findsOneWidget);
-      expect(find.byKey(const Key('plan-legenda-dole')), findsOneWidget);
       expect(find.byKey(const Key('plan-filtr-kod')), findsNothing);
       expect(find.byKey(const Key('plan-filtry-pocet')), findsNothing);
-      // Legenda pevně dole pod mřížkou.
-      expect(
-        tester.getBottomLeft(find.byKey(const Key('plan-legenda-dole'))).dy,
-        closeTo(844, 1),
-      );
 
       await tester.tap(find.byKey(const Key('plan-filtry')));
       await tester.pumpAndSettle();
@@ -2629,7 +2675,7 @@ void main() {
       await tester.pumpAndSettle();
       // Výběr se v listu hned ukáže, odznak na Filtrech počítá výběry.
       expect(find.byKey(const Key('plan-zrusit-filtry')), findsOneWidget);
-      await tester.tapAt(const Offset(195, 60));
+      await tester.tap(find.byKey(const Key('plan-filtry-hotovo')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('plan-filtry-list')), findsNothing);
       expect(find.byKey(const Key('plan-filtry-pocet')), findsOneWidget);
@@ -2641,14 +2687,11 @@ void main() {
     ) async {
       await spust(tester, velikost: const Size(390, 844), zakazky: zakazky());
       await otevriPlanovac(tester);
-      await tester.tap(find.byKey(const Key('plan-hustota')).first);
+      await tester.tap(find.byKey(const Key('plan-zobrazeni')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const Key('plan-hustota')),
-          matching: find.text('S'),
-        ),
-      );
+      await tester.tap(find.text('Standardní'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-zobrazeni-hotovo')));
       await tester.pumpAndSettle();
       final ikona = find.byKey(const Key('plan-osa-ZK-26-0001'));
       await tester.ensureVisible(ikona);
