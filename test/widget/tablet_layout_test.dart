@@ -71,6 +71,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('tablet na výšku: lišta dole i s Aplikacemi, u nadpisu nejsou', (
+    tester,
+  ) async {
+    await tabletovaObrazovka(tester);
+    tester.view.physicalSize = const Size(744, 1133);
+    await prihlas(tester);
+
+    expect(find.byType(WorkshopBottomNav), findsOneWidget);
+    expect(find.byType(WorkshopSideNav), findsNothing);
+    final aplikace = find.byKey(const Key('nav-aplikace'));
+    expect(aplikace, findsOneWidget);
+    expect(tester.getCenter(aplikace).dy, greaterThan(1050));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('na tabletu je navigace pruhem vlevo, ne lištou dole', (
     tester,
   ) async {
@@ -227,8 +242,8 @@ void main() {
       56,
     );
     // Přepínač aplikací jen v liště vlevo, ne podruhé u nadpisu.
+    expect(find.byIcon(Icons.apps_rounded), findsOneWidget);
     expect(find.byKey(const Key('nav-aplikace')), findsOneWidget);
-    expect(find.byKey(const Key('prepinac-aplikaci')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -272,9 +287,11 @@ void main() {
     // Hlavička 56 px v jednom řádku, filtry pod ní - dohromady do 105 px.
     final hlavicka = find.byKey(const Key('hlavicka-v-radku'));
     expect(tester.getSize(hlavicka).height, 56);
-    // Úzká lišta Aplikace nemá, přepínač proto zůstává v hlavičce.
-    expect(find.byKey(const Key('nav-aplikace')), findsNothing);
-    expect(find.byKey(const Key('prepinac-aplikaci')), findsOneWidget);
+    // Aplikace v liště i tady - a celá vidět, i když má admin všechny záložky.
+    final aplikace = tester.getRect(find.byKey(const Key('nav-aplikace')));
+    expect(aplikace.right, lessThanOrEqualTo(72));
+    expect(aplikace.bottom, lessThanOrEqualTo(390));
+    expect(find.byIcon(Icons.apps_rounded), findsOneWidget);
     expect(tester.getTopLeft(find.byType(OrderCard).first).dy, lessThan(125));
     // Pruh marketingových akcí nahradil čip v liště (akce_test.dart).
     expect(find.byKey(const Key('akce-pruh')), findsNothing);

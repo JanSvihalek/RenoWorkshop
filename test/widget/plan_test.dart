@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:renoworkshop/src/app/app.dart';
 import 'package:renoworkshop/src/core/utils/stari_vozu.dart';
+import 'package:renoworkshop/src/core/widgets/workshop_bottom_nav.dart';
 import 'package:renoworkshop/src/features/akce/presentation/akce_providers.dart';
 import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.dart';
 import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
@@ -105,15 +106,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Plánovač se otevírá přepínačem aplikací - na tabletu položka
-  /// Aplikace v navigaci, na telefonu mřížka v hlavičce zakázek.
+  /// Plánovač se otevírá přepínačem aplikací - položka Aplikace v liště.
   Future<void> otevriPlanovac(WidgetTester tester) async {
-    final nav = find.byKey(const Key('nav-aplikace'));
-    await tester.tap(
-      nav.evaluate().isNotEmpty
-          ? nav
-          : find.byKey(const Key('prepinac-aplikaci')),
-    );
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('aplikace-plan')));
     await tester.pumpAndSettle();
@@ -2605,10 +2600,17 @@ void main() {
       await otevriPlanovac(tester);
 
       // Lišta dole jako u zakázek - Nastavení a přepínač aplikací v ní.
-      for (final klic in ['plan-nav-plan', 'plan-nastaveni', 'nav-aplikace']) {
+      for (final klic in [
+        'plan-nav-plan',
+        'plan-nav-den',
+        'plan-nastaveni',
+        'nav-aplikace',
+      ]) {
         final polozka = tester.getRect(find.byKey(Key(klic)));
         expect(polozka.top, greaterThan(770), reason: klic);
       }
+      // Reporty se vedou ze zakázek, v plánovači odkaz nemají.
+      expect(find.text('Reporty'), findsNothing);
       expect(find.byKey(const Key('plan-legenda-dole')), findsNothing);
 
       // Dnes (14.) hned za sloupcem zakázek, i po odsunutí a Dnes.
@@ -2736,6 +2738,19 @@ void main() {
       final zpet = find.byKey(const Key('plan-zpet-do-zakazek'));
       expect(tester.getCenter(dnes).dy, closeTo(tester.getCenter(zpet).dy, 1));
       expect(find.byKey(const Key('plan-hledani')), findsNothing);
+      // Lišta vlevo jako u zakázek, Nastavení v ní a ne v hlavičce.
+      for (final klic in [
+        'plan-nav-plan',
+        'plan-nav-den',
+        'plan-nastaveni',
+        'plan-admin',
+        'nav-aplikace',
+      ]) {
+        final polozka = tester.getRect(find.byKey(Key(klic)));
+        expect(polozka.right, lessThanOrEqualTo(72), reason: klic);
+        expect(polozka.bottom, lessThanOrEqualTo(390), reason: klic);
+      }
+      expect(tester.getTopLeft(zpet).dx, greaterThanOrEqualTo(72));
       // Den 132 px - Po až Pá vidět.
       expect(
         tester.getSize(find.byKey(const Key('plan-hlavicka-12'))),
@@ -3035,24 +3050,28 @@ void main() {
       expect(find.byKey(const Key('plan-nastaveni')), findsOneWidget);
     });
 
-    testWidgets('na výšku bez lišty: Nastavení a Admin v hlavičce', (
-      tester,
-    ) async {
+    testWidgets('na výšku: lišta dole jako u zakázek', (tester) async {
       await spust(tester, zakazky: hodne(), velikost: const Size(744, 1133));
       await otevriPlanovac(tester);
-      expect(find.byKey(const Key('nav-aplikace')), findsNothing);
-      expect(find.byKey(const Key('plan-nastaveni')), findsOneWidget);
-      expect(find.byKey(const Key('plan-admin')), findsOneWidget);
+      final lista = tester.getRect(find.byType(RamSpodniNavigace));
+      expect(lista.bottom, 1133);
+      for (final klic in ['plan-nastaveni', 'plan-admin', 'nav-aplikace']) {
+        expect(
+          lista.contains(tester.getCenter(find.byKey(Key(klic)))),
+          isTrue,
+          reason: klic,
+        );
+      }
       expect(find.byKey(const Key('plan-hledani')), findsOneWidget);
       expect(
         tester.getRect(find.byKey(const Key('plan-legenda-dole'))).bottom,
-        1133,
+        lista.top,
       );
       expect(tester.takeException(), isNull);
     });
   });
 
-  testWidgets('plánovač: admin má v hlavičce Admin', (tester) async {
+  testWidgets('plánovač: admin má v liště Admin', (tester) async {
     await spust(tester, zakazky: [buildOrderDto()]);
     await otevriPlanovac(tester);
     await tester.tap(find.byKey(const Key('plan-admin')));
@@ -3060,7 +3079,7 @@ void main() {
     expect(find.byKey(const Key('uzivatel-novy-email')), findsOneWidget);
   });
 
-  testWidgets('plánovač: z hlavičky se jde do nastavení', (tester) async {
+  testWidgets('plánovač: z lišty se jde do nastavení', (tester) async {
     await spust(tester, zakazky: [buildOrderDto()]);
     await otevriPlanovac(tester);
     await tester.tap(find.byKey(const Key('plan-nastaveni')));
@@ -3079,7 +3098,7 @@ void main() {
     expect(find.text('Zakázky na dílně'), findsOneWidget);
   });
 
-  testWidgets('telefon: mřížka v hlavičce, plánovač bez prohlížeče', (
+  testWidgets('telefon: Aplikace v liště dole, plánovač bez prohlížeče', (
     tester,
   ) async {
     await spust(
@@ -3087,8 +3106,9 @@ void main() {
       zakazky: [buildOrderDto()],
       velikost: const Size(400, 860),
     );
-    expect(find.byKey(const Key('nav-aplikace')), findsNothing);
-    await tester.tap(find.byKey(const Key('prepinac-aplikaci')));
+    final aplikace = find.byKey(const Key('nav-aplikace'));
+    expect(tester.getRect(aplikace).top, greaterThan(780));
+    await tester.tap(aplikace);
     await tester.pumpAndSettle();
     expect(find.text('APLIKACE RENOWORKSHOP'), findsOneWidget);
     expect(find.text('Jste zde'), findsOneWidget);

@@ -20,6 +20,7 @@ class MojePrava {
     this.kapacita = const {},
     this.nazvyPlanovacu = const {},
     this.reporty = const {},
+    this.denniPlan = const {},
   });
 
   /// Bez omezení - ukázková data a starší služba bez `/me`.
@@ -41,6 +42,10 @@ class MojePrava {
   /// Pořadače, jejichž reporty vidí.
   final Set<String> reporty;
 
+  /// Kód pobočky denního plánu dílny -> `W` plánuje, `R` prohlíží. Práva
+  /// jsou zvlášť od plánovače, chybí = nevidí.
+  final Map<String, String> denniPlan;
+
   /// Názvy poboček plánovače, které vidí (`2` -> `Nupaky`) - pro výběr
   /// plánovače u zakázky.
   final Map<String, String> nazvyPlanovacu;
@@ -58,6 +63,9 @@ class MojePrava {
 
   /// Vidí Reporty - admin, nebo vedoucí s právem aspoň u jednoho pořadače.
   bool get vidiReporty => jeAdmin || reporty.isNotEmpty;
+
+  /// Vidí denní plán dílny (záložka Den v plánovači)?
+  bool get vidiDenniPlan => jeAdmin || denniPlan.isNotEmpty;
 
   /// Uživatel zatím nemá žádný pořadač - nemá co vidět.
   bool get bezPristupu => !jeAdmin && poradace.isEmpty;
@@ -82,6 +90,7 @@ class MojePrava {
     role: json['role'] == 'admin' ? 'admin' : 'user',
     poradace: _prava(json['folders']),
     planovac: _prava(json['planner']),
+    denniPlan: _prava(json['dayPlan']),
     kapacita: {
       if (json['planner'] case final List<dynamic> pobocky)
         for (final p in pobocky)

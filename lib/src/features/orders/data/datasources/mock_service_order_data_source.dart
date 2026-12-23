@@ -3,9 +3,11 @@ import '../../../akce/data/kampane_data_source.dart';
 import '../../../akce/domain/kampan_podle_stari.dart';
 import '../../../akce/domain/marketingova_akce.dart';
 import '../../../akce/domain/technicka_kampan.dart';
+import '../../../plan/data/denni_plan_v_pameti.dart';
 import '../../../plan/data/kapacita_v_pameti.dart';
 import '../../../plan/data/plan_data_source.dart';
 import '../../../plan/data/plan_v_pameti.dart';
+import '../../../plan/domain/denni_plan.dart';
 import '../../../plan/domain/kapacita.dart';
 import '../../../plan/domain/prehled_planu.dart';
 import '../../domain/entities/moje_prava.dart';
@@ -49,7 +51,7 @@ import 'service_order_data_source.dart';
 /// Simuluje latenci sítě, aby UI muselo počítat s loading stavem stejně
 /// jako u reálného API.
 class MockServiceOrderDataSource
-    with KapacitaVPameti, ZarizeniVPameti
+    with KapacitaVPameti, DenniPlanVPameti, ZarizeniVPameti
     implements
         ServiceOrderDataSource,
         VozidlaDataSource,
@@ -250,14 +252,30 @@ class MockServiceOrderDataSource
     final orders = await _ensureLoaded();
     await _simulateLatency();
     return PrehledPlanu(
-      pobocky: const [
-        PobockaPlanu(kod: '1', nazev: 'Brno'),
-        PobockaPlanu(kod: '2', nazev: 'Nupaky'),
-        PobockaPlanu(kod: '5', nazev: 'Bubeneč'),
-      ],
+      pobocky: pobockyDennihoPlanu,
       polozky: _polozkyPlanu(orders, od, do_),
       kapacity: kapacityVPameti(od, do_),
     );
+  }
+
+  @override
+  List<PobockaPlanu> get pobockyDennihoPlanu => const [
+    PobockaPlanu(kod: '1', nazev: 'Brno'),
+    PobockaPlanu(kod: '2', nazev: 'Nupaky'),
+    PobockaPlanu(kod: '5', nazev: 'Bubeneč'),
+  ];
+
+  @override
+  DateTime get dnesDennihoPlanu {
+    final ted = DateTime.now();
+    return DateTime(ted.year, ted.month, ted.day);
+  }
+
+  @override
+  Future<List<ZakazkaKPrirazeni>> zakazkyDennihoPlanu(String pobocka) async {
+    final orders = await _ensureLoaded();
+    await _simulateLatency();
+    return zakazkyKPrirazeniZDto(orders, pobocka);
   }
 
   /// Ukázkoví lidé klempírny v Brně a Nupakách.
@@ -1487,6 +1505,30 @@ List<PolozkaPlanu> _polozkyPlanu(
         ),
   ];
 }
+
+/// Nabídka denního plánu z rozdělaných zakázek - i pro testovací zdroj.
+List<ZakazkaKPrirazeni> zakazkyKPrirazeniZDto(
+  Iterable<ServiceOrderDto> orders,
+  String pobocka,
+) => [
+  for (final o in orders)
+    if (o.canPlanBodyshop && o.branch?['code'] == pobocka)
+      zakazkaKPrirazeni(
+        id: o.id,
+        spz: o.licensePlate,
+        model: o.model,
+        zakaznik: o.customerName,
+        termin: DateTime.tryParse(o.dueAt ?? ''),
+        plan: o.bodyshopPlan == null
+            ? null
+            : PlanKlempirny.fromJson(o.bodyshopPlan!),
+        zavady: [
+          for (final z in o.toDomain().zavady)
+            if (int.tryParse(z.id) case final id?)
+              (id: id, nazev: z.nazevKroku),
+        ],
+      ),
+];
 
 /// Ukázkové barvy BMW a MINI - kód laku z číselníku Heliosu.
 const _barvy = <Map<String, dynamic>>[

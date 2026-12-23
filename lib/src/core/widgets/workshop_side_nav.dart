@@ -22,7 +22,7 @@ class WorkshopSideNav extends StatelessWidget {
     required this.active,
     required this.onSelect,
     required this.onVyhledat,
-    this.onAplikace,
+    required this.onAplikace,
     this.zobrazitAdmin = false,
     this.zobrazitReporty = false,
     this.pocetZmen = 0,
@@ -36,8 +36,8 @@ class WorkshopSideNav extends StatelessWidget {
   final VoidCallback onVyhledat;
 
   /// Přepínač aplikací (Zakázky / Plán klempírny) - pod záložkami,
-  /// oddělený, protože vede jinam než do appky. `null` = není.
-  final VoidCallback? onAplikace;
+  /// oddělený, protože vede jinam než do appky.
+  final VoidCallback onAplikace;
 
   /// Záložka Admin - jen pro admina.
   final bool zobrazitAdmin;
@@ -82,26 +82,42 @@ class WorkshopSideNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tmava = context.isDarkMode;
-    if (kompaktni) return _kompaktni(context);
+    final klic = Image.asset(
+      'assets/icon/png/adaptive/renoworkshop-foreground-432.png',
+      height: kompaktni
+          ? null
+          : tmava
+          ? 34
+          : 32,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+    );
     return RamNavigace(
+      kompaktni: kompaktni,
       // Bílý klíč - na bílé liště na navy dlaždici jako ikona aplikace.
       // Pevný rozměr - dokud se obrázek nenačte, dlaždice nesmí
       // splasknout do čárky.
-      logo: Container(
-        width: tmava ? null : 40,
-        height: tmava ? null : 40,
-        padding: EdgeInsets.all(tmava ? 0 : 4),
-        decoration: BoxDecoration(
-          color: tmava ? null : AppColors.primary,
-          borderRadius: BorderRadius.circular(Radii.button),
-        ),
-        child: Image.asset(
-          'assets/icon/png/adaptive/renoworkshop-foreground-432.png',
-          height: tmava ? 34 : 32,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-        ),
-      ),
+      logo: kompaktni
+          ? Container(
+              width: 36,
+              height: 36,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: tmava ? null : AppColors.primary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: klic,
+            )
+          : Container(
+              width: tmava ? null : 40,
+              height: tmava ? null : 40,
+              padding: EdgeInsets.all(tmava ? 0 : 4),
+              decoration: BoxDecoration(
+                color: tmava ? null : AppColors.primary,
+                borderRadius: BorderRadius.circular(Radii.button),
+              ),
+              child: klic,
+            ),
       onAplikace: onAplikace,
       polozky: [
         for (final (tab, popisek, ikona, ikonaAktivni) in _polozky)
@@ -113,6 +129,7 @@ class WorkshopSideNav extends StatelessWidget {
               jeAktivni: tab == active,
               onTap: () => onSelect(tab),
               pocet: tab == WorkshopTab.orders ? pocetZmen : 0,
+              kompaktni: kompaktni,
             ),
             if (tab == WorkshopTab.orders)
               PolozkaNavigace(
@@ -121,6 +138,7 @@ class WorkshopSideNav extends StatelessWidget {
                 ikona: Icons.document_scanner_outlined,
                 jeAktivni: false,
                 onTap: onVyhledat,
+                kompaktni: kompaktni,
               ),
           ],
       ],
@@ -128,8 +146,9 @@ class WorkshopSideNav extends StatelessWidget {
   }
 }
 
-/// Rám svislého pruhu na tabletu: logo, položky pod sebou, pod linkou
-/// Aplikace. Zakázky i plánovač klempírny mají stejný.
+/// Rám svislého pruhu: logo, položky pod sebou, pod linkou Aplikace.
+/// Zakázky i plánovač klempírny mají stejný, na tabletu i na telefonu na
+/// šířku ([kompaktni]).
 ///
 /// Iniciály přihlášeného tu nejsou - jsou v hlavičce zakázek i s volbou
 /// vzhledu, dvakrát vedle sebe působily jako chyba.
@@ -138,21 +157,44 @@ class RamNavigace extends StatelessWidget {
     super.key,
     required this.logo,
     required this.polozky,
-    this.onAplikace,
+    required this.onAplikace,
+    this.kompaktni = false,
   });
 
   final Widget logo;
+
+  /// Položky [PolozkaNavigace] se stejným `kompaktni`.
   final List<Widget> polozky;
 
-  /// Přepínač aplikací. `null` = není.
-  final VoidCallback? onAplikace;
+  /// Přepínač aplikací.
+  final VoidCallback onAplikace;
+
+  /// Telefon na šířku: užší pruh, položky těsně pod sebou. Při malé výšce
+  /// vynechá logo a zbytek jde posunout.
+  final bool kompaktni;
+
+  /// Výška kompaktní položky s mezerou - podle ní se pozná, jestli se
+  /// vejde logo.
+  static const _vyskaKompaktni = 53.0;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final aplikace = PolozkaNavigace(
+      key: const Key('nav-aplikace'),
+      popisek: 'Aplikace',
+      ikona: Icons.apps_rounded,
+      jeAktivni: false,
+      onTap: onAplikace,
+      kompaktni: kompaktni,
+    );
+    final linka = Container(width: 32, height: 1, color: palette.hairline2);
+
     return Container(
-      // I s okrajem displeje vlevo - obsah odsadí SafeArea.
+      // I s okrajem displeje vlevo (výřez iPhonu) - obsah odsadí SafeArea.
       width: context.sirkaNavigace,
+      // Přes celou výšku - posuvný obsah by pruh jinak zkrátil na svou výšku.
+      height: double.infinity,
       decoration: BoxDecoration(
         color: palette.hlavicka,
         border: context.isDarkMode
@@ -161,103 +203,52 @@ class RamNavigace extends StatelessWidget {
       ),
       child: SafeArea(
         right: false,
-        child: Column(
-          children: [
-            const SizedBox(height: Insets.xl),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Insets.base),
-              child: logo,
-            ),
-            const SizedBox(height: Insets.xxl),
-            for (final polozka in polozky) ...[
-              polozka,
-              const SizedBox(height: Insets.sm),
-            ],
-            if (onAplikace case final otevri?) ...[
-              const SizedBox(height: Insets.sm),
-              Container(width: 32, height: 1, color: palette.hairline2),
-              const SizedBox(height: Insets.md),
-              PolozkaNavigace(
-                key: const Key('nav-aplikace'),
-                popisek: 'Aplikace',
-                ikona: Icons.apps_rounded,
-                jeAktivni: false,
-                onTap: otevri,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-extension on WorkshopSideNav {
-  /// Pruh pro telefon na šířku: 72 px, logo 36 px, položky 60 px široké
-  /// s mezerou 4 px; při malé výšce se posouvá.
-  Widget _kompaktni(BuildContext context) {
-    final palette = context.palette;
-    final tmava = context.isDarkMode;
-    return Container(
-      // 72 px a okraj displeje vlevo (výřez iPhonu) - obsah odsadí SafeArea.
-      width: context.sirkaNavigace,
-      // Přes celou výšku - posuvný obsah by pruh jinak zkrátil na svou výšku.
-      height: double.infinity,
-      decoration: BoxDecoration(
-        color: palette.hlavicka,
-        border: tmava
-            ? null
-            : Border(right: BorderSide(color: palette.hairline2)),
-      ),
-      child: SafeArea(
-        right: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: Insets.base),
-          child: Column(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: tmava ? null : AppColors.primary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Image.asset(
-                  'assets/icon/png/adaptive/renoworkshop-foreground-432.png',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.medium,
-                ),
-              ),
-              const SizedBox(height: Insets.base),
-              for (final (tab, popisek, ikona, ikonaAktivni)
-                  in WorkshopSideNav._polozky)
-                if ((tab != WorkshopTab.admin || zobrazitAdmin) &&
-                    (tab != WorkshopTab.reporty || zobrazitReporty)) ...[
-                  PolozkaNavigace(
-                    popisek: popisek,
-                    ikona: tab == active ? ikonaAktivni : ikona,
-                    jeAktivni: tab == active,
-                    onTap: () => onSelect(tab),
-                    pocet: tab == WorkshopTab.orders ? pocetZmen : 0,
-                    kompaktni: true,
-                  ),
-                  const SizedBox(height: 4),
-                  if (tab == WorkshopTab.orders) ...[
-                    PolozkaNavigace(
-                      key: const Key('nav-vyhledat'),
-                      popisek: 'Vyhledat',
-                      ikona: Icons.document_scanner_outlined,
-                      jeAktivni: false,
-                      onTap: onVyhledat,
-                      kompaktni: true,
+        child: kompaktni
+            ? LayoutBuilder(
+                builder: (context, c) {
+                  final polozek = polozky.length + 1;
+                  final sLogem =
+                      c.maxHeight >= 24 + 48 + 5 + polozek * _vyskaKompaktni;
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(vertical: Insets.base),
+                    child: Column(
+                      children: [
+                        if (sLogem) ...[
+                          logo,
+                          const SizedBox(height: Insets.base),
+                        ],
+                        for (final polozka in polozky) ...[
+                          polozka,
+                          const SizedBox(height: 4),
+                        ],
+                        linka,
+                        const SizedBox(height: 4),
+                        aplikace,
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                  );
+                },
+              )
+            : Column(
+                children: [
+                  const SizedBox(height: Insets.xl),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Insets.base,
+                    ),
+                    child: logo,
+                  ),
+                  const SizedBox(height: Insets.xxl),
+                  for (final polozka in polozky) ...[
+                    polozka,
+                    const SizedBox(height: Insets.sm),
                   ],
+                  const SizedBox(height: Insets.sm),
+                  linka,
+                  const SizedBox(height: Insets.md),
+                  aplikace,
                 ],
-            ],
-          ),
-        ),
+              ),
       ),
     );
   }

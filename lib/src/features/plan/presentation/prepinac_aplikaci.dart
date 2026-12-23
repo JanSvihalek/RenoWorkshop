@@ -12,9 +12,9 @@ import '../../orders/presentation/controllers/orders_providers.dart';
 import 'plan_screen.dart' show cestaPlanovace;
 
 /// Přepínač aplikací RenoWorkshopu (jako mřížka na webu): Zakázky a Plán
-/// klempírny - plánovač je obrazovka appky, přihlášení se neopakuje. Na
-/// telefonu mřížka v hlavičce zakázek ([PrepinacAplikaci]), na tabletu
-/// položka Aplikace v boční navigaci.
+/// klempírny - plánovač je obrazovka appky, přihlášení se neopakuje.
+/// Otevírá ho položka Aplikace v navigaci: vedle svislého pruhu se panel
+/// vysune zleva, nad lištou dole (telefon na výšku) zespodu jako na webu.
 ///
 /// [vPlanovaci] - otevřený z plánovače: „Jste zde“ je u plánu a Zakázky
 /// vedou zpátky na seznam.
@@ -34,14 +34,73 @@ Future<void> zobrazPrepinacAplikaci(
   }
 
   final palette = context.palette;
-  // Plánovač s úrovní „nevidí" se nenabízí.
-  final planovac = ref.read(vidiPlanovacProvider);
-  // Vysune se zleva a zastaví vlevo nahoře u mřížky - jako panel na webu.
-  // Vedle boční navigace (tablet, telefon na šířku), na telefonu pod
-  // hlavičkou.
-  final vlevo = context.maBocniNavigaci
-      ? context.sirkaNavigace + Insets.sm
-      : Insets.md;
+  // Plánovač s úrovní „nevidí" se nenabízí - má ale i denní plán dílny,
+  // a ten má práva zvlášť.
+  final planovac =
+      ref.read(vidiPlanovacProvider) || ref.read(vidiDenniPlanProvider);
+
+  Widget obsah(BuildContext panel) => Padding(
+    padding: const EdgeInsets.all(Insets.base),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Insets.sm,
+            0,
+            Insets.sm,
+            Insets.sm,
+          ),
+          child: Text(
+            'APLIKACE RENOWORKSHOP',
+            style: AppTextStyles.overline.copyWith(
+              color: panel.palette.muted,
+              letterSpacing: 1,
+            ),
+          ),
+        ),
+        _Dlazdice(
+          key: const Key('aplikace-zakazky'),
+          ikona: Icons.build_rounded,
+          nazev: 'Zakázky',
+          popis: 'Zakázky na dílně - stavy, fotky, dokumenty, obálky',
+          aktualni: !vPlanovaci,
+          onTap: vPlanovaci ? () => otevriZakazky(panel) : null,
+        ),
+        if (planovac) ...[
+          const SizedBox(height: Insets.xs),
+          _Dlazdice(
+            key: const Key('aplikace-plan'),
+            ikona: Icons.calendar_month_rounded,
+            nazev: 'Plán klempírny',
+            popis: 'Plánování klempírny a lakovny a průběh na dílně',
+            aktualni: vPlanovaci,
+            onTap: vPlanovaci ? null : () => otevriPlanovac(panel),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  if (!context.maBocniNavigaci) {
+    return showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: palette.card,
+      builder: (panel) => SafeArea(
+        child: SingleChildScrollView(
+          key: const Key('panel-aplikaci'),
+          child: obsah(panel),
+        ),
+      ),
+    );
+  }
+
+  // Vysune se zleva a zastaví vedle svislého pruhu.
+  final vlevo = context.sirkaNavigace + Insets.sm;
   final sirka = (MediaQuery.sizeOf(context).width - vlevo - Insets.md).clamp(
     0.0,
     380.0,
@@ -66,56 +125,7 @@ Future<void> zobrazPrepinacAplikaci(
             clipBehavior: Clip.antiAlias,
             child: SizedBox(
               width: sirka,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Insets.base,
-                  Insets.base,
-                  Insets.base,
-                  Insets.base,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Insets.sm,
-                        0,
-                        Insets.sm,
-                        Insets.sm,
-                      ),
-                      child: Text(
-                        'APLIKACE RENOWORKSHOP',
-                        style: AppTextStyles.overline.copyWith(
-                          color: panel.palette.muted,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ),
-                    _Dlazdice(
-                      key: const Key('aplikace-zakazky'),
-                      ikona: Icons.build_rounded,
-                      nazev: 'Zakázky',
-                      popis:
-                          'Zakázky na dílně - stavy, fotky, dokumenty, obálky',
-                      aktualni: !vPlanovaci,
-                      onTap: vPlanovaci ? () => otevriZakazky(panel) : null,
-                    ),
-                    if (planovac) ...[
-                      const SizedBox(height: Insets.xs),
-                      _Dlazdice(
-                        key: const Key('aplikace-plan'),
-                        ikona: Icons.calendar_month_rounded,
-                        nazev: 'Plán klempírny',
-                        popis:
-                            'Plánování klempírny a lakovny a průběh na dílně',
-                        aktualni: vPlanovaci,
-                        onTap: vPlanovaci ? null : () => otevriPlanovac(panel),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              child: SingleChildScrollView(child: obsah(panel)),
             ),
           ),
         ),
@@ -135,44 +145,6 @@ Future<void> zobrazPrepinacAplikaci(
       );
     },
   );
-}
-
-/// Mřížka přepínače aplikací v hlavičce zakázek na telefonu. Úzká - širší
-/// tlačítko by zalomilo nadpis „Zakázky na dílně".
-class PrepinacAplikaci extends ConsumerWidget {
-  const PrepinacAplikaci({
-    super.key,
-    required this.naTmavem,
-    this.velky = false,
-  });
-
-  /// V navy hlavičce je ikona bílá, ve světlém vzhledu tmavá.
-  final bool naTmavem;
-
-  /// V hlavičce v jednom řádku tlačítko 40 × 40 (dotykový cíl).
-  final bool velky;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Semantics(
-      button: true,
-      label: 'Aplikace RenoWorkshopu',
-      child: GestureDetector(
-        key: const Key('prepinac-aplikaci'),
-        onTap: () => zobrazPrepinacAplikaci(context, ref),
-        behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          width: velky ? 40 : 28,
-          height: velky ? 40 : 34,
-          child: Icon(
-            Icons.apps_rounded,
-            size: 24,
-            color: naTmavem ? Colors.white : context.palette.text,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Jedna aplikace v přepínači - aktuální podbarvená se štítkem

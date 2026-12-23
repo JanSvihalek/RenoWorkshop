@@ -5,7 +5,9 @@ import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../orders/domain/entities/order_filter.dart';
 import '../../orders/domain/entities/plan_klempirny.dart';
 import '../../orders/presentation/controllers/orders_providers.dart';
+import '../data/denni_plan_data_source.dart';
 import '../data/plan_data_source.dart';
+import '../domain/denni_plan.dart';
 import '../domain/kapacita.dart';
 import '../domain/prehled_planu.dart';
 
@@ -79,3 +81,42 @@ final planKlempirnyProvider = FutureProvider<PrehledPlanu>((ref) {
 /// Zakázka, jejíž časová osa je právě otevřená - ikona v řádku je modrá
 /// a řádek podbarvený, ať je u panelu vidět, ke které zakázce patří.
 final osaOtevrenaProvider = StateProvider<String?>((ref) => null);
+
+/// Denní plán dílny čte tatáž služba jako zakázky.
+final denniPlanDataSourceProvider = Provider<DenniPlanDataSource>((ref) {
+  final zdroj = ref.watch(serviceOrderDataSourceProvider);
+  if (zdroj is DenniPlanDataSource) return zdroj as DenniPlanDataSource;
+  throw StateError(
+    'Zdroj dat ${zdroj.runtimeType} neumí denní plán (DenniPlanDataSource).',
+  );
+});
+
+/// Den vybraný v denním plánu. `null` = dnešek podle služby. S odchodem
+/// z plánovače se zapomene - příště se začíná dneškem.
+final denPlanuDilnyProvider = StateProvider.autoDispose<DateTime?>(
+  (ref) => null,
+);
+
+/// Denní plán vybrané pobočky a dne. Pobočka je společná s plánovačem,
+/// práva ale zvlášť - na kterou v denním plánu nedosáhne, místo té se
+/// načte první dostupná.
+final denniPlanProvider = FutureProvider.autoDispose<DenniPlan>((ref) {
+  final prava = ref.watch(mojePravaProvider).valueOrNull;
+  final pobocka = ref.watch(planPobockaProvider);
+  final smi =
+      prava != null && (prava.jeAdmin || prava.denniPlan.containsKey(pobocka));
+  return ref
+      .watch(denniPlanDataSourceProvider)
+      .nactiDenniPlan(
+        pobocka: smi ? pobocka : null,
+        den: ref.watch(denPlanuDilnyProvider),
+      );
+});
+
+/// Zakázky, které jde v denním plánu pobočky přiřadit.
+final zakazkyKPrirazeniProvider = FutureProvider.autoDispose
+    .family<List<ZakazkaKPrirazeni>, String>(
+      (ref, pobocka) => ref
+          .watch(denniPlanDataSourceProvider)
+          .nactiZakazkyKPrirazeni(pobocka),
+    );

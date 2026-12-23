@@ -47,21 +47,19 @@ class WorkshopScaffold extends ConsumerWidget {
     final pocetZmen = ref.watch(pocetZmenProvider);
 
     // Na tabletu i telefonu na šířku by spodní lišta ukrajovala z výšky,
-    // které je málo - navigace jde do svislého pruhu vlevo. Na telefonu
-    // na šířku užšího; přepínač aplikací je tam v hlavičce zakázek.
+    // které je málo - navigace jde do svislého pruhu vlevo, na telefonu
+    // na šířku užšího.
+    void aplikace() => zobrazPrepinacAplikaci(context, ref);
     if (context.maBocniNavigaci) {
-      final naSirku = context.jeTelefonNaSirku;
       return Scaffold(
         body: Row(
           children: [
             WorkshopSideNav(
               active: aktivni,
-              kompaktni: naSirku,
+              kompaktni: context.jeTelefonNaSirku,
               onSelect: (tab) => _prepni(tab.index),
               onVyhledat: onVyhledat,
-              onAplikace: naSirku
-                  ? null
-                  : () => zobrazPrepinacAplikaci(context, ref),
+              onAplikace: aplikace,
               zobrazitAdmin: admin,
               zobrazitReporty: reporty,
               pocetZmen: pocetZmen,
@@ -90,6 +88,7 @@ class WorkshopScaffold extends ConsumerWidget {
             active: aktivni,
             onSelect: (tab) => _prepni(tab.index),
             onVyhledat: onVyhledat,
+            onAplikace: aplikace,
             zobrazitAdmin: admin,
             zobrazitReporty: reporty,
             pocetZmen: pocetZmen,

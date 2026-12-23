@@ -18,10 +18,14 @@ import 'package:renoworkshop/src/features/uzivatele/domain/uzivatele.dart';
 import 'package:renoworkshop/src/features/zarizeni/data/zarizeni_data_source.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/moje_prava.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/plan_klempirny.dart';
+import 'package:renoworkshop/src/features/plan/data/denni_plan_v_pameti.dart';
 import 'package:renoworkshop/src/features/plan/data/kapacita_v_pameti.dart';
 import 'package:renoworkshop/src/features/plan/data/plan_data_source.dart';
 import 'package:renoworkshop/src/features/plan/data/plan_v_pameti.dart';
+import 'package:renoworkshop/src/features/plan/domain/denni_plan.dart';
 import 'package:renoworkshop/src/features/plan/domain/prehled_planu.dart';
+import 'package:renoworkshop/src/features/orders/data/datasources/mock_service_order_data_source.dart'
+    show zakazkyKPrirazeniZDto;
 import 'package:renoworkshop/src/features/orders/domain/entities/kampan_vozidla.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/obalka_klice.dart';
 import 'package:renoworkshop/src/features/orders/data/datasources/service_order_data_source.dart';
@@ -48,7 +52,7 @@ import 'package:renoworkshop/src/features/vozidla/domain/entities/vozidlo.dart';
 
 /// In-memory zdroj dat pro testy - bez assetů a bez latence.
 class FakeServiceOrderDataSource
-    with KapacitaVPameti, ZarizeniVPameti
+    with KapacitaVPameti, DenniPlanVPameti, ZarizeniVPameti
     implements
         ServiceOrderDataSource,
         NastaveniUctuDataSource,
@@ -1023,6 +1027,20 @@ class FakeServiceOrderDataSource
       ],
     );
   }
+
+  @override
+  List<PobockaPlanu> get pobockyDennihoPlanu => pobockyPlanu;
+
+  /// Dnešek denního plánu - stejný jako `dnes` v plan_test.
+  @override
+  DateTime dnesDennihoPlanu = DateTime(2026, 10, 14);
+
+  @override
+  Future<List<ZakazkaKPrirazeni>> zakazkyDennihoPlanu(String pobocka) async =>
+      zakazkyKPrirazeniZDto(
+        _orders.where((o) => !_archivIds.contains(o.id)),
+        pobocka,
+      );
 
   /// Rozdělaná zakázka, které obálka patří - pro kontrolu v testu.
   String? zakazkaSObalkou(String kod) => _orders

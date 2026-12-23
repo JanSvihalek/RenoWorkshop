@@ -26,7 +26,6 @@ import '../widgets/filtr_lista.dart';
 import '../widgets/tabulka_zakazek.dart';
 import '../../../settings/domain/entities/nastaveni.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
-import '../../../plan/presentation/prepinac_aplikaci.dart';
 import '../../../../core/widgets/menu_uzivatele.dart';
 import '../../../../core/chyby/zobrazeni_chyby.dart';
 import '../../../../core/widgets/hlaska_chyby.dart';
@@ -484,16 +483,6 @@ class _ListHeader extends ConsumerWidget {
       vyska: nizke ? 40 : Sizes.searchFieldHeight,
       zaobleni: nizke ? 12 : Radii.input,
     );
-    // Přepínač aplikací - Zakázky / Plán klempírny. Na tabletu je položkou
-    // Aplikace v boční navigaci a podruhé tu není (Jan 23. 12. 2026);
-    // telefon na výšku ani na šířku ji v navigaci nemá.
-    final maVNavigaci = context.jeTablet && !context.jeTelefonNaSirku;
-    List<Widget> prepinac({required bool velky}) => [
-      if (!maVNavigaci) ...[
-        PrepinacAplikaci(naTmavem: naTmavem, velky: velky),
-        SizedBox(width: velky ? Insets.xs : 6),
-      ],
-    ];
     List<Widget> tlacitka({required bool velka}) => [
       _TlacitkoHeliosu(
         naTmavem: naTmavem,
@@ -534,7 +523,6 @@ class _ListHeader extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                ...prepinac(velky: true),
                 Text(
                   'Zakázky na dílně',
                   maxLines: 1,
@@ -569,7 +557,6 @@ class _ListHeader extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ...prepinac(velky: false),
                   Expanded(child: Text('Zakázky na dílně', style: titul)),
                   ...tlacitka(velka: false),
                 ],

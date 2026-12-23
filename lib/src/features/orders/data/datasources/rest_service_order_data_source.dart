@@ -15,7 +15,9 @@ import '../../../akce/data/kampane_data_source.dart';
 import '../../../akce/domain/kampan_podle_stari.dart';
 import '../../../akce/domain/marketingova_akce.dart';
 import '../../../akce/domain/technicka_kampan.dart';
+import '../../../plan/data/denni_plan_data_source.dart';
 import '../../../plan/data/plan_data_source.dart';
+import '../../../plan/domain/denni_plan.dart';
 import '../../../plan/domain/kapacita.dart';
 import '../../../plan/domain/prehled_planu.dart';
 import '../../../fotodokumentace/data/fotky_data_source.dart';
@@ -67,6 +69,7 @@ class RestServiceOrderDataSource
         AkceDataSource,
         KampaneDataSource,
         PlanDataSource,
+        DenniPlanDataSource,
         UzivateleDataSource,
         ZarizeniDataSource,
         MonitoringDataSource,
@@ -399,6 +402,71 @@ class RestServiceOrderDataSource
         'aw': aw,
       },
     );
+  }
+
+  @override
+  Future<DenniPlan> nactiDenniPlan({String? pobocka, DateTime? den}) async {
+    final data = await _send(
+      'GET',
+      Uri(
+        path: 'day-plan',
+        queryParameters: {
+          'branch': ?pobocka,
+          if (den != null) 'date': _den(den),
+        },
+      ).toString(),
+    );
+    if (data == null) {
+      throw const ServiceOrderException('Denní plán se nenačetl.');
+    }
+    return DenniPlan.fromJson(_asMap(data));
+  }
+
+  @override
+  Future<List<ZakazkaKPrirazeni>> nactiZakazkyKPrirazeni(String pobocka) async {
+    final data = await _send(
+      'GET',
+      'day-plan/orders?branch=${Uri.encodeQueryComponent(pobocka)}',
+    );
+    if (data == null) {
+      throw const ServiceOrderException('Zakázky se nenačetly.');
+    }
+    return [
+      for (final z in _asMap(data)['orders'] as List<dynamic>? ?? const [])
+        ZakazkaKPrirazeni.fromJson(z as Map<String, dynamic>),
+    ];
+  }
+
+  @override
+  Future<void> pridejPraci({
+    required String pobocka,
+    required DateTime den,
+    required String zakazkaId,
+    required VstupPrace vstup,
+    UkolKPrirazeni? ukol,
+  }) async {
+    await _send(
+      'POST',
+      'day-plan/assignments',
+      body: {
+        'branch': pobocka,
+        'date': _den(den),
+        'orderId': zakazkaId,
+        ...vstup.toJson(),
+        if (ukol != null)
+          ukol.druh == DruhUkolu.ukon ? 'plannerTaskId' : 'defectId': ukol.id,
+      },
+    );
+  }
+
+  @override
+  Future<void> upravPraci(int id, VstupPrace vstup) async {
+    await _send('PUT', 'day-plan/assignments/$id', body: vstup.toJson());
+  }
+
+  @override
+  Future<void> zrusPraci(int id) async {
+    await _send('DELETE', 'day-plan/assignments/$id');
   }
 
   static String _den(DateTime d) =>

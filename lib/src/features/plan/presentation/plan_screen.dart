@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -19,21 +20,22 @@ import '../../orders/presentation/widgets/filtr_lista.dart' show FiltrVyberVice;
 import '../../orders/presentation/widgets/plate_chip.dart' show SpzRamecek;
 import '../../orders/presentation/widgets/pridat_stav_sheet.dart';
 import '../../orders/presentation/widgets/stitek_stavu.dart';
+import '../domain/denni_plan.dart';
 import '../domain/prehled_planu.dart';
 import '../../orders/domain/entities/plan_klempirny.dart';
-import '../../uzivatele/presentation/admin_screen.dart';
 import 'kapacita_screen.dart';
 import 'okno_planu.dart';
+import 'okno_prace.dart';
 import 'plan_karta.dart';
 import 'plan_providers.dart';
 import '../../../core/chyby/zobrazeni_chyby.dart';
 import '../../../core/widgets/hlaska_chyby.dart';
 import '../../../core/widgets/menu_uzivatele.dart';
-import '../../../core/widgets/workshop_bottom_nav.dart';
-import '../../../core/widgets/workshop_side_nav.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
-import 'prepinac_aplikaci.dart';
+import '../../../app/log_udalosti_provider.dart';
+import 'ram_planovace.dart';
 
+part 'den_dilny.dart';
 part 'osa_zakazky.dart';
 part 'plan_tabletu.dart';
 part 'plan_telefonu.dart';
@@ -60,28 +62,77 @@ String denSNazvem(DateTime d) =>
 /// Klempírna / lakovna v detailu zakázky.
 const cestaPlanovace = '/planovac';
 
-/// Plánovač klempírny a lakovny - jako portál plánu na webu: po pracovních
-/// dnech jako časová osa. Řádek je zakázka s průběhem na dílně (dílenský
-/// stav), pruhy její úkony od-do, překrývající se pod sebou. Klepnutí na
-/// pruh úkon upraví, na den přidá nový, na zakázku otevře detail, na stav
-/// zapíše nový.
-class PlanScreen extends ConsumerWidget {
+/// Cesta záložky Den do logu událostí - v routeru je plánovač jedna
+/// obrazovka a záložky přepíná sám.
+const cestaDnePlanovace = '$cestaPlanovace/den';
+
+/// Plánovač klempírny a lakovny jako portál plánu na webu: záložka Plán
+/// ([_Plan]) a Den ([_DenDilny]) ve společném rámu s navigací.
+class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({
     super.key,
     required this.onBack,
     required this.onOpenOrder,
     required this.onOpenSettings,
-    required this.onOpenReporty,
   });
 
   final VoidCallback onBack;
   final ValueChanged<String> onOpenOrder;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenReporty;
+
+  @override
+  ConsumerState<PlanScreen> createState() => _PlanScreenState();
+}
+
+class _PlanScreenState extends ConsumerState<PlanScreen> {
+  /// `null` = nikdo nepřepnul.
+  SekcePlanovace? _sekce;
+
+  void _prepni(SekcePlanovace sekce) {
+    setState(() => _sekce = sekce);
+    ref
+        .read(logUdalostiProvider)
+        .obrazovka(
+          sekce == SekcePlanovace.den ? cestaDnePlanovace : cestaPlanovace,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Kdo má jen denní plán a plánovač ne, začíná na něm (jako na webu).
+    final jenDen =
+        ref.watch(vidiDenniPlanProvider) && !ref.watch(vidiPlanovacProvider);
+    final sekce = _sekce ?? (jenDen ? SekcePlanovace.den : SekcePlanovace.plan);
+    return RamPlanovace(
+      sekce: sekce,
+      onSekce: _prepni,
+      onNastaveni: widget.onOpenSettings,
+      child: switch (sekce) {
+        SekcePlanovace.plan => _Plan(
+          onBack: widget.onBack,
+          onOpenOrder: widget.onOpenOrder,
+        ),
+        SekcePlanovace.den => _DenDilny(
+          onBack: widget.onBack,
+          onOpenOrder: widget.onOpenOrder,
+        ),
+      },
+    );
+  }
+}
+
+/// Plán po pracovních dnech jako časová osa. Řádek je zakázka s průběhem na
+/// dílně (dílenský stav), pruhy její úkony od-do, překrývající se pod
+/// sebou. Klepnutí na pruh úkon upraví, na den přidá nový, na zakázku
+/// otevře detail, na stav zapíše nový.
+class _Plan extends ConsumerWidget {
+  const _Plan({required this.onBack, required this.onOpenOrder});
+
+  final VoidCallback onBack;
+  final ValueChanged<String> onOpenOrder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
     final prehled = ref.watch(planKlempirnyProvider);
     final zacatek = ref.watch(planZacatekProvider);
     final tydnu = ref.watch(planTydnuProvider);
@@ -117,46 +168,35 @@ class PlanScreen extends ConsumerWidget {
         obsah: obsah,
         onBack: onBack,
         onOpenOrder: onOpenOrder,
-        onOpenSettings: onOpenSettings,
-        onOpenReporty: onOpenReporty,
       );
     }
     if (telefon == _Telefon.ne) {
-      return Scaffold(
-        backgroundColor: palette.background,
-        body: _PlanTabletu(
-          prehled: prehled.valueOrNull,
-          dny: dny,
-          obsah: obsah,
-          onBack: onBack,
-          onOpenOrder: onOpenOrder,
-          onOpenSettings: onOpenSettings,
-          onOpenReporty: onOpenReporty,
-        ),
+      return _PlanTabletu(
+        prehled: prehled.valueOrNull,
+        dny: dny,
+        obsah: obsah,
+        onBack: onBack,
+        onOpenOrder: onOpenOrder,
       );
     }
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Ovladani(
-              dny: dny,
-              pobocky: prehled.valueOrNull?.pobocky,
-              polozky: prehled.valueOrNull?.polozky ?? const [],
-              onBack: onBack,
-              onOpenSettings: onOpenSettings,
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Ovladani(
+            dny: dny,
+            pobocky: prehled.valueOrNull?.pobocky,
+            polozky: prehled.valueOrNull?.polozky ?? const [],
+            onBack: onBack,
+          ),
+          Expanded(
+            child: obsah(
+              (p) => _Obsah(prehled: p, dny: dny, onOpenOrder: onOpenOrder),
             ),
-            Expanded(
-              child: obsah(
-                (p) => _Obsah(prehled: p, dny: dny, onOpenOrder: onOpenOrder),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -199,24 +239,18 @@ void _otevriKapacitu(
   ),
 );
 
-void _otevriAdmin(BuildContext context) => Navigator.of(
-  context,
-).push(MaterialPageRoute<void>(builder: (_) => const AdminScreen()));
-
 /// Hlavička na telefonu na šířku: nadpis, pobočka, týden / 14 dní a posun.
 class _Ovladani extends ConsumerWidget {
   const _Ovladani({
     required this.dny,
     required this.pobocky,
     required this.onBack,
-    required this.onOpenSettings,
     this.polozky = const [],
   });
 
   final List<DateTime> dny;
   final List<PobockaPlanu>? pobocky;
   final VoidCallback onBack;
-  final VoidCallback onOpenSettings;
 
   /// Všechny zakázky plánu - nabídka filtrů na telefonu.
   final List<PolozkaPlanu> polozky;
@@ -233,7 +267,6 @@ class _Ovladani extends ConsumerWidget {
           if (pobocka == null || p.pobockaKod == pobocka) p,
       ],
       onBack: onBack,
-      onOpenSettings: onOpenSettings,
       onPosun: (tydny) => _posunPlan(ref, tydny),
     );
   }
@@ -3188,8 +3221,8 @@ class _SOdznakem extends StatelessWidget {
 /// Hlavička plánovače na telefonu na šířku (návrh 15. 12. 2026) - jeden
 /// řádek 56 px:
 /// pobočka jako nabídka, ovládání uprostřed (posune se, když se nevejde),
-/// vpravo ikony Hledat, Filtry, Nastavení, Kapacita a Admin; hledání se
-/// rozbalí přes celou hlavičku.
+/// vpravo ikony Hledat, Filtry a Kapacita; hledání se rozbalí přes celou
+/// hlavičku. Nastavení a Admin jsou v liště vlevo ([RamPlanovace]).
 class _OvladaniTelefonu extends ConsumerStatefulWidget {
   const _OvladaniTelefonu({
     required this.dny,
@@ -3197,7 +3230,6 @@ class _OvladaniTelefonu extends ConsumerStatefulWidget {
     required this.pobocka,
     required this.polozky,
     required this.onBack,
-    required this.onOpenSettings,
     required this.onPosun,
   });
 
@@ -3206,7 +3238,6 @@ class _OvladaniTelefonu extends ConsumerStatefulWidget {
   final String? pobocka;
   final List<PolozkaPlanu> polozky;
   final VoidCallback onBack;
-  final VoidCallback onOpenSettings;
   final ValueChanged<int> onPosun;
 
   @override
@@ -3242,12 +3273,6 @@ class _OvladaniTelefonuState extends ConsumerState<_OvladaniTelefonu> {
     );
 
     final ikony = [
-      ikona(
-        key: const Key('plan-nastaveni'),
-        tooltip: 'Nastavení',
-        icon: Icons.settings_outlined,
-        onPressed: widget.onOpenSettings,
-      ),
       // Kapacitu dílen upravuje jen mistr a vedoucí, nastavuje admin.
       if (pobocka != null && ref.watch(smiKapacituProvider(pobocka)))
         ikona(
@@ -3255,13 +3280,6 @@ class _OvladaniTelefonuState extends ConsumerState<_OvladaniTelefonu> {
           tooltip: 'Lidé a kapacity',
           icon: Icons.groups_outlined,
           onPressed: () => _otevriKapacitu(context, pobocka, pobocky),
-        ),
-      if (ref.watch(mojePravaProvider).valueOrNull?.jeAdmin ?? false)
-        ikona(
-          key: const Key('plan-admin'),
-          tooltip: 'Správa',
-          icon: Icons.admin_panel_settings_outlined,
-          onPressed: () => _otevriAdmin(context),
         ),
     ];
     final zpet = IconButton(

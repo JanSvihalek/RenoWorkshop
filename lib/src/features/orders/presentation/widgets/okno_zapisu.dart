@@ -155,44 +155,67 @@ class OknoZapisu extends StatelessWidget {
   Widget _paticka(BuildContext context) {
     final palette = context.palette;
 
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            'Uloží se jako $autor · teď',
-            style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
+    final podpis = Text(
+      'Uloží se jako $autor · teď',
+      style: AppTextStyles.metaSmall.copyWith(color: palette.muted),
+    );
+    final tlacitka = [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        style: TextButton.styleFrom(
+          foregroundColor: palette.text,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
+        ),
+        child: Text('Zrušit', style: AppTextStyles.buttonLabel),
+      ),
+      const SizedBox(width: Insets.sm),
+      FilledButton(
+        key: potvrditKey,
+        onPressed: onPotvrdit,
+        style: FilledButton.styleFrom(
+          // Tmavomodrá by na tmavém okně zanikla.
+          backgroundColor: context.isDarkMode
+              ? AppColors.accent
+              : AppColors.primary,
+          disabledBackgroundColor: palette.plate,
+          disabledForegroundColor: palette.muted,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.button),
           ),
         ),
-        const SizedBox(width: Insets.base),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          style: TextButton.styleFrom(
-            foregroundColor: palette.text,
-            minimumSize: const Size(0, 48),
-            padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
-          ),
-          child: Text('Zrušit', style: AppTextStyles.buttonLabel),
-        ),
-        const SizedBox(width: Insets.sm),
-        FilledButton(
-          key: potvrditKey,
-          onPressed: onPotvrdit,
-          style: FilledButton.styleFrom(
-            // Tmavomodrá by na tmavém okně zanikla.
-            backgroundColor: context.isDarkMode
-                ? AppColors.accent
-                : AppColors.primary,
-            disabledBackgroundColor: palette.plate,
-            disabledForegroundColor: palette.muted,
-            minimumSize: const Size(0, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(Radii.button),
-            ),
-          ),
-          child: Text(potvrdit, style: AppTextStyles.buttonLabel),
-        ),
-      ],
+        child: Text(potvrdit, style: AppTextStyles.buttonLabel),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, rozmery) {
+        // Úzký telefon nebo zvětšené písmo: jméno nad tlačítka, vedle nich
+        // by mu nezbylo místo.
+        if (rozmery.maxWidth < MediaQuery.textScalerOf(context).scale(300)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              podpis,
+              const SizedBox(height: Insets.sm),
+              Wrap(
+                alignment: WrapAlignment.end,
+                runSpacing: Insets.sm,
+                children: tlacitka,
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: podpis),
+            const SizedBox(width: Insets.base),
+            ...tlacitka,
+          ],
+        );
+      },
     );
   }
 }

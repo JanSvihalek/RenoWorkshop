@@ -541,3 +541,9 @@ final smiCistProvider = Provider.family<bool, String?>(
 final vidiPlanovacProvider = Provider<bool>(
   (ref) => ref.watch(mojePravaProvider).valueOrNull?.vidiPlanovac ?? true,
 );
+
+/// Vidí přihlášený denní plán dílny? Na rozdíl od plánovače se před
+/// načtením práv neukazuje - zatím ho má jen pár lidí (jako na webu).
+final vidiDenniPlanProvider = Provider<bool>(
+  (ref) => ref.watch(mojePravaProvider).valueOrNull?.vidiDenniPlan ?? false,
+);

@@ -11,8 +11,6 @@ class _PlanTelefonu extends ConsumerWidget {
     required this.obsah,
     required this.onBack,
     required this.onOpenOrder,
-    required this.onOpenSettings,
-    required this.onOpenReporty,
   });
 
   final PrehledPlanu? prehled;
@@ -22,91 +20,43 @@ class _PlanTelefonu extends ConsumerWidget {
   final Widget Function(Widget Function(PrehledPlanu prehled) data) obsah;
   final VoidCallback onBack;
   final ValueChanged<String> onOpenOrder;
-  final VoidCallback onOpenSettings;
-  final VoidCallback onOpenReporty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prava = ref.watch(mojePravaProvider).valueOrNull;
     final vidi = ref.watch(vidiPlanovacProvider);
     final data = vidi ? prehled : null;
     final vyber = data == null ? null : _vyberPlanu(ref, data, dny);
 
-    return Scaffold(
-      backgroundColor: context.palette.background,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _HlavickaPlanuTelefonu(
-            polozky: vyber?.vsechny ?? const [],
-            // Celý souhrn je v listu Zobrazení, sem se nevejde.
-            souhrn: vyber?.souhrn.split(' · ').take(2).join(' · '),
-            hledani: vidi,
-            onBack: onBack,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HlavickaPlanuTelefonu(
+          polozky: vyber?.vsechny ?? const [],
+          // Celý souhrn je v listu Zobrazení, sem se nevejde.
+          souhrn: vyber?.souhrn.split(' · ').take(2).join(' · '),
+          hledani: vidi,
+          onBack: onBack,
+        ),
+        if (vidi)
+          _OvladaniNaVysku(
+            dny: dny,
+            pobocka: vybranaPobocka(ref, data?.pobocky),
+            pobocky: data?.pobocky,
           ),
-          if (vidi)
-            _OvladaniNaVysku(
+        Expanded(
+          child: obsah((p) {
+            final v = vyber ?? _vyberPlanu(ref, p, dny);
+            return _OsaTabletu(
+              polozky: v.polozky,
               dny: dny,
-              pobocka: vybranaPobocka(ref, data?.pobocky),
-              pobocky: data?.pobocky,
-            ),
-          Expanded(
-            child: obsah((p) {
-              final v = vyber ?? _vyberPlanu(ref, p, dny);
-              return _OsaTabletu(
-                polozky: v.polozky,
-                dny: dny,
-                zatez: v.zatez,
-                kapacity: v.kapacity,
-                onOpenOrder: onOpenOrder,
-                naTelefonu: true,
-              );
-            }),
-          ),
-        ],
-      ),
-      bottomNavigationBar: RamSpodniNavigace(
-        polozky: [
-          const PolozkaSpodniNavigace(
-            key: Key('plan-nav-plan'),
-            popisek: 'Plán',
-            ikona: Icons.calendar_month_outlined,
-            ikonaAktivni: Icons.calendar_month,
-            jeAktivni: true,
-            onTap: null,
-          ),
-          if (prava?.vidiReporty ?? false)
-            PolozkaSpodniNavigace(
-              key: const Key('plan-reporty'),
-              popisek: 'Reporty',
-              ikona: Icons.insert_chart_outlined,
-              jeAktivni: false,
-              onTap: onOpenReporty,
-            ),
-          PolozkaSpodniNavigace(
-            key: const Key('plan-nastaveni'),
-            popisek: 'Nastavení',
-            ikona: Icons.settings_outlined,
-            jeAktivni: false,
-            onTap: onOpenSettings,
-          ),
-          if (prava?.jeAdmin ?? false)
-            PolozkaSpodniNavigace(
-              key: const Key('plan-admin'),
-              popisek: 'Admin',
-              ikona: Icons.admin_panel_settings_outlined,
-              jeAktivni: false,
-              onTap: () => _otevriAdmin(context),
-            ),
-          PolozkaSpodniNavigace(
-            key: const Key('nav-aplikace'),
-            popisek: 'Aplikace',
-            ikona: Icons.apps_rounded,
-            jeAktivni: false,
-            onTap: () => zobrazPrepinacAplikaci(context, ref, vPlanovaci: true),
-          ),
-        ],
-      ),
+              zatez: v.zatez,
+              kapacity: v.kapacity,
+              onOpenOrder: onOpenOrder,
+              naTelefonu: true,
+            );
+          }),
+        ),
+      ],
     );
   }
 }

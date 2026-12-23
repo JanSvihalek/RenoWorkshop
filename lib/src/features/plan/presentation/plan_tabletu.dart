@@ -11,8 +11,6 @@ class _PlanTabletu extends ConsumerWidget {
     required this.obsah,
     required this.onBack,
     required this.onOpenOrder,
-    required this.onOpenSettings,
-    required this.onOpenReporty,
   });
 
   final PrehledPlanu? prehled;
@@ -22,33 +20,23 @@ class _PlanTabletu extends ConsumerWidget {
   final Widget Function(Widget Function(PrehledPlanu prehled) data) obsah;
   final VoidCallback onBack;
   final ValueChanged<String> onOpenOrder;
-  final VoidCallback onOpenSettings;
-  final VoidCallback onOpenReporty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    final prava = ref.watch(mojePravaProvider).valueOrNull;
-    final admin = prava?.jeAdmin ?? false;
     final vidi = ref.watch(vidiPlanovacProvider);
     final data = vidi ? prehled : null;
     final vyber = data == null ? null : _vyberPlanu(ref, data, dny);
     final pobocka = vybranaPobocka(ref, data?.pobocky);
-    // Na užším tabletu (na výšku) lišta vlevo není, stejně jako u zakázek.
-    final sListou = context.jeTablet;
-
-    final stranka = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _HlavickaTabletu(
           souhrn: vyber?.souhrn,
           pobocka: pobocka,
           pobocky: data?.pobocky,
-          sListou: sListou,
-          admin: admin,
           hledani: vidi,
           onBack: onBack,
-          onOpenSettings: onOpenSettings,
         ),
         if (vidi) ...[
           Container(
@@ -79,103 +67,34 @@ class _PlanTabletu extends ConsumerWidget {
         if (vyber != null) _PatickaTabletu(pobocka: pobocka),
       ],
     );
-    if (!sListou) return stranka;
-
-    return Row(
-      children: [
-        RamNavigace(
-          // Stejná ikona jako u plánu v přepínači aplikací.
-          logo: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(Radii.button),
-            ),
-            child: const Icon(
-              Icons.calendar_month_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-          onAplikace: () =>
-              zobrazPrepinacAplikaci(context, ref, vPlanovaci: true),
-          polozky: [
-            PolozkaNavigace(
-              key: const Key('plan-nav-plan'),
-              popisek: 'Plán',
-              ikona: Icons.calendar_month,
-              jeAktivni: true,
-              onTap: () {},
-            ),
-            if (prava?.vidiReporty ?? false)
-              PolozkaNavigace(
-                key: const Key('plan-reporty'),
-                popisek: 'Reporty',
-                ikona: Icons.insert_chart_outlined,
-                jeAktivni: false,
-                onTap: onOpenReporty,
-              ),
-            PolozkaNavigace(
-              key: const Key('plan-nastaveni'),
-              popisek: 'Nastavení',
-              ikona: Icons.settings_outlined,
-              jeAktivni: false,
-              onTap: onOpenSettings,
-            ),
-            // Admin jako v portálu plánu na webu - jen pro admina.
-            if (admin)
-              PolozkaNavigace(
-                key: const Key('plan-admin'),
-                popisek: 'Admin',
-                ikona: Icons.admin_panel_settings_outlined,
-                jeAktivni: false,
-                onTap: () => _otevriAdmin(context),
-              ),
-          ],
-        ),
-        Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeLeft: true,
-            child: stranka,
-          ),
-        ),
-      ],
-    );
   }
 }
 
 /// Nadpis se souhrnem, hledání, Kapacita a kolečko uživatele - výška
-/// a prvky jako hlavička zakázek. Bez lišty vlevo (tablet na výšku) má
-/// Nastavení a Admin tady a hledání pod nadpisem.
+/// a prvky jako hlavička zakázek. Na užším tabletu (na výšku) je hledání
+/// pod nadpisem.
 class _HlavickaTabletu extends ConsumerWidget {
   const _HlavickaTabletu({
     required this.souhrn,
     required this.pobocka,
     required this.pobocky,
-    required this.sListou,
-    required this.admin,
     required this.hledani,
     required this.onBack,
-    required this.onOpenSettings,
   });
 
   /// `null` = plán ještě není načtený.
   final String? souhrn;
   final String? pobocka;
   final List<PobockaPlanu>? pobocky;
-  final bool sListou;
-  final bool admin;
   final bool hledani;
   final VoidCallback onBack;
-  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final pobocka = this.pobocka;
     final uzivatel = ref.watch(currentEmployeeProvider);
+    final vRadku = context.jeTablet;
 
     final nadpis = Column(
       mainAxisSize: MainAxisSize.min,
@@ -239,27 +158,12 @@ class _HlavickaTabletu extends ConsumerWidget {
         ),
         const SizedBox(width: Insets.sm),
       ],
-      if (!sListou) ...[
-        ikona(
-          const Key('plan-nastaveni'),
-          'Nastavení',
-          Icons.settings_outlined,
-          onOpenSettings,
-        ),
-        if (admin)
-          ikona(
-            const Key('plan-admin'),
-            'Admin',
-            Icons.admin_panel_settings_outlined,
-            () => _otevriAdmin(context),
-          ),
-      ] else
-        MenuUzivatele(
-          jmeno: uzivatel?.displayName,
-          email: uzivatel?.email,
-          initials: uzivatel?.initials ?? 'RW',
-          velikost: 40,
-        ),
+      MenuUzivatele(
+        jmeno: uzivatel?.displayName,
+        email: uzivatel?.email,
+        initials: uzivatel?.initials ?? 'RW',
+        velikost: 40,
+      ),
     ];
     final zpet = Transform.translate(
       offset: const Offset(-8, 0),
@@ -287,7 +191,7 @@ class _HlavickaTabletu extends ConsumerWidget {
           Row(
             children: [
               zpet,
-              if (sListou && hledani) ...[
+              if (vRadku && hledani) ...[
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 340),
                   child: nadpis,
@@ -300,7 +204,7 @@ class _HlavickaTabletu extends ConsumerWidget {
               ...tlacitka,
             ],
           ),
-          if (!sListou && hledani) ...[
+          if (!vRadku && hledani) ...[
             const SizedBox(height: Insets.sm),
             const _HledaniPlanu(vyska: 40),
           ],

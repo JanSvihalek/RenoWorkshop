@@ -151,12 +151,7 @@ void main() {
       ],
       prava: const MojePrava(role: 'user', poradace: {'10026': 'W'}),
     );
-    final nav = find.byKey(const Key('nav-aplikace'));
-    await tester.tap(
-      nav.evaluate().isNotEmpty
-          ? nav
-          : find.byKey(const Key('prepinac-aplikaci')),
-    );
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('panel-aplikaci')), findsOneWidget);
     expect(find.byKey(const Key('aplikace-plan')), findsNothing);

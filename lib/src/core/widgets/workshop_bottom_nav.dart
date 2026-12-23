@@ -20,6 +20,7 @@ class WorkshopBottomNav extends StatelessWidget {
     required this.active,
     required this.onSelect,
     required this.onVyhledat,
+    required this.onAplikace,
     this.zobrazitAdmin = false,
     this.zobrazitReporty = false,
     this.pocetZmen = 0,
@@ -30,6 +31,10 @@ class WorkshopBottomNav extends StatelessWidget {
 
   /// Položka Vyhledat - jen otevře skener, výsledek je v seznamu zakázek.
   final VoidCallback onVyhledat;
+
+  /// Přepínač aplikací (Zakázky / Plán klempírny) - poslední v liště, na
+  /// všech záložkách (Jan 23. 12. 2026).
+  final VoidCallback onAplikace;
 
   /// Záložka Admin - jen pro admina.
   final bool zobrazitAdmin;
@@ -100,6 +105,13 @@ class WorkshopBottomNav extends StatelessWidget {
               onTap: onVyhledat,
             ),
         ],
+        PolozkaSpodniNavigace(
+          key: const Key('nav-aplikace'),
+          popisek: 'Aplikace',
+          ikona: Icons.apps_rounded,
+          jeAktivni: false,
+          onTap: onAplikace,
+        ),
       ],
     );
   }
