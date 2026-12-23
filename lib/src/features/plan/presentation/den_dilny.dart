@@ -127,6 +127,7 @@ class _DenDilnyState extends ConsumerState<_DenDilny> {
     // plánovat do něj nejde.
     final jinyDen = plan != null && plan.den != den;
     final naSirku = context.jeTelefonNaSirku;
+    final okraj = context.jeTablet && !naSirku ? Insets.xxl : Insets.xl;
 
     final obsah = !ref.watch(vidiDenniPlanProvider)
         ? const _Chyba(
@@ -165,27 +166,25 @@ class _DenDilnyState extends ConsumerState<_DenDilny> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (naSirku)
-          _DenHlavickaNaSirku(plan: plan, den: den, onBack: widget.onBack)
-        else ...[
-          _DenHlavicka(plan: plan, onBack: widget.onBack),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: context.jeTablet ? Insets.xxl : Insets.xl,
-              vertical: Insets.sm,
-            ),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: context.palette.hairline2),
-              ),
-            ),
-            child: _DenOvladani(
-              plan: plan,
-              den: den,
-              vyska: context.jeTablet ? 36 : 44,
+        _DenHlavicka(plan: plan, onBack: widget.onBack),
+        Container(
+          padding: EdgeInsets.fromLTRB(
+            okraj,
+            naSirku ? 4 : Insets.sm,
+            okraj + MediaQuery.paddingOf(context).right,
+            naSirku ? 4 : Insets.sm,
+          ),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: context.palette.hairline2),
             ),
           ),
-        ],
+          child: _DenOvladani(
+            plan: plan,
+            den: den,
+            vyska: context.maBocniNavigaci ? 36 : 44,
+          ),
+        ),
         Expanded(child: obsah),
       ],
     );
@@ -314,15 +313,16 @@ String? _souhrnDne(DenniPlan? plan) {
 }
 
 class _DenZpet extends StatelessWidget {
-  const _DenZpet({required this.onBack});
+  const _DenZpet({required this.onBack, required this.vyska});
 
   final VoidCallback onBack;
+  final double vyska;
 
   @override
   Widget build(BuildContext context) => IconButton(
     key: const Key('plan-zpet-do-zakazek'),
     tooltip: 'Zpět',
-    constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+    constraints: BoxConstraints.tightFor(width: 40, height: vyska),
     padding: EdgeInsets.zero,
     style: IconButton.styleFrom(
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -333,7 +333,8 @@ class _DenZpet extends StatelessWidget {
   );
 }
 
-/// Zpět, nadpis se souhrnem a kolečko uživatele - tablet a telefon na výšku.
+/// Zpět, nadpis se souhrnem a kolečko uživatele - stejně vysoká jako
+/// hlavička plánu.
 class _DenHlavicka extends ConsumerWidget {
   const _DenHlavicka({required this.plan, required this.onBack});
 
@@ -344,15 +345,21 @@ class _DenHlavicka extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final uzivatel = ref.watch(currentEmployeeProvider);
-    final naTelefonu = _telefon(context) == _Telefon.naVysku;
-    final okraj = naTelefonu ? Insets.base : Insets.sm;
+    final naSirku = context.jeTelefonNaSirku;
+    final naTelefonu = _naTelefonu(context) && !naSirku;
+    final okraj = naTelefonu
+        ? Insets.base
+        : naSirku
+        ? 5.0
+        : Insets.sm;
+    final strana = _naTelefonu(context) ? Insets.xl : Insets.xxl;
     return Container(
       key: const Key('den-hlavicka'),
       decoration: dekoraceHlavicky(palette),
       padding: EdgeInsets.fromLTRB(
-        naTelefonu ? Insets.xl : Insets.xxl,
+        strana,
         MediaQuery.paddingOf(context).top + okraj,
-        naTelefonu ? Insets.xl : Insets.xxl,
+        strana + MediaQuery.paddingOf(context).right,
         // S linkou dole na tabletu 56 px jako hlavička zakázek.
         okraj - 1,
       ),
@@ -360,7 +367,7 @@ class _DenHlavicka extends ConsumerWidget {
         children: [
           Transform.translate(
             offset: const Offset(-8, 0),
-            child: _DenZpet(onBack: onBack),
+            child: _DenZpet(onBack: onBack, vyska: naSirku ? 36 : 40),
           ),
           Expanded(
             child: Column(
@@ -372,7 +379,11 @@ class _DenHlavicka extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.sectionTitle.copyWith(
-                    fontSize: naTelefonu ? 20 : 18,
+                    fontSize: naTelefonu
+                        ? 20
+                        : naSirku
+                        ? 16
+                        : 18,
                     height: 1.2,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
@@ -398,57 +409,16 @@ class _DenHlavicka extends ConsumerWidget {
             jmeno: uzivatel?.displayName,
             email: uzivatel?.email,
             initials: uzivatel?.initials ?? 'RW',
-            velikost: naTelefonu ? 44 : 40,
+            velikost: naTelefonu
+                ? 44
+                : naSirku
+                ? 36
+                : 40,
           ),
         ],
       ),
     );
   }
-}
-
-/// Telefon na šířku: všechno v jednom řádku jako u plánu.
-class _DenHlavickaNaSirku extends StatelessWidget {
-  const _DenHlavickaNaSirku({
-    required this.plan,
-    required this.den,
-    required this.onBack,
-  });
-
-  final DenniPlan? plan;
-  final DateTime? den;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    key: const Key('den-hlavicka'),
-    decoration: dekoraceHlavicky(context.palette),
-    padding: EdgeInsets.fromLTRB(
-      Insets.sm,
-      MediaQuery.paddingOf(context).top + Insets.sm,
-      Insets.xl + MediaQuery.paddingOf(context).right,
-      Insets.sm,
-    ),
-    child: Row(
-      children: [
-        _DenZpet(onBack: onBack),
-        const SizedBox(width: Insets.xxs),
-        Text(
-          'Denní plán dílny',
-          style: AppTextStyles.cardBody.copyWith(
-            fontWeight: FontWeight.w700,
-            color: context.palette.naHlavicce,
-          ),
-        ),
-        const SizedBox(width: Insets.xl),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: _DenOvladani(plan: plan, den: den, vyska: 36),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 /// Pobočka, Dnes a posun po dnech.
@@ -469,7 +439,8 @@ class _DenOvladani extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final den = this.den;
     final pobocky = plan?.pobocky ?? const <PobockaPlanu>[];
-    final vNabidce = !context.jeTablet || context.jeTelefonNaSirku;
+    // Na šířku jako na tabletu, jen na výšku se přepínač nevejde.
+    final vNabidce = !context.maBocniNavigaci;
 
     void naDen(DateTime? d) => ref.read(denPlanuDilnyProvider.notifier).state =
         d == plan?.dnes ? null : d;
@@ -495,7 +466,7 @@ class _DenOvladani extends ConsumerWidget {
             _PobockaVNabidce(
               pobocky: pobocky,
               pobocka: plan?.pobocka.kod,
-              vRamecku: vyska >= 44,
+              vyska: vyska,
             )
           else
             _PrepinacVRamecku<String>(

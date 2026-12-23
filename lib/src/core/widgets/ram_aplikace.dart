@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../layout/rozlozeni.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../theme/dimens.dart';
+import 'ikona_aplikace.dart';
 import 'workshop_bottom_nav.dart';
 import 'workshop_side_nav.dart';
 
@@ -25,14 +24,14 @@ typedef PolozkaRamu = ({
 class RamAplikace extends StatelessWidget {
   const RamAplikace({
     super.key,
-    required this.ikona,
+    required this.znak,
     required this.polozky,
     required this.onAplikace,
     required this.child,
   });
 
   /// Stejná ikona jako v přepínači aplikací - logo svislého pruhu.
-  final IconData ikona;
+  final ZnakAplikace znak;
   final List<PolozkaRamu> polozky;
 
   /// Přepínač aplikací.
@@ -69,22 +68,13 @@ class RamAplikace extends StatelessWidget {
     }
 
     final kompaktni = context.jeTelefonNaSirku;
-    final velikostLoga = kompaktni ? 36.0 : 40.0;
     return Scaffold(
       backgroundColor: context.palette.background,
       body: Row(
         children: [
           RamNavigace(
             kompaktni: kompaktni,
-            logo: Container(
-              width: velikostLoga,
-              height: velikostLoga,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(Radii.button),
-              ),
-              child: Icon(ikona, color: Colors.white, size: 24),
-            ),
+            logo: IkonaAplikace(znak),
             onAplikace: onAplikace,
             polozky: [
               for (final p in polozky)

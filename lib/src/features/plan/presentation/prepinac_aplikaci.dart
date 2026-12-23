@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/dimens.dart';
+import '../../../core/widgets/ikona_aplikace.dart';
 import '../../orders/presentation/controllers/orders_providers.dart';
 
 /// Aplikace RenoWorkshopu v přepínači - stejné jako na webu
@@ -16,27 +17,27 @@ enum AplikaceRenoWorkshopu {
   zakazky(
     'Zakázky',
     'Zakázky na dílně - stavy, fotky, dokumenty, obálky',
-    Icons.build_rounded,
+    ZnakAplikace.zakazky,
     AppRoutes.orders,
   ),
   plan(
     'Plán klempírny',
     'Plánování klempírny a lakovny a průběh na dílně',
-    Icons.calendar_month_rounded,
+    ZnakAplikace.plan,
     AppRoutes.planovac,
   ),
   admin(
     'Admin',
     'Uživatelé a práva, monitoring, logy a zařízení',
-    Icons.admin_panel_settings,
+    ZnakAplikace.admin,
     AppRoutes.admin,
   );
 
-  const AplikaceRenoWorkshopu(this.nazev, this.popis, this.ikona, this.cesta);
+  const AplikaceRenoWorkshopu(this.nazev, this.popis, this.znak, this.cesta);
 
   final String nazev;
   final String popis;
-  final IconData ikona;
+  final ZnakAplikace znak;
   final String cesta;
 }
 
@@ -107,7 +108,7 @@ Future<void> zobrazPrepinacAplikaci(
           if (a != nabidka.first) const SizedBox(height: Insets.xs),
           _Dlazdice(
             key: Key('aplikace-${a.name}'),
-            ikona: a.ikona,
+            znak: a.znak,
             nazev: a.nazev,
             popis: a.popis,
             aktualni: a == aktualni,
@@ -187,14 +188,14 @@ Future<void> zobrazPrepinacAplikaci(
 class _Dlazdice extends StatelessWidget {
   const _Dlazdice({
     super.key,
-    required this.ikona,
+    required this.znak,
     required this.nazev,
     required this.popis,
     this.aktualni = false,
     this.onTap,
   });
 
-  final IconData ikona;
+  final ZnakAplikace znak;
   final String nazev;
   final String popis;
   final bool aktualni;
@@ -213,15 +214,7 @@ class _Dlazdice extends StatelessWidget {
           padding: const EdgeInsets.all(Insets.md),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(ikona, color: Colors.white, size: 22),
-              ),
+              IkonaAplikace(znak, velikost: 40, zaobleni: 9),
               const SizedBox(width: Insets.md),
               Expanded(
                 child: Column(

@@ -2730,14 +2730,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('na šířku: hlavička v jednom řádku, hledání přes ni, '
-        'osa v panelu vpravo', (tester) async {
+    testWidgets('na šířku: poskládané jako na tabletu, legenda pod '
+        'tlačítkem, osa v panelu vpravo', (tester) async {
       await spust(tester, velikost: const Size(844, 390), zakazky: zakazky());
       await otevriPlanovac(tester);
-      final dnes = find.byKey(const Key('plan-dnes'));
-      final zpet = find.byKey(const Key('plan-zpet-do-zakazek'));
-      expect(tester.getCenter(dnes).dy, closeTo(tester.getCenter(zpet).dy, 1));
-      expect(find.byKey(const Key('plan-hledani')), findsNothing);
+      Rect kde(String klic) => tester.getRect(find.byKey(Key(klic)));
+
       // Lišta vlevo jako u zakázek, Nastavení v ní a ne v hlavičce.
       for (final klic in [
         'plan-nav-plan',
@@ -2745,22 +2743,32 @@ void main() {
         'plan-nastaveni',
         'nav-aplikace',
       ]) {
-        final polozka = tester.getRect(find.byKey(Key(klic)));
-        expect(polozka.right, lessThanOrEqualTo(72), reason: klic);
-        expect(polozka.bottom, lessThanOrEqualTo(390), reason: klic);
+        expect(kde(klic).right, lessThanOrEqualTo(72), reason: klic);
+        expect(kde(klic).bottom, lessThanOrEqualTo(390), reason: klic);
       }
-      expect(tester.getTopLeft(zpet).dx, greaterThanOrEqualTo(72));
-      // Den 132 px - Po až Pá vidět.
-      expect(
-        tester.getSize(find.byKey(const Key('plan-hlavicka-12'))),
-        const Size(132, 62),
-      );
+      // Hledání v hlavičce, pod ní filtry, pod nimi ovládání v jednom řádku.
+      final zpet = kde('plan-zpet-do-zakazek');
+      expect(zpet.left, greaterThanOrEqualTo(72));
+      expect(kde('plan-hledani').center.dy, closeTo(zpet.center.dy, 1));
+      expect(kde('plan-hledani').width, greaterThan(180));
+      final filtr = kde('plan-filtr-stav');
+      expect(filtr.top, greaterThan(kde('plan-hledani').bottom));
+      expect(kde('plan-dnes').top, greaterThan(filtr.bottom));
+      for (final klic in ['plan-rozsah', 'plan-hustota']) {
+        expect(kde(klic).center.dy, closeTo(kde('plan-dnes').center.dy, 1));
+      }
+      // Na mřížku se záhlavím zbyde aspoň 250 px, dnešek hned u zakázek.
+      expect(390 - kde('plan-hlavicka-14').top, greaterThan(250));
+      expect(find.byKey(const Key('plan-legenda-dole')), findsNothing);
+      expect(kde('plan-radek-ZK-26-0001').height, lessThan(50));
 
-      await tester.tap(find.byKey(const Key('plan-hledat')));
+      await tester.ensureVisible(find.byKey(const Key('plan-legenda-otevrit')));
+      await tester.tap(find.byKey(const Key('plan-legenda-otevrit')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('plan-hledani')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('plan-hledat-zavrit')));
+      expect(find.byKey(const Key('plan-legenda')), findsOneWidget);
+      await tester.tapAt(const Offset(400, 5));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-legenda')), findsNothing);
 
       await tester.tap(find.byKey(const Key('plan-osa-ZK-26-0001')));
       await tester.pumpAndSettle();
@@ -2769,6 +2777,25 @@ void main() {
         closeTo(548, 1),
       );
       expect(find.byKey(const Key('osa-zakazky-souhrn')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('na šířku s klávesnicí zbyde hledání a výsledky', (
+      tester,
+    ) async {
+      await spust(tester, velikost: const Size(844, 360), zakazky: zakazky());
+      await otevriPlanovac(tester);
+      await tester.tap(find.byKey(const Key('plan-hledani')));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 190);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-ovladani')), findsNothing);
+      await tester.enterText(find.byKey(const Key('plan-hledani')), 'nic');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-radek-ZK-26-0001')), findsNothing);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-ovladani')), findsOneWidget);
+      expect(find.text('nic'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -29,7 +29,7 @@ class RamPlanovace extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return RamAplikace(
-      ikona: AplikaceRenoWorkshopu.plan.ikona,
+      znak: AplikaceRenoWorkshopu.plan.znak,
       onAplikace: () => zobrazPrepinacAplikaci(
         context,
         ref,
@@ -51,8 +51,8 @@ class RamPlanovace extends ConsumerWidget {
           (
             klic: 'plan-nav-den',
             popisek: 'Den',
-            ikona: Icons.view_day_outlined,
-            ikonaAktivni: Icons.view_day,
+            ikona: Icons.today_outlined,
+            ikonaAktivni: Icons.today,
             vybrana: sekce == SekcePlanovace.den,
             onTap: () => onSekce(SekcePlanovace.den),
           ),

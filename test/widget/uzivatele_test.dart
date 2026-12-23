@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:renoworkshop/src/app/app.dart';
 import 'package:renoworkshop/src/features/akce/presentation/akce_providers.dart';
+import 'package:renoworkshop/src/core/widgets/ikona_aplikace.dart';
 import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.dart';
 import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/moje_prava.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
+import 'package:renoworkshop/src/features/plan/presentation/prepinac_aplikaci.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
@@ -70,6 +72,31 @@ void main() {
     await tester.tap(find.byKey(const Key('aplikace-admin')));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('ikony aplikací: stejný znak v přepínači i jako logo lišty', (
+    tester,
+  ) async {
+    await spust(tester, MojePrava.vse);
+    Finder ikona(ZnakAplikace znak) =>
+        find.byWidgetPredicate((w) => w is IkonaAplikace && w.znak == znak);
+    expect(tester.getSize(ikona(ZnakAplikace.zakazky)), const Size(44, 44));
+
+    await tester.tap(find.byKey(const Key('nav-aplikace')));
+    await tester.pumpAndSettle();
+    for (final a in AplikaceRenoWorkshopu.values) {
+      expect(
+        find.descendant(
+          of: find.byKey(Key('aplikace-${a.name}')),
+          matching: ikona(a.znak),
+        ),
+        findsOneWidget,
+        reason: a.name,
+      );
+    }
+    await tester.tap(find.byKey(const Key('aplikace-admin')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(ikona(ZnakAplikace.admin)), const Size(44, 44));
+  });
 
   test('souhrn práv jako na webu', () {
     const poradace = [

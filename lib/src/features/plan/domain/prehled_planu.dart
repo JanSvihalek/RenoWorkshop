@@ -7,16 +7,13 @@ import '../../orders/domain/entities/service_order.dart';
 /// Hustota řádků plánu - minimum výšky řádku a co je v levém sloupci.
 /// Názvy jsou hodnoty na účtu (`planner.density`), stejné jako na webu.
 enum HustotaPlanu {
-  compact('Kompaktní', 'K'),
-  standard('Standardní', 'S'),
-  detailed('Podrobná', 'P');
+  compact('Kompaktní'),
+  standard('Standardní'),
+  detailed('Podrobná');
 
-  const HustotaPlanu(this.popisek, this.zkratka);
+  const HustotaPlanu(this.popisek);
 
   final String popisek;
-
-  /// Na telefonu se do přepínače vejde jen písmeno.
-  final String zkratka;
 
   static HustotaPlanu? z(Object? hodnota) {
     for (final h in values) {
@@ -25,9 +22,9 @@ enum HustotaPlanu {
     return null;
   }
 
-  /// Na telefonu Kompaktní, jinak Standardní.
-  static HustotaPlanu vychozi(double sirkaObrazovky) =>
-      sirkaObrazovky < 600 ? compact : standard;
+  /// Na telefonu (i otočeném na šířku) Kompaktní, jinak Standardní.
+  static HustotaPlanu vychozi(double kratsiStrana) =>
+      kratsiStrana < 600 ? compact : standard;
 }
 
 /// Podle čeho se řadí uvnitř skupin plánu. Názvy jsou hodnoty na účtu

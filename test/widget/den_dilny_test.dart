@@ -396,6 +396,13 @@ void main() {
     );
     expect(find.byKey(const Key('den-nabidka')), findsNothing);
     expect(find.byKey(const Key('den-prace-11')), findsOneWidget);
+    // Ovládání pod hlavičkou jako na tabletu.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('den-dnes'))).dy,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(find.byKey(const Key('den-hlavicka'))).dy,
+      ),
+    );
     expect(tester.takeException(), isNull);
   });
 

@@ -52,7 +52,6 @@ class _PlanTelefonu extends ConsumerWidget {
               zatez: v.zatez,
               kapacity: v.kapacity,
               onOpenOrder: onOpenOrder,
-              naTelefonu: true,
             );
           }),
         ),
@@ -237,11 +236,7 @@ class _OvladaniNaVysku extends ConsumerWidget {
       child: Row(
         children: [
           if (pobocky case final nabidka? when nabidka.length > 1) ...[
-            _PobockaVNabidce(
-              pobocky: nabidka,
-              pobocka: pobocka,
-              vRamecku: true,
-            ),
+            _PobockaVNabidce(pobocky: nabidka, pobocka: pobocka),
             const SizedBox(width: 6),
           ],
           _TlacitkoOvladani(
@@ -408,14 +403,7 @@ class _ZobrazeniPlanu extends ConsumerWidget {
                   ],
                   ...oddil('Legenda', const _Legenda()),
                   const SizedBox(height: Insets.md),
-                  Text(
-                    'Štítek AW znamená, že je potřeba doplnit AW. Klepnutím '
-                    'na den zobrazíte vytížení'
-                    '${ref.watch(smiPlanovatProvider(pobocka)) ? ', klepnutím '
-                              'do mřížky přidáte úkon' : ''}.',
-                    key: const Key('plan-napoveda'),
-                    style: tlumene,
-                  ),
+                  _NapovedaTelefonu(pobocka: pobocka),
                 ],
               ),
             ),
@@ -433,6 +421,25 @@ class _ZobrazeniPlanu extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Co jde v mřížce klepnutím udělat - pod legendou na telefonu.
+class _NapovedaTelefonu extends ConsumerWidget {
+  const _NapovedaTelefonu({required this.pobocka});
+
+  final String? pobocka;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Text(
+    'Štítek AW znamená, že je potřeba doplnit AW. Klepnutím na den zobrazíte '
+    'vytížení${ref.watch(smiPlanovatProvider(pobocka)) ? ', klepnutím do '
+              'mřížky přidáte úkon' : ''}.',
+    key: const Key('plan-napoveda'),
+    style: AppTextStyles.metaSmall.copyWith(
+      fontSize: 13,
+      color: context.palette.muted,
+    ),
+  );
 }
 
 /// Hlavička dne na telefonu: datum, pod ním čtverečky K, M, L a procento.
@@ -515,11 +522,11 @@ class _ObsahDneTelefonu extends StatelessWidget {
   }
 }
 
-/// Levý sloupec řádku na telefonu na výšku (168 px). Kompaktní: SPZ
+/// Levý sloupec řádku na telefonu (168 px). Kompaktní: SPZ
 /// s termínem. Standardní: SPZ s kódem laku, zákazník, stav dílny a termín.
 /// Podrobná navíc zakázka a model.
-class _BunkaNaVysku extends StatelessWidget {
-  const _BunkaNaVysku({
+class _BunkaTelefonu extends StatelessWidget {
+  const _BunkaTelefonu({
     required this.polozka,
     required this.hustota,
     required this.termin,

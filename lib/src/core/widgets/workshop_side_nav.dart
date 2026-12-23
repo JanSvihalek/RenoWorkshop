@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../layout/rozlozeni.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_typography.dart';
 import '../theme/dimens.dart';
+import 'ikona_aplikace.dart';
 import 'odznak_poctu.dart';
 import 'workshop_bottom_nav.dart';
 
@@ -44,7 +44,7 @@ class WorkshopSideNav extends StatelessWidget {
   /// Zakázky s novou změnou od kolegů - číslo u Zakázek; 0 = bez čísla.
   final int pocetZmen;
 
-  /// Telefon na šířku: užší pruh (72 px), menší logo a položky nahoře
+  /// Telefon na šířku: užší pruh (72 px) a položky nahoře
   /// těsně pod sebou, ať se vejdou i do 390 px výšky.
   final bool kompaktni;
 
@@ -71,43 +71,9 @@ class WorkshopSideNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tmava = context.isDarkMode;
-    final klic = Image.asset(
-      'assets/icon/png/adaptive/renoworkshop-foreground-432.png',
-      height: kompaktni
-          ? null
-          : tmava
-          ? 34
-          : 32,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-    );
     return RamNavigace(
       kompaktni: kompaktni,
-      // Bílý klíč - na bílé liště na navy dlaždici jako ikona aplikace.
-      // Pevný rozměr - dokud se obrázek nenačte, dlaždice nesmí
-      // splasknout do čárky.
-      logo: kompaktni
-          ? Container(
-              width: 36,
-              height: 36,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: tmava ? null : AppColors.primary,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: klic,
-            )
-          : Container(
-              width: tmava ? null : 40,
-              height: tmava ? null : 40,
-              padding: EdgeInsets.all(tmava ? 0 : 4),
-              decoration: BoxDecoration(
-                color: tmava ? null : AppColors.primary,
-                borderRadius: BorderRadius.circular(Radii.button),
-              ),
-              child: klic,
-            ),
+      logo: const IkonaAplikace(ZnakAplikace.zakazky),
       onAplikace: onAplikace,
       polozky: [
         for (final (tab, popisek, ikona, ikonaAktivni) in _polozky)
@@ -197,7 +163,7 @@ class RamNavigace extends StatelessWidget {
                 builder: (context, c) {
                   final polozek = polozky.length + 1;
                   final sLogem =
-                      c.maxHeight >= 24 + 48 + 5 + polozek * _vyskaKompaktni;
+                      c.maxHeight >= 24 + 56 + 5 + polozek * _vyskaKompaktni;
                   return SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(vertical: Insets.base),
                     child: Column(

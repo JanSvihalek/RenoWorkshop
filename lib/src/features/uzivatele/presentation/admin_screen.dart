@@ -94,7 +94,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
     final admin = prava?.jeAdmin ?? true;
 
     return RamAplikace(
-      ikona: AplikaceRenoWorkshopu.admin.ikona,
+      znak: AplikaceRenoWorkshopu.admin.znak,
       onAplikace: () => zobrazPrepinacAplikaci(
         context,
         ref,

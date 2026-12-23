@@ -15,14 +15,14 @@ Future<void> otevritOsuZakazky(
   required String zakazkaId,
   required ValueChanged<String> onOpenOrder,
 }) async {
-  final telefon = _telefon(context);
+  final naSirku = context.jeTelefonNaSirku;
   final otevrena = ProviderScope.containerOf(
     context,
     listen: false,
   ).read(osaOtevrenaProvider.notifier);
   otevrena.state = zakazkaId;
   try {
-    if (telefon == _Telefon.naVysku) {
+    if (_naTelefonu(context) && !naSirku) {
       final vyska = MediaQuery.sizeOf(context).height - 52;
       await showModalBottomSheet<void>(
         context: context,
@@ -48,18 +48,17 @@ Future<void> otevritOsuZakazky(
       );
       return;
     }
-    final bocni = telefon == _Telefon.naSirku;
     final siroky = MediaQuery.sizeOf(context).width >= 700;
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Zavřít',
-      barrierColor: bocni ? Colors.transparent : const Color(0x4004121F),
+      barrierColor: naSirku ? Colors.transparent : const Color(0x4004121F),
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (dialogContext, _, _) => Align(
         alignment: Alignment.centerRight,
         child: SizedBox(
-          width: bocni
+          width: naSirku
               ? math.min(548, MediaQuery.sizeOf(dialogContext).width)
               : siroky
               ? 600
@@ -67,7 +66,7 @@ Future<void> otevritOsuZakazky(
           height: double.infinity,
           child: _OsaZakazkyPanel(
             zakazkaId: zakazkaId,
-            varianta: bocni ? _VariantaOsy.bocni : _VariantaOsy.panel,
+            varianta: naSirku ? _VariantaOsy.bocni : _VariantaOsy.panel,
             onOpenOrder: (id) {
               Navigator.of(dialogContext).pop();
               onOpenOrder(id);
@@ -1369,17 +1368,15 @@ class _BunkaSOsou extends ConsumerStatefulWidget {
     required this.kompaktni,
     required this.onOsa,
     required this.child,
-    this.naTelefonu = false,
-    this.naVysku = false,
+    required this.naTelefonu,
   });
 
   final String zakazkaId;
   final bool kompaktni;
-  final bool naTelefonu;
 
-  /// Telefon na výšku: ikona 36 px i v Kompaktní, místo pro ni drží jen
-  /// první řádek buňky.
-  final bool naVysku;
+  /// Telefon: ikona 36 px i v Kompaktní, místo pro ni drží jen první řádek
+  /// buňky.
+  final bool naTelefonu;
 
   /// `null` = zakázka nemá plán, osa není.
   final VoidCallback? onOsa;
@@ -1404,7 +1401,7 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
         RendererBinding.instance.mouseTracker.mouseIsConnected;
     final videt = !kompaktni || _mys || otevrena;
     final velka = widget.naTelefonu && !widget.kompaktni;
-    final rozmer = velka || widget.naVysku ? 36.0 : 28.0;
+    final rozmer = widget.naTelefonu ? 36.0 : 28.0;
     const modra = Color(0xFF1F6FD1);
     final tlacitko = Material(
       color: otevrena
@@ -1441,20 +1438,16 @@ class _BunkaSOsouState extends ConsumerState<_BunkaSOsou> {
         children: [
           Padding(
             padding: EdgeInsets.only(
-              right: kompaktni || widget.naVysku
-                  ? 0
-                  : velka
-                  ? rozmer + 4
-                  : rozmer + 8,
+              right: kompaktni || widget.naTelefonu ? 0 : rozmer + 8,
             ),
             child: widget.child,
           ),
           if (videt)
             if (velka)
-              Positioned(right: 2, top: widget.naVysku ? 2 : 4, child: tlacitko)
+              Positioned(right: 2, top: 2, child: tlacitko)
             else
               Positioned(
-                right: widget.naVysku ? 2 : 4,
+                right: widget.naTelefonu ? 2 : 4,
                 top: 0,
                 bottom: 0,
                 child: Center(child: tlacitko),
