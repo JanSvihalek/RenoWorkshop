@@ -108,15 +108,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       AuthSigningIn(:final predchozi) => predchozi,
       AuthSignedIn() => null,
     };
-    // Dokud služba neodpovídá, zkouší se to na pozadí znovu.
-    if (upozorneni?.druh == DruhUpozorneni.nedostupna) {
-      ref.listen(stavServeruProvider, (_, stavServeru) {
-        if (stavServeru.isLoading) return;
-        if (stavServeru.valueOrNull == StavServeru.online) {
-          ref.read(authControllerProvider.notifier).sluzbaOdpovida();
-        }
-      });
-    }
+    // Ptá se pořád dokola (stav_serveru.dart), takže se výpadek ukáže dole
+    // ještě před přihlášením a upozornění po připojení zmizí samo.
+    final stavServeru = ref.watch(stavServeruProvider);
+    ref.listen(stavServeruProvider, (_, stavServeru) {
+      if (stavServeru.isLoading) return;
+      if (stavServeru.valueOrNull == StavServeru.online) {
+        ref.read(authControllerProvider.notifier).sluzbaOdpovida();
+      }
+    });
 
     // Než zařízení řekne, co umí, tlačítka nejsou - jméno by pak bliklo.
     final pohled = biometrie.isLoading && !biometrie.hasValue
@@ -127,8 +127,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             upozorneni: upozorneni,
             naTabletu: MediaQuery.sizeOf(context).shortestSide >= 600,
           );
-    // Telefon na šířku je široký dost, ale nízký - zůstává u telefonního.
-    final vedleSebe = context.jeTablet && !context.jeTelefonNaSirku;
+    // Telefon naležato má stejné rozložení jako tablet, jen menší prvky.
+    final nizke = context.jeTelefonNaSirku;
+    final vedleSebe = context.jeTablet || nizke;
 
     AkcePrihlaseni? bezi;
     if (stav is AuthSigningIn && pohled != null) {
@@ -137,8 +138,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           : pohled.vedlejsi?.akce;
     }
 
-    final verze = _Verze(
-      ref.watch(verzeAplikaceProvider).valueOrNull,
+    final verze = _Paticka(
+      vlevo: vedleSebe,
+      server: stavServeru.valueOrNull ?? StavServeru.zjistuje,
+      verze: ref.watch(verzeAplikaceProvider).valueOrNull,
       // Build bez služby jede na ukázkových datech vždycky.
       onPodrzeni: ref.watch(buildSeSluzbouProvider)
           ? _prepniUkazkovaData
@@ -164,11 +167,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   Expanded(
                     flex: 2,
-                    child: _Panel(verze: verze, ukazkovaData: ukazkovaData),
+                    child: _Panel(
+                      verze: verze,
+                      ukazkovaData: ukazkovaData,
+                      nizke: nizke,
+                    ),
                   ),
                   Expanded(
                     flex: 3,
-                    child: _Plocha(pohled: pohled, bezi: bezi, onAkce: akce),
+                    child: _Plocha(
+                      pohled: pohled,
+                      bezi: bezi,
+                      onAkce: akce,
+                      nizke: nizke,
+                    ),
                   ),
                 ],
               )
@@ -200,13 +212,21 @@ const _prechod = BoxDecoration(
 /// Obsah rozložený na celou výšku; když se nevejde (malý telefon, naležato,
 /// velké písmo), posouvá se.
 class _NaCelouVysku extends StatelessWidget {
-  const _NaCelouVysku({required this.okraje, required this.children});
+  const _NaCelouVysku({
+    required this.okraje,
+    required this.children,
+    this.vpravo = true,
+  });
 
   final EdgeInsets okraje;
+
+  /// Sahá až k pravému okraji displeje (výřez naležato)?
+  final bool vpravo;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => SafeArea(
+    right: vpravo,
     child: LayoutBuilder(
       builder: (context, misto) => SingleChildScrollView(
         child: ConstrainedBox(
@@ -330,72 +350,64 @@ class _Telefon extends StatelessWidget {
   }
 }
 
-/// Levý tmavý panel tabletu.
+/// Levý tmavý panel - tablet a telefon naležato.
 class _Panel extends StatelessWidget {
-  const _Panel({required this.verze, required this.ukazkovaData});
+  const _Panel({
+    required this.verze,
+    required this.ukazkovaData,
+    required this.nizke,
+  });
 
   final Widget verze;
   final bool ukazkovaData;
+  final bool nizke;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: _prechod,
-    child: ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
+  Widget build(BuildContext context) {
+    final okraj = nizke ? Insets.xxl : Insets.giant;
+    return DecoratedBox(
+      decoration: _prechod,
+      child: _NaCelouVysku(
+        vpravo: false,
+        okraje: EdgeInsets.all(okraj),
         children: [
-          const Positioned(
-            right: -150,
-            bottom: -130,
-            child: ObrysKlice(velikost: 520),
+          SizedBox(
+            height: Insets.giant,
+            child: ukazkovaData
+                ? const Align(
+                    alignment: Alignment.topLeft,
+                    child: StitekUkazkovychDat(),
+                  )
+                : null,
           ),
-          _NaCelouVysku(
-            okraje: const EdgeInsets.all(Insets.giant),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: Insets.giant,
-                child: ukazkovaData
-                    ? const Align(
-                        alignment: Alignment.topLeft,
-                        child: StitekUkazkovychDat(),
-                      )
-                    : null,
-              ),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ZnakAplikace(velikost: 80),
-                  SizedBox(height: Insets.huge),
-                  _Znacka(velikost: 44),
-                ],
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: Insets.giant),
-                child: Align(
-                  alignment: Alignment.bottomLeft,
-                  heightFactor: 1,
-                  child: verze,
-                ),
-              ),
+              ZnakAplikace(velikost: nizke ? 56 : 80),
+              SizedBox(height: nizke ? Insets.lg : Insets.huge),
+              _Znacka(velikost: nizke ? 32 : 44),
             ],
           ),
+          Align(alignment: Alignment.bottomLeft, heightFactor: 1, child: verze),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
-/// Pravá plocha tabletu s přihlášením.
+/// Pravá plocha s přihlášením - tablet a telefon naležato.
 class _Plocha extends StatelessWidget {
   const _Plocha({
     required this.pohled,
     required this.bezi,
     required this.onAkce,
+    required this.nizke,
   });
 
   final PohledPrihlaseni? pohled;
   final AkcePrihlaseni? bezi;
   final void Function(TlacitkoPrihlaseni) onAkce;
+  final bool nizke;
 
   @override
   Widget build(BuildContext context) {
@@ -404,9 +416,13 @@ class _Plocha extends StatelessWidget {
     if (pohled == null) return const SizedBox.shrink();
 
     return SafeArea(
+      left: false,
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Insets.xxl),
+          padding: EdgeInsets.symmetric(
+            horizontal: Insets.xxl,
+            vertical: nizke ? Insets.sm : Insets.xxl,
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Column(
@@ -414,7 +430,7 @@ class _Plocha extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (pohled.ucet case final ucet?)
-                  UcetPrihlaseni(ucet: ucet, barvy: barvy)
+                  UcetPrihlaseni(ucet: ucet, barvy: barvy, nizke: nizke)
                 else ...[
                   Text(
                     'Přihlášení',
@@ -431,12 +447,13 @@ class _Plocha extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 32),
+                SizedBox(height: nizke ? Insets.lg : 32),
                 OvladaniPrihlaseni(
                   pohled: pohled,
                   barvy: barvy,
                   bezi: bezi,
                   onAkce: onAkce,
+                  nizke: nizke,
                 ),
                 // Větu o firemním účtu má tablet už nad tlačítkem.
                 NapovedaPrihlaseni(
@@ -486,31 +503,75 @@ class _Znacka extends StatelessWidget {
   );
 }
 
-class _Verze extends StatelessWidget {
-  const _Verze(this.verze, {this.onPodrzeni});
+/// Dole: dostupnost služby a verze. Podržení prstu přepíná ukázková data.
+class _Paticka extends StatelessWidget {
+  const _Paticka({
+    required this.vlevo,
+    required this.server,
+    required this.verze,
+    required this.onPodrzeni,
+  });
 
+  /// V levém panelu zarovnané vlevo, na telefonu na střed.
+  final bool vlevo;
+  final StavServeru server;
   final String? verze;
   final VoidCallback? onPodrzeni;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    key: const Key('prihlaseni-verze'),
-    behavior: HitTestBehavior.opaque,
-    onLongPress: onPodrzeni,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: Sizes.minTouchTarget),
-      child: Align(
-        widthFactor: 1,
-        heightFactor: 1,
-        alignment: Alignment.bottomCenter,
-        child: Text(
-          verze == null ? '' : 'Verze $verze',
-          style: AppTextStyles.meta.copyWith(
-            fontSize: 13,
-            color: AppColors.loginVerze,
+  Widget build(BuildContext context) {
+    final styl = AppTextStyles.meta.copyWith(
+      fontSize: 13,
+      color: AppColors.loginVerze,
+    );
+    return GestureDetector(
+      key: const Key('prihlaseni-verze'),
+      behavior: HitTestBehavior.opaque,
+      onLongPress: onPodrzeni,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Sizes.minTouchTarget),
+        child: Align(
+          widthFactor: 1,
+          heightFactor: 1,
+          alignment: Alignment.bottomCenter,
+          // V úzkém panelu je verze pod stavem serveru.
+          child: Wrap(
+            alignment: vlevo ? WrapAlignment.start : WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: Insets.lg,
+            runSpacing: 2,
+            children: [
+              // S ukázkovými daty se na službu nikdo neptá.
+              if (server != StavServeru.ukazka)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: switch (server) {
+                          StavServeru.online => AppColors.heliosGreenOnDark,
+                          StavServeru.nedostupny => AppColors.upozorneniZluta,
+                          _ => AppColors.loginVerze,
+                        },
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: Insets.xs),
+                    Flexible(
+                      child: Text(
+                        'Server: ${server.popisek.toLowerCase()}',
+                        style: styl,
+                      ),
+                    ),
+                  ],
+                ),
+              if (verze != null) Text('Verze $verze', style: styl),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

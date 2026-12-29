@@ -34,7 +34,6 @@ abstract final class AppColors {
   static const Color loginTlacitkoOkraj = Color(0xFF47618A);
   static const Color loginVedlejsi = Color(0xFFB4C2D3);
   static const Color loginVerze = Color(0xFF93A5BB);
-  static const Color loginObrysKlice = Color(0xFF0B2E63);
 
   /// Žluté upozornění na tmavém podkladu a na světlém.
   static const Color upozorneniTmave = Color(0xFF26303F);

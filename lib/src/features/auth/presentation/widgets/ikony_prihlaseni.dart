@@ -34,12 +34,7 @@ Path _klic() {
 }
 
 class _MalirKlice extends CustomPainter {
-  const _MalirKlice({required this.barva, this.bod});
-
-  final Color barva;
-
-  /// Modrý bod vpravo dole; `null` = jen klíč.
-  final Color? bod;
+  const _MalirKlice();
 
   /// Souřadnice jsou ze znaku 100 × 100 se středem v počátku.
   static final Path _cesta = _klic();
@@ -50,15 +45,13 @@ class _MalirKlice extends CustomPainter {
       ..save()
       ..translate(size.width / 2, size.height / 2)
       ..scale(size.shortestSide / 100)
-      ..drawPath(_cesta, Paint()..color = barva);
-    if (bod case final bod?) {
-      canvas.drawCircle(const Offset(28, 28), 7, Paint()..color = bod);
-    }
-    canvas.restore();
+      ..drawPath(_cesta, Paint()..color = AppColors.surfaceWhite)
+      ..drawCircle(const Offset(28, 28), 7, Paint()..color = AppColors.accent)
+      ..restore();
   }
 
   @override
-  bool shouldRepaint(_MalirKlice old) => old.barva != barva || old.bod != bod;
+  bool shouldRepaint(_MalirKlice old) => false;
 }
 
 /// Dlaždice se znakem aplikace.
@@ -78,30 +71,10 @@ class ZnakAplikace extends StatelessWidget {
           borderRadius: BorderRadius.circular(velikost * 0.25),
           border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         ),
-        child: const CustomPaint(
-          painter: _MalirKlice(
-            barva: AppColors.surfaceWhite,
-            bod: AppColors.accent,
-          ),
-        ),
+        child: const CustomPaint(painter: _MalirKlice()),
       ),
     );
   }
-}
-
-/// Velký, sotva viditelný klíč v rohu tmavého panelu.
-class ObrysKlice extends StatelessWidget {
-  const ObrysKlice({super.key, required this.velikost});
-
-  final double velikost;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size.square(velikost),
-      painter: const _MalirKlice(barva: AppColors.loginObrysKlice),
-    ),
-  );
 }
 
 /// Obličej v rámečku - Material takovou ikonu nemá.

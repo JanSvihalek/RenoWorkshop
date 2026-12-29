@@ -10,6 +10,7 @@ import '../../domain/platnost_prihlaseni.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../../orders/presentation/controllers/orders_providers.dart';
 import '../../../../app/log_udalosti_provider.dart';
+import 'stav_serveru.dart';
 import '../../../../core/soubory/docasne_soubory.dart';
 
 /// Jediné místo, kde se vybírá implementace přihlášení.
@@ -68,6 +69,8 @@ class AuthController extends Notifier<AuthState> {
     if (ref.read(pouzivaApiProvider) &&
         !await ref.read(serviceOrderDataSourceProvider).serverBezi()) {
       _zapisChybu('Služba není dostupná', method);
+      // Ať řádek dole neříká „připojeno" z minulého dotazu.
+      ref.invalidate(stavServeruProvider);
       state = AuthSignedOut(
         upozorneni: UpozorneniPrihlaseni(
           DruhUpozorneni.nedostupna,

@@ -80,10 +80,18 @@ class BarvyPrihlaseni {
 
 /// Kolečko s iniciálami a jméno toho, kdo se odemyká.
 class UcetPrihlaseni extends StatelessWidget {
-  const UcetPrihlaseni({super.key, required this.ucet, required this.barvy});
+  const UcetPrihlaseni({
+    super.key,
+    required this.ucet,
+    required this.barvy,
+    this.nizke = false,
+  });
 
   final Employee ucet;
   final BarvyPrihlaseni barvy;
+
+  /// Telefon naležato - menší, ať se vejde na výšku.
+  final bool nizke;
 
   @override
   Widget build(BuildContext context) {
@@ -93,8 +101,8 @@ class UcetPrihlaseni extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: Container(
-            width: 88,
-            height: 88,
+            width: nizke ? 56 : 88,
+            height: nizke ? 56 : 88,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: AppColors.repairBlue,
@@ -105,19 +113,19 @@ class UcetPrihlaseni extends StatelessWidget {
               // Kolečko se s písmem nezvětšuje, písmeno by z něj vylezlo.
               textScaler: TextScaler.noScaling,
               style: AppTextStyles.loginTitle.copyWith(
-                fontSize: 30,
+                fontSize: nizke ? 20 : 30,
                 letterSpacing: 0,
                 color: Colors.white,
               ),
             ),
           ),
         ),
-        const SizedBox(height: Insets.xl),
+        SizedBox(height: nizke ? Insets.xs : Insets.xl),
         Text(
           ucet.displayName,
           textAlign: TextAlign.center,
           style: AppTextStyles.loginTitle.copyWith(
-            fontSize: 26,
+            fontSize: nizke ? 22 : 26,
             height: 1.2,
             letterSpacing: -0.3,
             color: barvy.text,
@@ -142,6 +150,7 @@ class OvladaniPrihlaseni extends StatelessWidget {
     required this.barvy,
     required this.bezi,
     required this.onAkce,
+    this.nizke = false,
   });
 
   final PohledPrihlaseni pohled;
@@ -150,6 +159,9 @@ class OvladaniPrihlaseni extends StatelessWidget {
   /// Kterým tlačítkem se právě ověřuje, nebo `null`.
   final AkcePrihlaseni? bezi;
   final void Function(TlacitkoPrihlaseni) onAkce;
+
+  /// Telefon naležato - nižší tlačítka.
+  final bool nizke;
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +190,7 @@ class OvladaniPrihlaseni extends StatelessWidget {
         obliceje: pohled.biometrieObliceje,
         barvy: barvy,
         bezi: bezi == tlacitko.akce,
+        vyska: nizke ? 48 : Sizes.primaryButtonHeight,
         onTap: bezi == null ? () => onAkce(tlacitko) : null,
       );
 }
@@ -190,6 +203,7 @@ class _Tlacitko extends StatelessWidget {
     required this.obliceje,
     required this.barvy,
     required this.bezi,
+    required this.vyska,
     required this.onTap,
   });
 
@@ -198,6 +212,7 @@ class _Tlacitko extends StatelessWidget {
   final bool obliceje;
   final BarvyPrihlaseni barvy;
   final bool bezi;
+  final double vyska;
   final VoidCallback? onTap;
 
   @override
@@ -234,7 +249,7 @@ class _Tlacitko extends StatelessWidget {
           foregroundColor: barva,
           disabledBackgroundColor: podklad,
           disabledForegroundColor: barva,
-          minimumSize: const Size.fromHeight(Sizes.primaryButtonHeight),
+          minimumSize: Size.fromHeight(vyska),
           padding: const EdgeInsets.symmetric(
             horizontal: Insets.xl,
             vertical: Insets.md,

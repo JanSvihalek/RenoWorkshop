@@ -71,20 +71,16 @@ void main() {
     addTearDown(tester.view.reset);
     zdroj = FakeServiceOrderDataSource([buildOrderDto()])
       ..serverOdpovida = serverOdpovida;
-    container = ProviderContainer(
-      overrides: [
-        serviceOrderDataSourceProvider.overrideWithValue(zdroj),
-        authRepositoryProvider.overrideWithValue(ucty),
-        verzeAplikaceProvider.overrideWith((ref) async => '2.13.6 (445)'),
-        buildSeSluzbouProvider.overrideWithValue(true),
-        if (pouzivaApi != null)
-          pouzivaApiProvider.overrideWithValue(pouzivaApi),
-      ],
-    );
-    addTearDown(container.dispose);
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
+      ProviderScope(
+        overrides: [
+          serviceOrderDataSourceProvider.overrideWithValue(zdroj),
+          authRepositoryProvider.overrideWithValue(ucty),
+          verzeAplikaceProvider.overrideWith((ref) async => '2.13.6 (445)'),
+          buildSeSluzbouProvider.overrideWithValue(true),
+          if (pouzivaApi != null)
+            pouzivaApiProvider.overrideWithValue(pouzivaApi),
+        ],
         child: MaterialApp(
           theme: tmavy ? AppTheme.dark() : AppTheme.light(),
           builder: (context, child) => MediaQuery(
@@ -96,6 +92,9 @@ void main() {
           home: const LoginScreen(),
         ),
       ),
+    );
+    container = ProviderScope.containerOf(
+      tester.element(find.byType(LoginScreen)),
     );
     await tester.pumpAndSettle();
   }
@@ -243,6 +242,26 @@ void main() {
     expect(ucty.overeni, 0);
   });
 
+  testWidgets('dostupnost služby je vidět dole ještě před přihlášením', (
+    tester,
+  ) async {
+    await otevri(tester, _Ucty());
+    expect(find.text('Server: připojeno'), findsOneWidget);
+
+    // Odejde z dosahu wi-fi: změní se jen řádek dole, bez upozornění.
+    zdroj.serverOdpovida = false;
+    await tester.pump(kontrolaSpojeni + const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Server: nedostupný'), findsOneWidget);
+    expect(find.text('RenoWorkshop není dostupný'), findsNothing);
+    expect(microsoft, findsOneWidget);
+
+    zdroj.serverOdpovida = true;
+    await tester.pump(opakovaniDotazu + const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Server: připojeno'), findsOneWidget);
+  });
+
   testWidgets('Zkusit znovu zopakuje poslední pokus', (tester) async {
     final ucty = _Ucty(ulozeny: petr);
     await otevri(tester, ucty, serverOdpovida: false);
@@ -261,6 +280,7 @@ void main() {
     container.read(nastaveniProvider.notifier).zmenUkazkovaData(true);
     await tester.pumpAndSettle();
     expect(find.text('Ukázková data'), findsOneWidget);
+    expect(find.textContaining('Server:'), findsNothing);
 
     await tester.tap(microsoft);
     await tester.pumpAndSettle();
@@ -329,13 +349,15 @@ void main() {
     expect(find.text('Váš účet nemá přístup.'), findsOneWidget);
   });
 
-  testWidgets('rozložení: vedle sebe jen na široké a vysoké obrazovce', (
+  testWidgets('rozložení: tablet i telefon naležato mají panely vedle sebe', (
     tester,
   ) async {
     for (final (velikost, vedleSebe) in [
       (const Size(1194, 834), true),
       (const Size(820, 1180), false),
-      (const Size(932, 430), false),
+      (const Size(932, 430), true),
+      (const Size(667, 375), true),
+      (const Size(390, 844), false),
     ]) {
       await otevri(tester, _Ucty(), velikost: velikost);
       expect(
