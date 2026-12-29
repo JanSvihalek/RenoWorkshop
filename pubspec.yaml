@@ -2,7 +2,7 @@ name: renoworkshop
 description: "RenoWorkshop - interní dílenský tracker servisních zakázek RENOCAR a.s."
 publish_to: 'none'
 
-version: 2.13.13+1
+version: 2.13.14+1
 
 environment:
   sdk: ^3.11.5
@@ -56,6 +56,12 @@ dev_dependencies:
   plugin_platform_interface: 2.1.8
 
 flutter:
+  # Od 3.44 by se pluginy pro iOS skládaly přes Swift Package Manager.
+  # Zatím jako dřív přes CocoaPods; přechod vyzkoušet zvlášť, od 3.50 na
+  # vypnutí Flutter upozorňuje a časem ho zruší.
+  config:
+    enable-swift-package-manager: false
+
   uses-material-design: true
 
   assets:

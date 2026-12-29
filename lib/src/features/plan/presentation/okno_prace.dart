@@ -474,16 +474,11 @@ class _OknoPraceState extends ConsumerState<_OknoPrace> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const PopisekPole('DO'),
-                  _pole<int>(
-                    'den-do',
-                    _usek.do_,
-                    [
-                      for (final m in hodiny.policka)
-                        if (m + hodiny.krok > _usek.od)
-                          (m + hodiny.krok, casText(m + hodiny.krok)),
-                    ],
-                    (v) => setState(() => _usek = (od: _usek.od, do_: v)),
-                  ),
+                  _pole<int>('den-do', _usek.do_, [
+                    for (final m in hodiny.policka)
+                      if (m + hodiny.krok > _usek.od)
+                        (m + hodiny.krok, casText(m + hodiny.krok)),
+                  ], (v) => setState(() => _usek = (od: _usek.od, do_: v))),
                 ],
               ),
             ),

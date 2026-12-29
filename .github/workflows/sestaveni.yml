@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 env:
-  FLUTTER_VERSION: 3.41.8
+  FLUTTER_VERSION: 3.47.9
   BUNDLE_ID: dev.svihalek.renoworkshop
 
   # Adresa API, na kterou se appka připojuje. Zatím nešifrovaně: server

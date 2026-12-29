@@ -261,13 +261,10 @@ class _LogyScreenState extends ConsumerState<LogyScreen> {
         ('plan', 'Plánovač'),
       ], (v) => f.copyWith(klient: v)),
       if (_druh == DruhLogu.pristupy) ...[
-        vyber(
-          'Zobrazit',
-          'zobrazit',
-          f.jenAkce ? 'akce' : 'vse',
-          const [('akce', 'Akce uživatele'), ('vse', 'Všechny požadavky')],
-          (v) => f.copyWith(jenAkce: v == 'akce'),
-        ),
+        vyber('Zobrazit', 'zobrazit', f.jenAkce ? 'akce' : 'vse', const [
+          ('akce', 'Akce uživatele'),
+          ('vse', 'Všechny požadavky'),
+        ], (v) => f.copyWith(jenAkce: v == 'akce')),
         vyber('Metoda', 'metoda', f.metoda, const [
           ('', 'Všechny'),
           ('GET', 'GET – čtení'),

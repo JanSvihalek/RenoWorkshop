@@ -55,7 +55,7 @@ flutter run --dart-define=API_BASE_URL=https://<adresa>/api/
 Adresa musí končit lomítkem. V buildu se službou jde ukázková data zapnout
 v Nastavení.
 
-- Flutter 3.41.8, stejný jako ve workflow
+- Flutter 3.47.9, stejný jako ve workflow
 - Package / bundle ID: `dev.svihalek.renoworkshop`
 - Fonty IBM Plex Sans a Mono jsou přibalené v `assets/fonts/` (SIL OFL)
 
