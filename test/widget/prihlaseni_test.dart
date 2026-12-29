@@ -297,8 +297,19 @@ void main() {
     expect(find.byType(FilledButton), findsOneWidget);
     final verze = find.byKey(const Key('prihlaseni-verze'));
 
+    Future<void> podrz(Duration jakDlouho) async {
+      final prst = await tester.startGesture(tester.getCenter(verze));
+      await tester.pump(jakDlouho);
+      await prst.up();
+    }
+
+    // Krátké podržení nic neudělá.
+    await podrz(const Duration(milliseconds: 4500));
+    await tester.pumpAndSettle();
+    expect(find.text('Zapnout ukázková data?'), findsNothing);
+
     // Omyl zastaví dotaz.
-    await tester.longPress(verze);
+    await podrz(const Duration(milliseconds: 5100));
     await tester.pumpAndSettle();
     expect(find.text('Zapnout ukázková data?'), findsOneWidget);
     await tester.tap(find.text('Zrušit'));
@@ -306,7 +317,7 @@ void main() {
     expect(container.read(nastaveniProvider).ukazkovaData, isFalse);
     expect(find.text('RenoWorkshop není dostupný'), findsOneWidget);
 
-    await tester.longPress(verze);
+    await podrz(const Duration(milliseconds: 5100));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('potvrdit-ukazkova-data')));
     await tester.pumpAndSettle();
@@ -314,7 +325,7 @@ void main() {
     expect(find.text('RenoWorkshop není dostupný'), findsNothing);
 
     // Stejně jdou vypnout.
-    await tester.longPress(verze);
+    await podrz(const Duration(milliseconds: 5100));
     await tester.pumpAndSettle();
     expect(find.text('Vypnout ukázková data?'), findsOneWidget);
     await tester.tap(find.text('Zrušit'));

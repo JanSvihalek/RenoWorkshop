@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -503,6 +504,9 @@ class _Znacka extends StatelessWidget {
   );
 }
 
+/// Jak dlouho držet prst na verzi. Výchozí půlvteřina se povede i omylem.
+const _podrzeniVerze = Duration(seconds: 5);
+
 /// Dole: dostupnost služby a verze. Podržení prstu přepíná ukázková data.
 class _Paticka extends StatelessWidget {
   const _Paticka({
@@ -524,10 +528,17 @@ class _Paticka extends StatelessWidget {
       fontSize: 13,
       color: AppColors.loginVerze,
     );
-    return GestureDetector(
+    return RawGestureDetector(
       key: const Key('prihlaseni-verze'),
       behavior: HitTestBehavior.opaque,
-      onLongPress: onPodrzeni,
+      gestures: {
+        if (onPodrzeni != null)
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                () => LongPressGestureRecognizer(duration: _podrzeniVerze),
+                (podrzeni) => podrzeni.onLongPress = onPodrzeni,
+              ),
+      },
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Sizes.minTouchTarget),
         child: Align(
