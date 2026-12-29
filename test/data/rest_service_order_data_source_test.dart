@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:renoworkshop/src/features/orders/data/datasources/rest_service_order_data_source.dart';
 import 'package:renoworkshop/src/features/orders/domain/entities/plan_klempirny.dart';
 import 'package:renoworkshop/src/features/orders/domain/repositories/service_order_repository.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/data/fotky_data_source.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
 import 'package:renoworkshop/src/features/prijem/domain/entities/prijem.dart';
 
@@ -240,6 +243,56 @@ void main() {
       expect(zachyceno.headers['Content-Type'], 'image/jpeg');
       expect(zachyceno.bodyBytes, [0xff, 0xd8, 0xff]);
       expect(fotka.kategorie, KategorieFotky.poskozeni);
+    });
+
+    test('fotka jde se stálým id a hlásí, kolik už odešlo', () async {
+      late http.Request zachyceno;
+      final client = MockClient((request) async {
+        zachyceno = request;
+        return http.Response(jsonEncode({'id': 'f1', 'category': 'vin'}), 201);
+      });
+      final prubeh = <int>[];
+      final data = Uint8List(70 * 1024);
+      await _zdroj(client).nahrajFotku(
+        'ZK-26-0418',
+        KategorieFotky.vin,
+        data,
+        klic: '1767012345678901-0a1b2c3d4e5f',
+        onPrubeh: prubeh.add,
+      );
+      expect(
+        zachyceno.url.queryParameters['id'],
+        '1767012345678901-0a1b2c3d4e5f',
+      );
+      expect(zachyceno.bodyBytes, hasLength(data.length));
+      expect(prubeh, [32 * 1024, 64 * 1024, 70 * 1024]);
+    });
+
+    test('zastavené nahrávání se utne i na skutečné síti', () async {
+      final prijato = Completer<void>();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) {
+        // Server tělo jen čte a neodpoví - jako pomalé spojení.
+        request.listen(
+          (_) => prijato.isCompleted ? null : prijato.complete(),
+          onError: (_) {},
+        );
+      });
+      final zdroj = RestServiceOrderDataSource(
+        baseUrl: Uri.parse('http://127.0.0.1:${server.port}/api/'),
+        tokenProvider: () async => 'token',
+      );
+      final preruseni = Completer<void>();
+      final nahravani = zdroj.nahrajFotku(
+        'ZK-1',
+        KategorieFotky.vin,
+        Uint8List(200 * 1024),
+        preruseni: preruseni.future,
+      );
+      await prijato.future;
+      preruseni.complete();
+      await expectLater(nahravani, throwsA(isA<NahravaniPreruseno>()));
     });
 
     test('zvolená pobočka jde s fotkou jako parametr', () async {

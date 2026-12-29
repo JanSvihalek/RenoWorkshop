@@ -174,6 +174,9 @@ class ServiceOrderException implements Exception {
     this.docasna = false,
   });
 
+  /// [kod], když se telefon se službou vůbec nespojil.
+  static const bezSpojeni = 'bez_spojeni';
+
   final String message;
 
   /// Formátovaná hláška ze služby (`error.display`) - nadpis, tón, ikona,

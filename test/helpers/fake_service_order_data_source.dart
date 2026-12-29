@@ -378,12 +378,30 @@ class FakeServiceOrderDataSource
     KategorieFotky kategorie,
     Uint8List jpeg, {
     String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
   }) async {
     posledniPobocka = pobocka;
-    if (nahravaniSelze) {
-      throw const ServiceOrderException('Server neodpovídá.', docasna: true);
+    pokusyNahrani++;
+    onPrubeh?.call(jpeg.length ~/ 2);
+    if (branaNahravani case final brana?) {
+      await Future.any([brana(), ?preruseni]);
+      if (await _uzHotovo(preruseni)) throw const NahravaniPreruseno();
     }
+    if (chybaNahravani case final chyba?) throw chyba;
+    if (nahravaniSelze) {
+      throw const ServiceOrderException(
+        'Server neodpovídá.',
+        kod: ServiceOrderException.bezSpojeni,
+        docasna: true,
+      );
+    }
+    onPrubeh?.call(jpeg.length);
     final seznam = fotky.putIfAbsent(orderId, () => []);
+    // Jako služba: tutéž fotku podruhé neuloží.
+    final drivejsi = seznam.where((f) => f.id == _podleKlice[klic]).firstOrNull;
+    if (drivejsi != null) return drivejsi;
     final fotka = Fotka(
       id: 'fotka-${bajtyFotek.length + 1}',
       kategorie: kategorie,
@@ -394,8 +412,37 @@ class FakeServiceOrderDataSource
     );
     bajtyFotek[fotka.id] = jpeg;
     seznam.insert(0, fotka);
+    if (klic != null) _podleKlice[klic] = fotka.id;
+    if (ztratiOdpoved) {
+      ztratiOdpoved = false;
+      throw const ServiceOrderException(
+        'Server neodpovídá.',
+        kod: ServiceOrderException.bezSpojeni,
+        docasna: true,
+      );
+    }
     return fotka;
   }
+
+  /// Kolikrát se zkoušela poslat nějaká fotka.
+  int pokusyNahrani = 0;
+
+  /// Nahrávání stojí, dokud se neotevře; dá se během něj přerušit.
+  Future<void> Function()? branaNahravani;
+
+  /// Jiný důvod než spojení - práva, velikost.
+  ServiceOrderException? chybaNahravani;
+
+  /// Fotka se uloží, ale telefon se to nedozví (jen jednou).
+  bool ztratiOdpoved = false;
+  final Map<String, String> _podleKlice = {};
+
+  static Future<bool> _uzHotovo(Future<void>? f) async =>
+      f != null &&
+      await Future.any([
+        f.then((_) => true),
+        Future<void>.value().then((_) => Future.value(false)),
+      ]);
 
   @override
   Future<Uint8List> stahniFotku(String id) async => bajtyFotek[id]!;

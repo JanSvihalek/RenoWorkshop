@@ -34,5 +34,25 @@ import UIKit
         result(FlutterError(code: "zaloha", message: error.localizedDescription, details: nil))
       }
     }
+
+    // Protějšek je v lib/src/core/platform/kanal_zarizeni.dart.
+    let zarizeni = FlutterMethodChannel(
+      name: "renoworkshop/zarizeni",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    zarizeni.setMethodCallHandler { call, result in
+      switch call.method {
+      case "nezhasinej":
+        UIApplication.shared.isIdleTimerDisabled = (call.arguments as? Bool) ?? false
+        result(nil)
+      case "otevriNastaveni":
+        if let adresa = URL(string: UIApplication.openSettingsURLString) {
+          UIApplication.shared.open(adresa)
+        }
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }

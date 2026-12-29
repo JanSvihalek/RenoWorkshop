@@ -53,6 +53,15 @@ String pocetFotek(int pocet) => switch (pocet) {
   _ => '$pocet fotek',
 };
 
+/// Kolik místa snímky zaberou: „asi 15 MB". Schválně zhruba - před
+/// zmenšením fotky se přesná velikost neví.
+String pribliznaVelikost(int bajtu) {
+  final mb = bajtu / (1024 * 1024);
+  if (mb >= 9.5) return 'asi ${mb.round()} MB';
+  final desetiny = (mb * 10).round().clamp(1, 95);
+  return 'asi ${desetiny ~/ 10},${desetiny % 10} MB'.replaceFirst(',0 ', ' ');
+}
+
 /// Fotka nahraná k zakázce.
 @immutable
 class Fotka {

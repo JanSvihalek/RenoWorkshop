@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -12,6 +11,8 @@ import 'package:renoworkshop/src/features/auth/data/placeholder_auth_repository.
 import 'package:renoworkshop/src/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/orders/presentation/widgets/order_card.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/foceni_controller.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/fotky_providers.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/screens/fotodokumentace_screen.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/order_detail_screen.dart';
@@ -44,26 +45,32 @@ class _FalesneZiskani implements ZiskaniFotek {
     for (var i = 0; i < zGalerieKusu; i++) jpeg(),
   ];
 
+  /// Vyfotí tři snímky; bez [priFoceni] je rovnou nahraje.
   @override
   Future<void> foceni(
     BuildContext context, {
-    required String nadpis,
-    required void Function(Uint8List fotka) onFotka,
-    required ProviderListenable<List<NahravanaFotka>> vyfocene,
-    required void Function(String klic) onZahodit,
+    required String orderId,
+    required KategorieFotky kategorie,
+    required String navrat,
+    bool kontrola = false,
   }) async {
-    onFotka(jpeg());
-    onFotka(jpeg());
-    onFotka(jpeg());
-    await priFoceni?.call(vyfocene, onZahodit);
+    otevreno.add((kategorie, kontrola));
+    final ovladani = ProviderScope.containerOf(
+      context,
+    ).read(foceniProvider((orderId, kategorie)).notifier)..otevreno();
+    if (!kontrola) {
+      for (var i = 0; i < 3; i++) {
+        ovladani.vyfoceno(jpeg());
+      }
+    }
+    await (priFoceni ?? (o) => o.nahraj())(ovladani);
+    ovladani.zavreno();
   }
 
+  final List<(KategorieFotky, bool)> otevreno = [];
+
   /// Co se děje, než technik focení zavře.
-  Future<void> Function(
-    ProviderListenable<List<NahravanaFotka>> vyfocene,
-    void Function(String klic) onZahodit,
-  )?
-  priFoceni;
+  Future<void> Function(FoceniController ovladani)? priFoceni;
 }
 
 void main() {
@@ -374,28 +381,28 @@ void main() {
     expect(vKarte('poskozeni', find.text('3 fotky')), findsOneWidget);
   });
 
-  testWidgets('během focení se nic neposílá a zahozená fotka vůbec', (
+  testWidgets('nepotvrzené fotky čekají na kontrolu a samy se neodešlou', (
     tester,
   ) async {
     await otevriZakazku(tester);
-    final kontejner = ProviderScope.containerOf(
-      tester.element(find.byType(FotodokumentaceScreen)),
-    );
-    final konec = Completer<void>();
-    ziskani.priFoceni = (vyfocene, onZahodit) async {
-      onZahodit(kontejner.read(vyfocene)[1].klic);
-      await konec.future;
-    };
+    ziskani.priFoceni = (_) async {};
 
     await klepni(tester, vKarte('poskozeni', find.byTooltip('Vyfotit')));
-    expect(zdroj.fotky['ZK-26-0001'], isNull);
-    // Rozfocené se mezi nahrávanými neukazují.
+    expect(zdroj.pokusyNahrani, 0);
+    // Mezi nahrávanými se neukazují.
     expect(find.byKey(const Key('fotka-nahrava')), findsNothing);
+    expect(
+      vKarte('poskozeni', find.text('Nenahráno: 3 fotky – zkontrolovat')),
+      findsOneWidget,
+    );
 
-    konec.complete();
-    await tester.pumpAndSettle();
-    expect(zdroj.fotky['ZK-26-0001'], hasLength(2));
-    expect(vKarte('poskozeni', find.text('2 fotky')), findsOneWidget);
+    // Klepnutím ke kontrole a odtud na server.
+    ziskani.priFoceni = null;
+    await klepni(tester, find.byKey(const Key('fotky-nepotvrzene')));
+    expect(ziskani.otevreno.last, (KategorieFotky.poskozeni, true));
+    expect(zdroj.fotky['ZK-26-0001'], hasLength(3));
+    expect(find.byKey(const Key('fotky-nepotvrzene')), findsNothing);
+    expect(vKarte('poskozeni', find.text('3 fotky')), findsOneWidget);
   });
 
   Future<void> naKartuNastaveni(WidgetTester tester, Finder cil) async {

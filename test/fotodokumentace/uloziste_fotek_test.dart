@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/data/uloziste_fotek.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/foceni_controller.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/fotky_providers.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 
@@ -203,23 +204,23 @@ void main() {
       expect(zdroj.fotky['ZK-1'], hasLength(2));
     });
 
-    test('rozfocené čekají v telefonu a jdou až po konci focení', () async {
+    test('nepotvrzené čekají v telefonu a samy se nenahrají', () async {
       final k = spust();
       fronta(k)
         ..vyfot(KategorieFotky.vin, obrazek(1))
-        ..vyfot(KategorieFotky.vin, obrazek(2))
-        ..vyfot(KategorieFotky.kola, obrazek(3));
-      await dokud(() async => (await uloziste.nacti(petr)).length == 3);
-      expect(zdroj.fotky['ZK-1'], isNull);
+        ..vyfot(KategorieFotky.vin, obrazek(2));
+      await dokud(() async => (await uloziste.nacti(petr)).length == 2);
+      await fronta(k).zkusSama();
+      k.read(navratDoAppkyProvider.notifier).state++;
+      expect(zdroj.pokusyNahrani, 0);
+      expect((await uloziste.nacti(petr)).any((f) => f.potvrzena), isFalse);
 
       await fronta(k).zahod(cekaji(k).first.klic);
-      expect(await uloziste.nacti(petr), hasLength(2));
+      expect(await uloziste.nacti(petr), hasLength(1));
 
-      // Jen kategorie, jejíž focení skončilo.
-      await fronta(k).odesli(KategorieFotky.vin);
-      expect(zdroj.fotky['ZK-1']!.single.kategorie, KategorieFotky.vin);
-      expect(zdroj.bajtyFotek.values.single, obrazek(2));
-      expect(cekaji(k).single.rozfocena, isTrue);
+      await fronta(k).potvrd([cekaji(k).single.klic], potvrzeno: true);
+      expect((await uloziste.nacti(petr)).single.potvrzena, isTrue);
+      expect(cekaji(k).single.rozfocena, isFalse);
     });
 
     test('zahozená během přípravy v telefonu nezůstane', () async {
@@ -236,21 +237,54 @@ void main() {
       brana.complete();
       // Další fotka projde, první nikde není.
       fronta(k).vyfot(KategorieFotky.vin, obrazek(2));
-      await fronta(k).odesli(KategorieFotky.vin);
-      expect(zdroj.bajtyFotek.values.single, obrazek(2));
-      expect(await uloziste.nacti(petr), isEmpty);
+      await fronta(k).pripraveno;
+      expect((await uloziste.nacti(petr)).single.jpeg, obrazek(2));
+      expect(cekaji(k), hasLength(1));
     });
 
-    test('appka zavřená při focení: fotky se nahrají příště', () async {
+    test('appka zavřená při focení: fotky počkají na kontrolu', () async {
       final minule = spust();
       fronta(minule).vyfot(KategorieFotky.vin, obrazek(1));
       await dokud(() async => (await uloziste.nacti(petr)).length == 1);
       minule.dispose();
 
       final k = spust()..listen(obnovaFotekProvider, (_, _) {});
+      await dokud(() => cekaji(k).isNotEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(zdroj.pokusyNahrani, 0);
+      expect(
+        k.read(rozfoceneFotkyProvider(('ZK-1', KategorieFotky.vin))),
+        hasLength(1),
+      );
+      expect(await uloziste.nacti(petr), hasLength(1));
+    });
+
+    test('appka zavřená při nahrávání: potvrzené se nahrají příště', () async {
+      zdroj.nahravaniSelze = true;
+      final minule = spust();
+      final foceni = minule.read(
+        foceniProvider(('ZK-1', KategorieFotky.vin)).notifier,
+      )..otevreno();
+      foceni.vyfoceno(obrazek(1));
+      await foceni.nahraj();
+      minule.dispose();
+
+      zdroj.nahravaniSelze = false;
+      final k = spust()..listen(obnovaFotekProvider, (_, _) {});
       await dokud(() async => (await uloziste.nacti(petr)).isEmpty);
       expect(zdroj.fotky['ZK-1'], hasLength(1));
       await dokud(() => cekaji(k).isEmpty);
+    });
+
+    test('fotka z verze bez potvrzování se nahraje sama', () async {
+      await uloziste.uloz(fotka('1'));
+      final popis = File('${zaklad.path}/nenahrane_fotky/1.json');
+      await popis.writeAsString(
+        (await popis.readAsString()).replaceAll(',"potvrzena":true', ''),
+      );
+      expect(await popis.readAsString(), isNot(contains('potvrzena')));
+      spust().listen(obnovaFotekProvider, (_, _) {});
+      await dokud(() => zdroj.fotky['ZK-1']?.length == 1);
     });
 
     test('po návratu do appky se nenahrané zkusí samy', () async {

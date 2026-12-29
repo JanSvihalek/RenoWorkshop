@@ -265,7 +265,10 @@ class _PrijemZakazkyScreenState extends ConsumerState<PrijemZakazkyScreen> {
       Insets.xl,
     );
     return switch (krok) {
-      KrokPrijmu.fotky => FotodokumentaceObsah(orderId: _orderId),
+      KrokPrijmu.fotky => FotodokumentaceObsah(
+        orderId: _orderId,
+        navratZFoceni: 'Zpět k příjmu',
+      ),
       KrokPrijmu.kontrola => ListView(
         padding: odsazeni,
         children: [

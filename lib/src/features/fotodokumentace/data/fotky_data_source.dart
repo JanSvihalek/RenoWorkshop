@@ -5,6 +5,11 @@ import 'package:image/image.dart' as img;
 import '../domain/entities/dokument.dart';
 import '../domain/entities/fotka.dart';
 
+/// Nahrávání technik zastavil. Fotka zůstala v telefonu.
+class NahravaniPreruseno implements Exception {
+  const NahravaniPreruseno();
+}
+
 /// Zdroj fotodokumentace. Plní ho tentýž zdroj jako zakázky - fotky vrací
 /// a přijímá stejná služba na RENDCAPPu.
 abstract interface class FotkyDataSource {
@@ -15,11 +20,19 @@ abstract interface class FotkyDataSource {
   ///
   /// [pobocka] je složka pobočky zvolená v nastavení; bez ní rozhodne
   /// server podle pořadače zakázky.
+  ///
+  /// [klic] je stálé id fotky z telefonu: když se ztratila jen odpověď
+  /// a fotka se pošle podruhé, server vrátí tu první a nevytvoří další.
+  /// [onPrubeh] hlásí, kolik bajtů už odešlo. Dokončením [preruseni] se
+  /// odesílání utne a volání skončí [NahravaniPreruseno].
   Future<Fotka> nahrajFotku(
     String orderId,
     KategorieFotky kategorie,
     Uint8List jpeg, {
     String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
   });
 
   /// `GET /photos/branches` - složky poboček ve Foto-doc.

@@ -34,9 +34,10 @@ class FotodokumentaceKarta extends ConsumerWidget {
     final fotky = ref.watch(fotkyZakazkyProvider(orderId));
     final nahravane = [
       for (final f in ref.watch(nahravaniFotekProvider(orderId)))
-        if (!f.rozfocena) f,
+        if (!f.smazana) f,
     ];
-    final selhalo = nahravane.where((f) => f.selhala).length;
+    // Nenahrané jsou i ty, které technik po focení nepotvrdil.
+    final selhalo = nahravane.where((f) => f.selhala || f.rozfocena).length;
     final nahrava = nahravane.length - selhalo;
 
     final nahrane = fotky.valueOrNull ?? const <Fotka>[];

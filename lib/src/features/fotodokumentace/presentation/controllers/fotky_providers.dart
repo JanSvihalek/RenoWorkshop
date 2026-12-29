@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -122,8 +123,9 @@ final majitelFotekProvider = Provider<String?>((ref) {
   return email == null || email.isEmpty ? null : email;
 });
 
-/// Po přihlášení nahraje fotky, které zbyly z minula - appka se zavřela
-/// dřív, než se odeslaly. Sleduje ho kořen appky.
+/// Po přihlášení se vrátí k fotkám, které zbyly z minula - appka se zavřela
+/// dřív, než se odeslaly. Potvrzené nahraje, ostatní počkají na kontrolu.
+/// Sleduje ho kořen appky.
 final obnovaFotekProvider = Provider<void>((ref) {
   Future<void> obnov(String majitel) async {
     // Mezitím se odhlásil nebo se přihlásil někdo jiný.
@@ -168,7 +170,7 @@ final sledovaniNavratuProvider = Provider<void>((ref) {
   ref.onDispose(zivot.dispose);
 });
 
-/// Fotka, která se nahrává nebo nahrát nešla.
+/// Fotka, která ještě není na serveru.
 @immutable
 class NahravanaFotka {
   const NahravanaFotka({
@@ -177,16 +179,19 @@ class NahravanaFotka {
     required this.jpeg,
     this.majitel,
     this.ulozena = false,
+    this.pripravena = true,
     this.rozfocena = false,
+    this.smazana = false,
     this.chyba,
     this.docasna = false,
   });
 
-  /// Místní identifikátor - fotka ještě nemá id ze serveru.
+  /// Místní identifikátor, posílá se i na server - viz [NahravaniFotek].
   final String klic;
   final KategorieFotky kategorie;
 
-  /// Připravený JPEG - náhled i data pro „Zkusit znovu".
+  /// JPEG - náhled i data pro „Zkusit znovu". Dokud fotka není
+  /// [pripravena], je tu v plném rozlišení z fotoaparátu.
   final Uint8List jpeg;
 
   /// Kdo ji vyfotil ([majitelFotekProvider]).
@@ -194,12 +199,15 @@ class NahravanaFotka {
 
   /// Je i v telefonu ([UlozisteFotek]), takže přežije zavření appky.
   final bool ulozena;
+  final bool pripravena;
 
-  /// Z právě probíhajícího focení - neodesílá se, dokud neskončí, a jde
-  /// zahodit.
+  /// Technik ji ještě nepotvrdil k nahrání - sama se nikdy neodešle.
   final bool rozfocena;
 
-  /// `null` = nahrává se; text = nahrát nešla.
+  /// Smazaná při kontrole, ale ještě jde vrátit. Nikde se neukazuje.
+  final bool smazana;
+
+  /// `null` = nahrává se nebo čeká; text = nahrát nešla.
   final String? chyba;
 
   /// Nešla kvůli spojení nebo serveru - zkouší se znovu sama.
@@ -207,28 +215,71 @@ class NahravanaFotka {
 
   bool get selhala => chyba != null;
 
-  NahravanaFotka sChybou(String? chyba, {bool docasna = false}) =>
-      NahravanaFotka(
-        klic: klic,
-        kategorie: kategorie,
-        jpeg: jpeg,
-        majitel: majitel,
-        ulozena: ulozena,
-        rozfocena: rozfocena,
-        chyba: chyba,
-        docasna: docasna,
-      );
+  /// Kolik se bude nahrávat. Nepřipravená fotka se ještě zmenší, bere se
+  /// tedy obvyklá velikost.
+  int get velikost => pripravena ? jpeg.length : min(jpeg.length, 700 * 1024);
 
-  NahravanaFotka jakoRozfocena(bool rozfocena) => NahravanaFotka(
+  NahravanaFotka sChybou(String? chyba, {bool docasna = false}) =>
+      _zmen(chyba: () => chyba, docasna: docasna);
+
+  NahravanaFotka jakoRozfocena(bool rozfocena) => _zmen(rozfocena: rozfocena);
+
+  NahravanaFotka jakoSmazana(bool smazana) => _zmen(smazana: smazana);
+
+  NahravanaFotka _zmen({
+    bool? rozfocena,
+    bool? smazana,
+    String? Function()? chyba,
+    bool? docasna,
+  }) => NahravanaFotka(
     klic: klic,
     kategorie: kategorie,
     jpeg: jpeg,
     majitel: majitel,
     ulozena: ulozena,
-    rozfocena: rozfocena,
-    chyba: chyba,
-    docasna: docasna,
+    pripravena: pripravena,
+    rozfocena: rozfocena ?? this.rozfocena,
+    smazana: smazana ?? this.smazana,
+    chyba: chyba == null ? this.chyba : chyba(),
+    docasna: docasna ?? this.docasna,
   );
+}
+
+/// Jak dopadl jeden pokus o nahrání.
+sealed class VysledekNahrani {
+  const VysledekNahrani();
+}
+
+/// Je na serveru - služba to potvrdila.
+class NahraniHotovo extends VysledekNahrani {
+  const NahraniHotovo();
+}
+
+/// Technik nahrávání zastavil.
+class NahraniZastaveno extends VysledekNahrani {
+  const NahraniZastaveno();
+}
+
+/// Není co nahrávat - fotka byla zahozená, nebo se mezitím přihlásil
+/// někdo jiný.
+class NahraniOdpadlo extends VysledekNahrani {
+  const NahraniOdpadlo();
+}
+
+class NahraniSelhalo extends VysledekNahrani {
+  const NahraniSelhalo(
+    this.zprava, {
+    this.docasna = false,
+    this.bezSpojeni = false,
+  });
+
+  final String zprava;
+
+  /// Za chvíli to může projít (spojení, chyba serveru).
+  final bool docasna;
+
+  /// Telefon se se službou vůbec nespojil.
+  final bool bezSpojeni;
 }
 
 /// Fotky zakázky, které ještě nejsou na serveru.
@@ -237,19 +288,23 @@ class NahravanaFotka {
 /// za chvíli a deset souběžných uploadů po dílenské wi-fi by spadlo spíš
 /// než jeden po druhém. Stav přežije odchod z obrazovky - fotky se
 /// dohrají, i když se technik mezitím vrátí na seznam. Zavření appky
-/// přežijí v telefonu ([UlozisteFotek]) a po přihlášení se nahrají samy
-/// ([obnovaFotekProvider]).
+/// přežijí v telefonu ([UlozisteFotek]); po přihlášení se potvrzené
+/// nahrají samy a ostatní čekají na kontrolu ([obnovaFotekProvider]).
+///
+/// Focení části vozu posílá fotky jinudy, po jedné a pod dohledem
+/// obrazovky (foceni_controller.dart). Tady jsou i jeho nepotvrzené.
 final nahravaniFotekProvider =
     NotifierProvider.family<NahravaniFotek, List<NahravanaFotka>, String>(
       NahravaniFotek.new,
     );
 
-/// Fotky z právě probíhajícího focení jedné kategorie (zakázka, kategorie).
+/// Fotky jedné kategorie, které čekají na kontrolu a potvrzení (zakázka,
+/// kategorie) - z právě probíhajícího focení i z dřívějška.
 final rozfoceneFotkyProvider = Provider.autoDispose
     .family<List<NahravanaFotka>, (String, KategorieFotky)>(
       (ref, klic) => [
         for (final f in ref.watch(nahravaniFotekProvider(klic.$1)))
-          if (f.rozfocena && f.kategorie == klic.$2) f,
+          if (f.rozfocena && !f.smazana && f.kategorie == klic.$2) f,
       ],
     );
 
@@ -259,7 +314,8 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
   /// jen v paměti.
   Future<void> _priprava = Future.value();
   Future<void> _fronta = Future.value();
-  static int _citac = 0;
+  static int _posledniCas = 0;
+  static final Random _nahoda = Random.secure();
 
   /// Jak často se samy zkoušejí fotky, které nešly kvůli spojení.
   static const intervalOpakovani = Duration(minutes: 1);
@@ -293,8 +349,16 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
   bool _patriPrihlasenemu(NahravanaFotka fotka) =>
       fotka.majitel == ref.read(majitelFotekProvider);
 
-  static String _novyKlic() =>
-      '${DateTime.now().microsecondsSinceEpoch}-${_citac++}';
+  /// Začíná časem, ať se podle něj fotky řadí, a pokračuje náhodou, ať je
+  /// jedinečný i mezi telefony - služba podle něj pozná opakovaně poslanou
+  /// fotku (`idZAplikace`, tvar musí sedět).
+  static String _novyKlic() {
+    _posledniCas = max(DateTime.now().microsecondsSinceEpoch, _posledniCas + 1);
+    final konec = [
+      for (var i = 0; i < 12; i++) _nahoda.nextInt(16).toRadixString(16),
+    ].join();
+    return '$_posledniCas-$konec';
+  }
 
   void _odeber(String klic) => state = [
     for (final f in state)
@@ -308,7 +372,7 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
       ];
 
   /// Fotka z probíhajícího focení. Hned se připraví a uloží do telefonu,
-  /// odešle ji až [odesli].
+  /// neodesílá se - to až po kontrole.
   void vyfot(KategorieFotky kategorie, Uint8List data) {
     final majitel = ref.read(majitelFotekProvider);
     final klic = _novyKlic();
@@ -319,35 +383,70 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
         kategorie: kategorie,
         jpeg: data,
         majitel: majitel,
+        pripravena: false,
         rozfocena: true,
       ),
     ];
     _priprava = _priprava.then((_) async {
       if (_vyrizene.contains(klic)) return;
-      final fotka = await _priprav(klic, kategorie, data, majitel);
-      _nahrad(klic, (f) => fotka.jakoRozfocena(f.rozfocena));
+      final fotka = await _priprav(
+        klic,
+        kategorie,
+        data,
+        majitel,
+        potvrzena: false,
+      );
+      _nahrad(
+        klic,
+        (f) => fotka.jakoRozfocena(f.rozfocena).jakoSmazana(f.smazana),
+      );
     });
   }
 
-  /// Konec focení: co technik nezahodil, jde na server.
-  Future<void> odesli(KategorieFotky kategorie) {
-    final klice = [
-      for (final f in state)
-        if (f.rozfocena && f.kategorie == kategorie) f.klic,
-    ];
-    if (klice.isEmpty) return _fronta;
+  /// Dokončená příprava všeho, co se zatím vyfotilo.
+  Future<void> get pripraveno => _priprava;
+
+  void oznacSmazanou(String klic, bool smazana) =>
+      _nahrad(klic, (f) => f.jakoSmazana(smazana));
+
+  /// Potvrdí fotky k nahrání, nebo je vrátí ke kontrole. Pamatuje si to
+  /// i telefon - zavřená appka pak pozná, co smí poslat sama.
+  Future<void> potvrd(Iterable<String> klice, {required bool potvrzeno}) async {
+    final vybrane = klice.toSet();
     state = [
       for (final f in state)
-        if (klice.contains(f.klic)) f.jakoRozfocena(false) else f,
+        if (vybrane.contains(f.klic)) f.jakoRozfocena(!potvrzeno) else f,
     ];
-    final pripraveno = _priprava;
-    return _fronta = _fronta.then((_) async {
-      await pripraveno;
-      for (final klic in klice) {
-        final fotka = state.where((f) => f.klic == klic).firstOrNull;
-        if (fotka != null && !fotka.selhala) await _nahraj(fotka);
+    for (final f in [...state]) {
+      if (!vybrane.contains(f.klic) || !f.ulozena) continue;
+      try {
+        await ref.read(ulozisteFotekProvider).potvrd(f.klic, potvrzeno);
+      } catch (chyba, zasobnik) {
+        _zapisChybuUloziste('fotka_neoznacena', chyba, zasobnik);
       }
-    });
+    }
+  }
+
+  /// Nahraje jednu fotku a řekne, jak to dopadlo. Chybu si do seznamu
+  /// nezapisuje a sama ji znovu nezkouší - o tom rozhoduje volající.
+  Future<VysledekNahrani> nahrajJednu(
+    String klic, {
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
+  }) async {
+    final fotka = state.where((f) => f.klic == klic).firstOrNull;
+    if (fotka == null) return const NahraniOdpadlo();
+    if (fotka.chyba case final chyba?) return NahraniSelhalo(chyba);
+    return _posli(fotka, onPrubeh: onPrubeh, preruseni: preruseni);
+  }
+
+  /// Potvrzené fotky, které nešly nahrát a technik na ně nečeká. Dál je
+  /// zkouší appka sama jako ostatní nenahrané.
+  void nechNaPozdeji(Map<String, NahraniSelhalo> chyby) {
+    for (final MapEntry(key: klic, value: chyba) in chyby.entries) {
+      _nahrad(klic, (f) => f.sChybou(chyba.zprava, docasna: chyba.docasna));
+    }
+    _naplanujOpakovani();
   }
 
   /// Přidá fotky do fronty. Připraví je, uloží do telefonu a nahraje jednu
@@ -369,7 +468,8 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
     return _fronta;
   }
 
-  /// Fotky z telefonu, které se minule nestihly nahrát.
+  /// Fotky z telefonu, které se minule nestihly nahrát. Nepotvrzené se
+  /// jen ukážou u své části vozu.
   Future<void> obnov(List<UlozenaFotka> fotky) {
     for (final ulozena in fotky) {
       if (state.any((f) => f.klic == ulozena.klic)) continue;
@@ -381,9 +481,10 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
         jpeg: ulozena.jpeg,
         majitel: ulozena.majitel,
         ulozena: true,
+        rozfocena: !ulozena.potvrzena,
       );
       state = [...state, fotka];
-      _fronta = _fronta.then((_) => _nahraj(fotka));
+      if (ulozena.potvrzena) _fronta = _fronta.then((_) => _nahraj(fotka));
     }
     return _fronta;
   }
@@ -395,8 +496,9 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
     String klic,
     KategorieFotky kategorie,
     Uint8List data,
-    String? majitel,
-  ) async {
+    String? majitel, {
+    bool potvrzena = true,
+  }) async {
     Uint8List? jpeg;
     try {
       jpeg = await ref.read(pripravaFotkyProvider)(data);
@@ -418,7 +520,9 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
       kategorie: kategorie,
       jpeg: jpeg,
       majitel: majitel,
-      ulozena: majitel != null && await _uloz(klic, kategorie, jpeg, majitel),
+      ulozena:
+          majitel != null &&
+          await _uloz(klic, kategorie, jpeg, majitel, potvrzena),
     );
     // Zahozená, zatímco se ukládala.
     if (_vyrizene.contains(klic)) await _smazZTelefonu(fotka);
@@ -432,6 +536,7 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
     KategorieFotky kategorie,
     Uint8List jpeg,
     String majitel,
+    bool potvrzena,
   ) async {
     try {
       await ref
@@ -443,6 +548,7 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
               orderId: _orderId,
               kategorie: kategorie,
               jpeg: jpeg,
+              potvrzena: potvrzena,
             ),
           );
       return true;
@@ -478,11 +584,26 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
   }
 
   Future<void> _nahraj(NahravanaFotka fotka) async {
+    if (await _posli(fotka) case final NahraniSelhalo chyba) {
+      nechNaPozdeji({fotka.klic: chyba});
+    }
+  }
+
+  Future<VysledekNahrani> _posli(
+    NahravanaFotka fotka, {
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
+  }) async {
     // Mezitím se přihlásil někdo jiný - pod ním se nahrát nesmí.
-    if (_vyrizene.contains(fotka.klic) || !_patriPrihlasenemu(fotka)) return;
+    if (_vyrizene.contains(fotka.klic) || !_patriPrihlasenemu(fotka)) {
+      return const NahraniOdpadlo();
+    }
     final ceka = await _cekaNaNahrani(fotka);
-    if (!_patriPrihlasenemu(fotka)) return;
-    if (!ceka) return _odeber(fotka.klic);
+    if (!_patriPrihlasenemu(fotka)) return const NahraniOdpadlo();
+    if (!ceka) {
+      _odeber(fotka.klic);
+      return const NahraniHotovo();
+    }
     try {
       await ref
           .read(fotkyDataSourceProvider)
@@ -493,7 +614,12 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
             // Pobočka se bere v okamžiku nahrání - i „Zkusit znovu" po
             // opravě volby v nastavení tak jde už do správné složky.
             pobocka: ref.read(nastaveniProvider).slozkaFotek,
+            klic: fotka.klic,
+            onPrubeh: onPrubeh,
+            preruseni: preruseni,
           );
+    } on NahravaniPreruseno {
+      return const NahraniZastaveno();
     } catch (chyba, zasobnik) {
       final zprava = chyba is ServiceOrderException
           ? chyba.message
@@ -509,19 +635,23 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
               zakazka: _orderId,
             );
       }
-      if (!_patriPrihlasenemu(fotka)) return;
+      if (!_patriPrihlasenemu(fotka)) return const NahraniOdpadlo();
       // Jiná chyba než ze služby je taky spojení - třeba se bez sítě
       // neobnovilo přihlášení.
-      final docasna = chyba is! ServiceOrderException || chyba.docasna;
-      _nahrad(fotka.klic, (f) => f.sChybou(zprava, docasna: docasna));
-      _naplanujOpakovani();
-      return;
+      return chyba is ServiceOrderException
+          ? NahraniSelhalo(
+              zprava,
+              docasna: chyba.docasna,
+              bezSpojeni: chyba.kod == ServiceOrderException.bezSpojeni,
+            )
+          : NahraniSelhalo(zprava, docasna: true, bezSpojeni: true);
     }
     _vyrizene.add(fotka.klic);
     await _smazZTelefonu(fotka);
-    if (!_patriPrihlasenemu(fotka)) return;
+    if (!_patriPrihlasenemu(fotka)) return const NahraniOdpadlo();
     _odeber(fotka.klic);
     ref.invalidate(fotkyZakazkyProvider(_orderId));
+    return const NahraniHotovo();
   }
 
   NahravanaFotka? get _keZkouseni =>

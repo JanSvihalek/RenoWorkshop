@@ -14,6 +14,7 @@ import '../../domain/entities/moje_prava.dart';
 import '../../domain/entities/plan_klempirny.dart';
 import '../../domain/entities/kampan_vozidla.dart';
 import '../../domain/entities/obalka_klice.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -1357,8 +1358,18 @@ class MockServiceOrderDataSource
     KategorieFotky kategorie,
     Uint8List jpeg, {
     String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
   }) async {
-    await _simulateLatency();
+    // Nic se nikam neposílá, jen se ukáže stejný průběh jako naostro.
+    var zastaveno = false;
+    unawaited(preruseni?.then((_) => zastaveno = true));
+    for (final cast in const [0.3, 0.7, 1.0]) {
+      await _simulateLatency();
+      if (zastaveno) throw const NahravaniPreruseno();
+      onPrubeh?.call((jpeg.length * cast).round());
+    }
     final fotka = Fotka(
       id: 'mock-${DateTime.now().microsecondsSinceEpoch}',
       kategorie: kategorie,

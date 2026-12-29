@@ -56,13 +56,22 @@ class FotodokumentaceScreen extends ConsumerWidget {
 /// Karta na každou kategorii fotek. Samostatně ve fotodokumentaci
 /// i jako krok příjmu vozidla.
 ///
-/// Fotky se nahrávají hned po pořízení, jedna za druhou. Když nahrání
-/// selže (hala bez signálu), fotka zůstane na kartě s červeným rámečkem
-/// a jde poslat znovu. Přežije i zavření appky (data/uloziste_fotek.dart).
+/// Focení si fotky zkontroluje a nahraje samo; co technik ještě nepotvrdil,
+/// se na kartě ukáže jako „Nenahráno" a čeká. Z galerie jdou hned. Když
+/// nahrání selže (hala bez signálu), fotka zůstane na kartě s červeným
+/// rámečkem a jde poslat znovu. Přežije i zavření appky
+/// (data/uloziste_fotek.dart).
 class FotodokumentaceObsah extends ConsumerStatefulWidget {
-  const FotodokumentaceObsah({super.key, required this.orderId});
+  const FotodokumentaceObsah({
+    super.key,
+    required this.orderId,
+    this.navratZFoceni = 'Zpět na zakázku',
+  });
 
   final String orderId;
+
+  /// Tlačítko na konci focení - u příjmu se vrací k příjmu.
+  final String navratZFoceni;
 
   @override
   ConsumerState<FotodokumentaceObsah> createState() =>
@@ -96,22 +105,17 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
         .pridej(kategorie, fotky);
   }
 
-  /// Fotky se během focení jen ukládají do telefonu, ať jde nepovedená
-  /// zahodit. Na server jdou, až se fotoaparát zavře; když technik odejde
-  /// zpět a fotky nechce, jsou v tu chvíli už zahozené.
-  Future<void> _fotit(KategorieFotky kategorie) async {
+  Future<void> _fotit(KategorieFotky kategorie, {bool kontrola = false}) {
     ref.read(logUdalostiProvider).udalost('foceni', detail: kategorie.klic);
-    final nahravani = ref.read(nahravaniFotekProvider(orderId).notifier);
-    await ref
+    return ref
         .read(ziskaniFotekProvider)
         .foceni(
           context,
-          nadpis: kategorie.nazev,
-          onFotka: (fotka) => nahravani.vyfot(kategorie, fotka),
-          vyfocene: rozfoceneFotkyProvider((orderId, kategorie)),
-          onZahodit: nahravani.zahod,
+          orderId: orderId,
+          kategorie: kategorie,
+          navrat: widget.navratZFoceni,
+          kontrola: kontrola,
         );
-    await nahravani.odesli(kategorie);
   }
 
   void _oznam(String zprava) {
@@ -336,8 +340,17 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
                       if (fotka.kategorie == kategorie && !fotka.rozfocena)
                         fotka,
                   ],
+                  nepotvrzenych: nahravane
+                      .where(
+                        (f) =>
+                            f.kategorie == kategorie &&
+                            f.rozfocena &&
+                            !f.smazana,
+                      )
+                      .length,
                   onGalerie: () => _zGalerie(kategorie),
                   onFotit: () => _fotit(kategorie),
+                  onZkontrolovat: () => _fotit(kategorie, kontrola: true),
                   vybrane: _vybrane,
                   onOtevrit: _klepnuti,
                   onVybrat: _prepni,
@@ -447,8 +460,10 @@ class _KartaKategorie extends StatelessWidget {
     required this.nacita,
     required this.fotky,
     required this.nahravane,
+    required this.nepotvrzenych,
     required this.onGalerie,
     required this.onFotit,
+    required this.onZkontrolovat,
     required this.vybrane,
     required this.onOtevrit,
     required this.onVybrat,
@@ -460,8 +475,12 @@ class _KartaKategorie extends StatelessWidget {
   final bool nacita;
   final List<Fotka> fotky;
   final List<NahravanaFotka> nahravane;
+
+  /// Vyfocené, které technik ještě nepotvrdil k nahrání.
+  final int nepotvrzenych;
   final VoidCallback onGalerie;
   final VoidCallback onFotit;
+  final VoidCallback onZkontrolovat;
 
   /// Id vybraných fotek napříč všemi kategoriemi.
   final Set<String> vybrane;
@@ -548,6 +567,8 @@ class _KartaKategorie extends StatelessWidget {
               ),
             ],
           ),
+          if (nepotvrzenych > 0)
+            _Nepotvrzene(pocet: nepotvrzenych, onTap: onZkontrolovat),
           if (pocet > 0) ...[
             const SizedBox(height: Insets.sm),
             SizedBox(
@@ -578,6 +599,35 @@ class _KartaKategorie extends StatelessWidget {
             ),
           ?dokumenty,
         ],
+      ),
+    );
+  }
+}
+
+/// „Nenahráno: 5" - snímky, které zbyly z focení (appka se zavřela dřív,
+/// než je technik potvrdil). Samy se neodešlou, klepnutím jdou ke kontrole.
+class _Nepotvrzene extends StatelessWidget {
+  const _Nepotvrzene({required this.pocet, required this.onTap});
+
+  final int pocet;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cervena = AppColors.odhlasit(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        key: const Key('fotky-nepotvrzene'),
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: cervena,
+          textStyle: AppTextStyles.chip,
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(48, 48),
+        ),
+        icon: const Icon(Icons.error_outline_rounded, size: 20),
+        label: Text('Nenahráno: ${pocetFotek(pocet)} – zkontrolovat'),
       ),
     );
   }

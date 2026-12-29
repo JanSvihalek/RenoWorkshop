@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -988,13 +989,19 @@ class RestServiceOrderDataSource
     KategorieFotky kategorie,
     Uint8List jpeg, {
     String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
   }) async {
     final data = await _send(
       'POST',
       'orders/${Uri.encodeComponent(orderId)}/photos'
           '?category=${Uri.encodeQueryComponent(kategorie.klic)}'
-          '${pobocka == null ? '' : '&branch=${Uri.encodeQueryComponent(pobocka)}'}',
+          '${pobocka == null ? '' : '&branch=${Uri.encodeQueryComponent(pobocka)}'}'
+          '${klic == null ? '' : '&id=${Uri.encodeQueryComponent(klic)}'}',
       bajty: jpeg,
+      onPrubeh: onPrubeh,
+      preruseni: preruseni,
       // Půl megabajtu po dílenské wi-fi - víc času než na běžný dotaz.
       timeout: const Duration(seconds: 90),
     );
@@ -1228,12 +1235,27 @@ class RestServiceOrderDataSource
     String typBajtu = 'image/jpeg',
     bool binarni = false,
     Duration? timeout,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
   }) async {
-    final request = http.Request(method, _baseUrl.resolve(path))
-      ..headers['Accept'] = binarni ? '*/*' : 'application/json'
-      // Odkud požadavek přišel - služba si to zapíše do logů, ať jde
-      // aplikace odlišit od webu a poznat verze u testerů.
-      ..headers['X-Klient'] = 'aplikace';
+    // Po vypršení času se požadavek i utne - jinak by na pozadí běžel dál
+    // a bral signál dalšímu pokusu.
+    final vyprselo = Completer<void>();
+    var zastaveno = false;
+    final request =
+        _Pozadavek(
+            method,
+            _baseUrl.resolve(path),
+            onPrubeh: onPrubeh,
+            abortTrigger: Future.any([
+              vyprselo.future,
+              if (preruseni != null) preruseni.then((_) => zastaveno = true),
+            ]),
+          )
+          ..headers['Accept'] = binarni ? '*/*' : 'application/json'
+          // Odkud požadavek přišel - služba si to zapíše do logů, ať jde
+          // aplikace odlišit od webu a poznat verze u testerů.
+          ..headers['X-Klient'] = 'aplikace';
     if (_verze?.call() case final verze?) {
       request.headers['X-Klient-Verze'] = verze;
     }
@@ -1248,11 +1270,11 @@ class RestServiceOrderDataSource
     }
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
-      request.body = jsonEncode(body);
+      request.telo = utf8.encode(jsonEncode(body));
     }
     if (bajty != null) {
       request.headers['Content-Type'] = typBajtu;
-      request.bodyBytes = bajty;
+      request.telo = bajty;
     }
 
     final http.Response odpoved;
@@ -1262,15 +1284,19 @@ class RestServiceOrderDataSource
           .timeout(timeout ?? this.timeout);
       odpoved = await http.Response.fromStream(streamed);
     } on TimeoutException {
+      vyprselo.complete();
       _hlas('sit_timeout', path, '$method bez odpovědi');
       throw const ServiceOrderException(
         'Server neodpovídá. Zkuste to znovu, až budete v dosahu sítě.',
+        kod: ServiceOrderException.bezSpojeni,
         docasna: true,
       );
     } on http.ClientException catch (chyba) {
+      if (zastaveno) throw const NahravaniPreruseno();
       _hlas('sit_nedostupna', path, '$method ${chyba.message}');
       throw ServiceOrderException(
         'Nepodařilo se spojit se serverem: ${chyba.message}',
+        kod: ServiceOrderException.bezSpojeni,
         docasna: true,
       );
     }
@@ -1385,4 +1411,36 @@ class RestServiceOrderDataSource
   }
 
   void dispose() => _client.close();
+}
+
+/// Požadavek, který hlásí, kolik těla už odešlo, a jde utnout.
+class _Pozadavek extends http.BaseRequest with http.Abortable {
+  _Pozadavek(super.method, super.url, {this.onPrubeh, this.abortTrigger});
+
+  final void Function(int odeslano)? onPrubeh;
+
+  @override
+  final Future<void>? abortTrigger;
+
+  List<int> telo = const [];
+
+  /// Po takových kouscích se tělo podává síti a hlásí postup.
+  static const _kus = 32 * 1024;
+
+  @override
+  int get contentLength => telo.length;
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_kusy());
+  }
+
+  Stream<List<int>> _kusy() async* {
+    for (var od = 0; od < telo.length; od += _kus) {
+      final do_ = min(od + _kus, telo.length);
+      yield telo.sublist(od, do_);
+      onPrubeh?.call(do_);
+    }
+  }
 }

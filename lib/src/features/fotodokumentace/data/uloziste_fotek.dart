@@ -16,6 +16,7 @@ class UlozenaFotka {
     required this.orderId,
     required this.kategorie,
     required this.jpeg,
+    this.potvrzena = true,
   });
 
   /// Jedinečný v telefonu, zároveň jméno souboru. Začíná časem, takže se
@@ -27,6 +28,10 @@ class UlozenaFotka {
   final String orderId;
   final KategorieFotky kategorie;
   final Uint8List jpeg;
+
+  /// Technik ji zkontroloval a poslal na server. Nepotvrzená se po
+  /// zavření aplikace sama nenahraje, čeká na kontrolu.
+  final bool potvrzena;
 }
 
 /// Nenahrané fotky ve vnitřní složce aplikace.
@@ -42,6 +47,9 @@ abstract interface class UlozisteFotek {
   Future<List<UlozenaFotka>> nacti(String majitel);
 
   Future<bool> existuje(String klic);
+
+  /// Změní, jestli je fotka potvrzená k nahrání ([UlozenaFotka.potvrzena]).
+  Future<void> potvrd(String klic, bool potvrzena);
 
   Future<void> smaz(String klic);
 }
@@ -86,16 +94,29 @@ class SouboryFotek implements UlozisteFotek {
   Future<void> uloz(UlozenaFotka fotka) async {
     final cesta = '${(await _otevri()).path}/${fotka.klic}';
     await File('$cesta.jpg').writeAsBytes(fotka.jpeg, flush: true);
-    final popis = File('$cesta.tmp');
-    await popis.writeAsString(
-      jsonEncode({
-        'majitel': fotka.majitel,
-        'zakazka': fotka.orderId,
-        'kategorie': fotka.kategorie.klic,
-      }),
-      flush: true,
-    );
-    await popis.rename('$cesta.json');
+    await _zapisPopis(cesta, {
+      'majitel': fotka.majitel,
+      'zakazka': fotka.orderId,
+      'kategorie': fotka.kategorie.klic,
+      'potvrzena': fotka.potvrzena,
+    });
+  }
+
+  Future<void> _zapisPopis(String cesta, Map<String, Object?> popis) async {
+    final docasny = File('$cesta.tmp');
+    await docasny.writeAsString(jsonEncode(popis), flush: true);
+    await docasny.rename('$cesta.json');
+  }
+
+  @override
+  Future<void> potvrd(String klic, bool potvrzena) async {
+    final cesta = '${(await _otevri()).path}/$klic';
+    final soubor = File('$cesta.json');
+    // Mezitím nahraná nebo zahozená.
+    if (!await soubor.exists()) return;
+    final popis = jsonDecode(await soubor.readAsString());
+    if (popis is! Map<String, Object?>) return;
+    await _zapisPopis(cesta, {...popis, 'potvrzena': potvrzena});
   }
 
   @override
@@ -119,6 +140,9 @@ class SouboryFotek implements UlozisteFotek {
               kategorie:
                   KategorieFotky.zKlice(kategorie) ?? KategorieFotky.ostatni,
               jpeg: await File('$cesta.jpg').readAsBytes(),
+              // Bez údaje jen fotky z 2.13.12 a starší - ta potvrzení
+              // neznala a nahrávala vždycky sama.
+              potvrzena: popis['potvrzena'] != false,
             ),
           );
         }
