@@ -103,7 +103,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Fotoaparát slouží k načtení VIN nebo SPZ ze štítku vozidla a k fotodokumentaci vozidla při příjmu.</string>
+	<string>Fotoaparát slouží k načtení VIN nebo SPZ ze štítku vozidla a k focení a natáčení vozidla do dokumentace zakázky.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Z galerie můžete k zakázce přidat fotky vozidla, které jste pořídili dřív.</string>
 	<!-- Aplikace sama do fotek nic neukládá. Bez tohohle textu by ale spadla,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
 
@@ -6,14 +7,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/platform/kanal_zarizeni.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../orders/domain/repositories/service_order_repository.dart';
 import '../../../orders/presentation/controllers/orders_providers.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../data/fotky_data_source.dart';
+import '../../data/popis_mp4.dart';
 import '../../data/uloziste_fotek.dart';
 import '../../domain/entities/dokument.dart';
 import '../../domain/entities/fotka.dart';
+import '../../domain/entities/natocene_video.dart';
 import '../../../../app/log_udalosti_provider.dart';
 
 /// Zdroj fotek je tentýž jako zdroj zakázek - vrací je stejná služba.
@@ -111,6 +115,12 @@ final pripravaFotkyProvider = Provider<Future<Uint8List?> Function(Uint8List)>(
       (data) => Isolate.run(() => pripravFotku(data)),
 );
 
+/// Nabízí se při focení i natáčení videa? Dokud se neví, že ho služba umí
+/// uložit, ne - video by z telefonu nemělo kam odejít.
+final umiVideaProvider = Provider<bool>(
+  (ref) => ref.watch(mojePravaProvider).valueOrNull?.videa ?? false,
+);
+
 /// Úložiště nenahraných fotek v telefonu.
 final ulozisteFotekProvider = Provider<UlozisteFotek>((ref) => SouboryFotek());
 
@@ -170,13 +180,14 @@ final sledovaniNavratuProvider = Provider<void>((ref) {
   ref.onDispose(zivot.dispose);
 });
 
-/// Fotka, která ještě není na serveru.
+/// Fotka nebo video, které ještě není na serveru.
 @immutable
 class NahravanaFotka {
   const NahravanaFotka({
     required this.klic,
     required this.kategorie,
-    required this.jpeg,
+    this.jpeg,
+    this.video,
     this.majitel,
     this.ulozena = false,
     this.pripravena = true,
@@ -184,7 +195,7 @@ class NahravanaFotka {
     this.smazana = false,
     this.chyba,
     this.docasna = false,
-  });
+  }) : assert((jpeg == null) != (video == null), 'Buď fotka, nebo video.');
 
   /// Místní identifikátor, posílá se i na server - viz [NahravaniFotek].
   final String klic;
@@ -192,7 +203,10 @@ class NahravanaFotka {
 
   /// JPEG - náhled i data pro „Zkusit znovu". Dokud fotka není
   /// [pripravena], je tu v plném rozlišení z fotoaparátu.
-  final Uint8List jpeg;
+  final Uint8List? jpeg;
+
+  /// Vyplněné místo [jpeg], když jde o video.
+  final NatoceneVideo? video;
 
   /// Kdo ji vyfotil ([majitelFotekProvider]).
   final String? majitel;
@@ -214,10 +228,15 @@ class NahravanaFotka {
   final bool docasna;
 
   bool get selhala => chyba != null;
+  bool get jeVideo => video != null;
 
   /// Kolik se bude nahrávat. Nepřipravená fotka se ještě zmenší, bere se
   /// tedy obvyklá velikost.
-  int get velikost => pripravena ? jpeg.length : min(jpeg.length, 700 * 1024);
+  int get velikost {
+    if (video case final video?) return video.velikost;
+    final delka = jpeg!.length;
+    return pripravena ? delka : min(delka, 700 * 1024);
+  }
 
   NahravanaFotka sChybou(String? chyba, {bool docasna = false}) =>
       _zmen(chyba: () => chyba, docasna: docasna);
@@ -226,23 +245,38 @@ class NahravanaFotka {
 
   NahravanaFotka jakoSmazana(bool smazana) => _zmen(smazana: smazana);
 
+  NahravanaFotka sVideem(NatoceneVideo video, {bool? ulozena}) =>
+      _zmen(video: video, ulozena: ulozena, pripravena: true);
+
   NahravanaFotka _zmen({
     bool? rozfocena,
     bool? smazana,
     String? Function()? chyba,
     bool? docasna,
+    NatoceneVideo? video,
+    bool? ulozena,
+    bool? pripravena,
   }) => NahravanaFotka(
     klic: klic,
     kategorie: kategorie,
     jpeg: jpeg,
+    video: video ?? this.video,
     majitel: majitel,
-    ulozena: ulozena,
-    pripravena: pripravena,
+    ulozena: ulozena ?? this.ulozena,
+    pripravena: pripravena ?? this.pripravena,
     rozfocena: rozfocena ?? this.rozfocena,
     smazana: smazana ?? this.smazana,
     chyba: chyba == null ? this.chyba : chyba(),
     docasna: docasna ?? this.docasna,
   );
+}
+
+extension PocetSnimku on Iterable<NahravanaFotka> {
+  /// „5 fotek a 1 video".
+  String get popisPoctu {
+    final videi = where((f) => f.jeVideo).length;
+    return pocetFotekAVidei(length - videi, videi);
+  }
 }
 
 /// Jak dopadl jeden pokus o nahrání.
@@ -313,6 +347,9 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
   /// signálu trvá jeden pokus i minutu a další fotky by do té doby byly
   /// jen v paměti.
   Future<void> _priprava = Future.value();
+
+  /// Převod videa trvá i desítky vteřin, nesmí zdržet ukládání fotek.
+  Future<void> _prevody = Future.value();
   Future<void> _fronta = Future.value();
   static int _posledniCas = 0;
   static final Random _nahoda = Random.secure();
@@ -403,8 +440,69 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
     });
   }
 
-  /// Dokončená příprava všeho, co se zatím vyfotilo.
-  Future<void> get pripraveno => _priprava;
+  /// Video z probíhajícího natáčení. Hned se přesune z dočasné složky
+  /// k nenahraným fotkám a podle potřeby převede, neodesílá se.
+  void natoc(KategorieFotky kategorie, NatoceneVideo video) {
+    final majitel = ref.read(majitelFotekProvider);
+    final klic = _novyKlic();
+    state = [
+      ...state,
+      NahravanaFotka(
+        klic: klic,
+        kategorie: kategorie,
+        video: video,
+        majitel: majitel,
+        pripravena: false,
+        rozfocena: true,
+      ),
+    ];
+    _priprava = _priprava.then((_) async {
+      if (_vyrizene.contains(klic)) return;
+      final ulozena = majitel == null
+          ? null
+          : await _uloz(klic, kategorie, majitel, video: video);
+      final presunute = ulozena?.video ?? video;
+      _nahrad(klic, (f) => f.sVideem(presunute, ulozena: ulozena != null));
+      // Zahozené, zatímco se ukládalo.
+      if (_vyrizene.contains(klic)) {
+        await _smazVideo(klic, presunute, ulozene: ulozena != null);
+      } else if (presunute.prevest) {
+        _prevody = _prevody.then((_) => _preved(klic, presunute));
+      }
+    });
+  }
+
+  /// Převede video do H.264. Vrátí převedené, nebo `null`, když to nešlo -
+  /// třeba proto, že aplikace mezitím odešla na pozadí; před nahráním se to
+  /// pak zkusí znovu.
+  Future<NatoceneVideo?> _preved(String klic, NatoceneVideo video) async {
+    if (_vyrizene.contains(klic)) return null;
+    final cil = video.cesta.replaceFirst(RegExp(r'\.mp4$'), '.prevod.mp4');
+    try {
+      final hotovo = await ref
+          .read(kanalZarizeniProvider)
+          .prevedVideo(z: video.cesta, na: cil);
+      final prevedene = hotovo ? await prectiVideo(cil) : null;
+      if (prevedene == null || prevedene.prevest) {
+        if (await File(cil).exists()) await File(cil).delete();
+        return null;
+      }
+      if (_vyrizene.contains(klic)) {
+        await File(cil).delete();
+        return null;
+      }
+      await File(cil).rename(video.cesta);
+      final vysledek = prevedene.naCeste(video.cesta);
+      _nahrad(klic, (f) => f.sVideem(vysledek));
+      return vysledek;
+    } catch (chyba, zasobnik) {
+      _zapisChybuUloziste('video_neprevedeno', chyba, zasobnik);
+      return null;
+    }
+  }
+
+  /// Dokončená příprava všeho, co se zatím vyfotilo a natočilo.
+  Future<void> get pripraveno => _priprava.then((_) => _prevody);
 
   void oznacSmazanou(String klic, bool smazana) =>
       _nahrad(klic, (f) => f.jakoSmazana(smazana));
@@ -479,6 +577,7 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
         klic: ulozena.klic,
         kategorie: ulozena.kategorie,
         jpeg: ulozena.jpeg,
+        video: ulozena.video,
         majitel: ulozena.majitel,
         ulozena: true,
         rozfocena: !ulozena.potvrzena,
@@ -522,24 +621,32 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
       majitel: majitel,
       ulozena:
           majitel != null &&
-          await _uloz(klic, kategorie, jpeg, majitel, potvrzena),
+          await _uloz(
+                klic,
+                kategorie,
+                majitel,
+                jpeg: jpeg,
+                potvrzena: potvrzena,
+              ) !=
+              null,
     );
     // Zahozená, zatímco se ukládala.
     if (_vyrizene.contains(klic)) await _smazZTelefonu(fotka);
     return fotka;
   }
 
-  /// Uloží fotku do telefonu. Když to nejde (plný telefon), nahraje se
-  /// aspoň z paměti jako dřív.
-  Future<bool> _uloz(
+  /// Uloží fotku nebo video do telefonu. Když to nejde (plný telefon),
+  /// vrátí `null` a nahraje se aspoň z paměti nebo z dočasné složky.
+  Future<UlozenaFotka?> _uloz(
     String klic,
     KategorieFotky kategorie,
-    Uint8List jpeg,
-    String majitel,
-    bool potvrzena,
-  ) async {
+    String majitel, {
+    Uint8List? jpeg,
+    NatoceneVideo? video,
+    bool potvrzena = false,
+  }) async {
     try {
-      await ref
+      return await ref
           .read(ulozisteFotekProvider)
           .uloz(
             UlozenaFotka(
@@ -548,20 +655,38 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
               orderId: _orderId,
               kategorie: kategorie,
               jpeg: jpeg,
+              video: video,
               potvrzena: potvrzena,
             ),
           );
-      return true;
     } catch (chyba, zasobnik) {
       _zapisChybuUloziste('fotka_neulozena', chyba, zasobnik);
-      return false;
+      return null;
     }
   }
 
   Future<void> _smazZTelefonu(NahravanaFotka fotka) async {
+    if (fotka.video case final video?) {
+      return _smazVideo(fotka.klic, video, ulozene: fotka.ulozena);
+    }
     if (!fotka.ulozena) return;
     try {
       await ref.read(ulozisteFotekProvider).smaz(fotka.klic);
+    } catch (chyba, zasobnik) {
+      _zapisChybuUloziste('fotka_nesmazana', chyba, zasobnik);
+    }
+  }
+
+  /// Neuložené video leží v dočasné složce - smaže se i odtud.
+  Future<void> _smazVideo(
+    String klic,
+    NatoceneVideo video, {
+    required bool ulozene,
+  }) async {
+    try {
+      if (ulozene) return await ref.read(ulozisteFotekProvider).smaz(klic);
+      final soubor = File(video.cesta);
+      if (await soubor.exists()) await soubor.delete();
     } catch (chyba, zasobnik) {
       _zapisChybuUloziste('fotka_nesmazana', chyba, zasobnik);
     }
@@ -604,26 +729,50 @@ class NahravaniFotek extends FamilyNotifier<List<NahravanaFotka>, String> {
       _odeber(fotka.klic);
       return const NahraniHotovo();
     }
+    var video = fotka.video;
+    if (video != null && video.prevest) {
+      video = await _preved(fotka.klic, video);
+      if (_vyrizene.contains(fotka.klic) || !_patriPrihlasenemu(fotka)) {
+        return const NahraniOdpadlo();
+      }
+      if (video == null) {
+        return const NahraniSelhalo(
+          'Video se nepodařilo převést do formátu, který přehraje počítač.',
+        );
+      }
+    }
+    final zdroj = ref.read(fotkyDataSourceProvider);
+    // Pobočka se bere v okamžiku nahrání - i „Zkusit znovu" po opravě volby
+    // v nastavení tak jde už do správné složky.
+    final pobocka = ref.read(nastaveniProvider).slozkaFotek;
     try {
-      await ref
-          .read(fotkyDataSourceProvider)
-          .nahrajFotku(
-            _orderId,
-            fotka.kategorie,
-            fotka.jpeg,
-            // Pobočka se bere v okamžiku nahrání - i „Zkusit znovu" po
-            // opravě volby v nastavení tak jde už do správné složky.
-            pobocka: ref.read(nastaveniProvider).slozkaFotek,
-            klic: fotka.klic,
-            onPrubeh: onPrubeh,
-            preruseni: preruseni,
-          );
+      await (video == null
+          ? zdroj.nahrajFotku(
+              _orderId,
+              fotka.kategorie,
+              fotka.jpeg!,
+              pobocka: pobocka,
+              klic: fotka.klic,
+              onPrubeh: onPrubeh,
+              preruseni: preruseni,
+            )
+          : zdroj.nahrajVideo(
+              _orderId,
+              fotka.kategorie,
+              video.cesta,
+              pobocka: pobocka,
+              klic: fotka.klic,
+              onPrubeh: onPrubeh,
+              preruseni: preruseni,
+            ));
     } on NahravaniPreruseno {
       return const NahraniZastaveno();
+    } on FileSystemException {
+      return const NahraniSelhalo('Video se v zařízení nepodařilo přečíst.');
     } catch (chyba, zasobnik) {
       final zprava = chyba is ServiceOrderException
           ? chyba.message
-          : 'Fotku se nepodařilo nahrát.';
+          : '${fotka.jeVideo ? 'Video' : 'Fotku'} se nepodařilo nahrát.';
       if (_zapsane.add('${fotka.klic} $zprava')) {
         ref
             .read(logUdalostiProvider)

@@ -13,7 +13,7 @@ class NahravaniPreruseno implements Exception {
 /// Zdroj fotodokumentace. Plní ho tentýž zdroj jako zakázky - fotky vrací
 /// a přijímá stejná služba na RENDCAPPu.
 abstract interface class FotkyDataSource {
-  /// `GET /orders/{id}/photos` - fotky zakázky, nejnovější první.
+  /// `GET /orders/{id}/photos` - fotky a videa zakázky, nejnovější první.
   Future<List<Fotka>> fotkyZakazky(String orderId);
 
   /// `POST /orders/{id}/photos?category=...&branch=...` - JPEG tělo.
@@ -34,6 +34,22 @@ abstract interface class FotkyDataSource {
     void Function(int odeslano)? onPrubeh,
     Future<void>? preruseni,
   });
+
+  /// Totéž pro video ve formátu MP4. Posílá se rovnou ze souboru na
+  /// [cesta], do paměti se celé nenačte.
+  Future<Fotka> nahrajVideo(
+    String orderId,
+    KategorieFotky kategorie,
+    String cesta, {
+    String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
+  });
+
+  /// `GET /photos/{id}/link` - adresa, ze které přehrávač video čte po
+  /// částech. Platí jen chvíli, před každým přehráním se bere nová.
+  Future<Uri> odkazNaVideo(String id);
 
   /// `GET /photos/branches` - složky poboček ve Foto-doc.
   Future<List<String>> slozkyPobocek();

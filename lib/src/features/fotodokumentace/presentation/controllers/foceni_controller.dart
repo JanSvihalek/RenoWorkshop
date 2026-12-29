@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/log_udalosti_provider.dart';
+import '../../data/popis_mp4.dart';
 import '../../domain/entities/fotka.dart';
 import 'fotky_providers.dart';
 
@@ -24,26 +25,20 @@ enum StavSnimku { ceka, nahravaSe, naServeru, nenahrano }
 @immutable
 class SnimekDavky {
   const SnimekDavky({
-    required this.klic,
-    required this.jpeg,
-    required this.velikost,
+    required this.snimek,
     this.stav = StavSnimku.ceka,
     this.chyba,
   });
 
-  final String klic;
-  final Uint8List jpeg;
-  final int velikost;
+  final NahravanaFotka snimek;
   final StavSnimku stav;
   final NahraniSelhalo? chyba;
 
-  SnimekDavky ve(StavSnimku stav, [NahraniSelhalo? chyba]) => SnimekDavky(
-    klic: klic,
-    jpeg: jpeg,
-    velikost: velikost,
-    stav: stav,
-    chyba: chyba,
-  );
+  String get klic => snimek.klic;
+  int get velikost => snimek.velikost;
+
+  SnimekDavky ve(StavSnimku stav, [NahraniSelhalo? chyba]) =>
+      SnimekDavky(snimek: snimek, stav: stav, chyba: chyba);
 }
 
 @immutable
@@ -67,8 +62,11 @@ class StavFoceni {
   /// Zastavení čeká, až se dokončí nebo utne rozdělaný snímek.
   final bool zastavuje;
 
-  /// Klíč smazaného snímku, který ještě jde vrátit.
-  final String? smazana;
+  /// Smazaný snímek, který ještě jde vrátit.
+  final NahravanaFotka? smazana;
+
+  /// „5 fotek a 1 video".
+  String get popisDavky => davka.map((s) => s.snimek).popisPoctu;
 
   int get naServeru =>
       davka.where((s) => s.stav == StavSnimku.naServeru).length;
@@ -96,7 +94,7 @@ class StavFoceni {
     List<SnimekDavky>? davka,
     int? odeslano,
     bool? zastavuje,
-    String? Function()? smazana,
+    NahravanaFotka? Function()? smazana,
   }) => StavFoceni(
     faze: faze ?? this.faze,
     davka: davka ?? this.davka,
@@ -170,16 +168,27 @@ class FoceniController
 
   void vyfoceno(Uint8List data) => _fronta.vyfot(arg.$2, data);
 
+  /// Přidá natočené video. `false`, když soubor není celé video - zařízení
+  /// ho nedopsalo, třeba když došlo místo.
+  Future<bool> natoceno(String cesta) async {
+    final video = await prectiVideo(cesta);
+    if (video == null || _zruseno) return false;
+    _fronta.natoc(arg.$2, video);
+    return true;
+  }
+
   /// Snímek hned zmizí, ale ze zařízení až po [dobaVraceni].
   void smaz(String klic) {
     _dokonciSmazani();
+    final snimek = _nepotvrzene.where((f) => f.klic == klic).firstOrNull;
+    if (snimek == null) return;
     _fronta.oznacSmazanou(klic, true);
-    state = state.zmen(smazana: () => klic);
+    state = state.zmen(smazana: () => snimek);
     _vraceni = Timer(dobaVraceni, _dokonciSmazani);
   }
 
   void vrat() {
-    final klic = state.smazana;
+    final klic = state.smazana?.klic;
     if (klic == null) return;
     _vraceni?.cancel();
     _fronta.oznacSmazanou(klic, false);
@@ -188,7 +197,7 @@ class FoceniController
 
   void _dokonciSmazani() {
     _vraceni?.cancel();
-    final klic = state.smazana;
+    final klic = state.smazana?.klic;
     if (klic == null) return;
     state = state.zmen(smazana: () => null);
     unawaited(_fronta.zahod(klic));
@@ -211,10 +220,7 @@ class FoceniController
     ref
         .read(logUdalostiProvider)
         .udalost('fotky_potvrzeny', detail: '${arg.$2.klic}, ${snimky.length}');
-    await _spust([
-      for (final f in snimky)
-        SnimekDavky(klic: f.klic, jpeg: f.jpeg, velikost: f.velikost),
-    ]);
+    await _spust([for (final f in snimky) SnimekDavky(snimek: f)]);
   }
 
   /// Po výpadku pošle, co na serveru chybí.
@@ -364,7 +370,7 @@ class FoceniController
     }
   }
 
-  /// Fotky se mezitím zmenšily - ať procenta sedí na to, co se posílá.
+  /// Fotky se mezitím zmenšily a videa převedla - ať procenta sedí na to, co se posílá.
   void _srovnejVelikosti() {
     final fotky = {
       for (final f in ref.read(nahravaniFotekProvider(arg.$1))) f.klic: f,
@@ -373,12 +379,7 @@ class FoceniController
       davka: [
         for (final s in state.davka)
           if (fotky[s.klic] case final f?)
-            SnimekDavky(
-              klic: s.klic,
-              jpeg: f.jpeg,
-              velikost: f.velikost,
-              stav: s.stav,
-            )
+            SnimekDavky(snimek: f, stav: s.stav)
           else
             s,
       ],

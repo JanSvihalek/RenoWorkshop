@@ -53,6 +53,20 @@ String pocetFotek(int pocet) => switch (pocet) {
   _ => '$pocet fotek',
 };
 
+/// „1 video", „3 videa", „5 videí".
+String pocetVidei(int pocet) => switch (pocet) {
+  1 => '1 video',
+  >= 2 && <= 4 => '$pocet videa',
+  _ => '$pocet videí',
+};
+
+/// „5 fotek a 1 video", „2 videa", „3 fotky". Na webu `pocetFotekAVidei`
+/// v zakazky/video.tsx.
+String pocetFotekAVidei(int fotek, int videi) => [
+  if (fotek > 0 || videi == 0) pocetFotek(fotek),
+  if (videi > 0) pocetVidei(videi),
+].join(' a ');
+
 /// Kolik místa snímky zaberou: „asi 15 MB". Schválně zhruba - před
 /// zmenšením fotky se přesná velikost neví.
 String pribliznaVelikost(int bajtu) {
@@ -62,7 +76,7 @@ String pribliznaVelikost(int bajtu) {
   return 'asi ${desetiny ~/ 10},${desetiny % 10} MB'.replaceFirst(',0 ', ' ');
 }
 
-/// Fotka nahraná k zakázce.
+/// Fotka nebo video nahrané k zakázce.
 @immutable
 class Fotka {
   const Fotka({
@@ -70,12 +84,20 @@ class Fotka {
     required this.kategorie,
     required this.nahranoAt,
     this.nahralKdo,
+    this.jeVideo = false,
+    this.delka,
   });
 
   final String id;
   final KategorieFotky kategorie;
   final DateTime nahranoAt;
   final String? nahralKdo;
+
+  /// Video nemá náhled a přehrává se odkazem, ne stažením.
+  final bool jeVideo;
+
+  /// Délka videa; `null`, když ji služba nezjistila.
+  final Duration? delka;
 
   /// Z odpovědi API. Neznámá kategorie (novější server) spadne do Ostatní,
   /// ať fotka nezmizí.
@@ -88,6 +110,11 @@ class Fotka {
         DateTime.tryParse(json['uploadedAt'] as String? ?? '') ??
         DateTime.now(),
     nahralKdo: json['uploadedBy'] as String?,
+    jeVideo: json['type'] == 'video',
+    delka: switch (json['duration']) {
+      final num vterin => Duration(seconds: vterin.round()),
+      _ => null,
+    },
   );
 
   @override
@@ -96,4 +123,12 @@ class Fotka {
 
   @override
   int get hashCode => id.hashCode;
+}
+
+extension PocetNahranych on Iterable<Fotka> {
+  /// „5 fotek a 1 video".
+  String get popisPoctu {
+    final videi = where((f) => f.jeVideo).length;
+    return pocetFotekAVidei(length - videi, videi);
+  }
 }

@@ -18,13 +18,17 @@ import 'package:renoworkshop/src/features/fotodokumentace/presentation/screens/f
 import 'package:renoworkshop/src/features/orders/presentation/screens/order_detail_screen.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/orders_list_screen.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/ziskani_fotek.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/presentation/widgets/dlazdice_videa.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/widgets/prohlizeni_fotek.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
 import 'package:renoworkshop/src/features/settings/presentation/screens/settings_screen.dart';
 
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
 import '../helpers/fake_service_order_data_source.dart';
+import '../helpers/falesny_prehravac.dart';
 import '../helpers/zalozky.dart';
 
 /// Galerie a fotoaparát bez zařízení: vrátí připravené JPEGy.
@@ -342,6 +346,39 @@ void main() {
     expect(zdroj.fotky['ZK-26-0001'], hasLength(4));
     expect(find.byType(ProhlizeniFotek), findsOneWidget);
     expect(find.text('1 / 2'), findsOneWidget);
+  });
+
+  testWidgets('video je mezi fotkami, jde přehrát a smazat', (tester) async {
+    final prehravac = FalesnyPrehravac();
+    VideoPlayerPlatform.instance = prehravac;
+    await naZakazky(tester);
+    await zdroj.nahrajFotku(
+      'ZK-26-0001',
+      KategorieFotky.exterier,
+      _FalesneZiskani.jpeg(),
+    );
+    await zdroj.nahrajVideo('ZK-26-0001', KategorieFotky.exterier, 'v.mp4');
+    await napis(tester, '2BK 9485');
+    await tester.tap(find.byType(OrderCard));
+    await tester.pumpAndSettle();
+    final karta = await naKartuFotek(tester);
+    expect(find.textContaining('1 fotka a 1 video'), findsOneWidget);
+    await klepni(tester, karta);
+    expect(find.text('1 fotka a 1 video'), findsOneWidget);
+    expect(prehravac.adresy, isEmpty);
+
+    await tester.tap(find.byType(DlazdiceVidea).last);
+    await tester.pumpAndSettle();
+    expect(prehravac.adresy, ['https://sluzba.test/api/videos/podpis']);
+    expect(find.text('0:00 / 0:18'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Smazat video'));
+    await tester.pumpAndSettle();
+    expect(find.text('Smazat video?'), findsOneWidget);
+    await tester.tap(find.text('Smazat').last);
+    await tester.pumpAndSettle();
+    expect(zdroj.fotky['ZK-26-0001']!.single.jeVideo, isFalse);
+    expect(find.byTooltip('Smazat fotku'), findsOneWidget);
   });
 
   testWidgets('karta v detailu hlásí fotky, které se nenahrály', (

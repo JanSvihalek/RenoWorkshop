@@ -381,10 +381,59 @@ class FakeServiceOrderDataSource
     String? klic,
     void Function(int odeslano)? onPrubeh,
     Future<void>? preruseni,
+  }) => _nahraj(
+    orderId,
+    kategorie,
+    jpeg: jpeg,
+    velikost: jpeg.length,
+    pobocka: pobocka,
+    klic: klic,
+    onPrubeh: onPrubeh,
+    preruseni: preruseni,
+  );
+
+  /// Cesty nahraných videí a odkaz, který vrátí [odkazNaVideo].
+  final List<String> nahranaVidea = [];
+  Uri odkazVidea = Uri.parse('https://sluzba.test/api/videos/podpis');
+
+  @override
+  Future<Uri> odkazNaVideo(String id) async => odkazVidea;
+
+  @override
+  Future<Fotka> nahrajVideo(
+    String orderId,
+    KategorieFotky kategorie,
+    String cesta, {
+    String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
+  }) {
+    nahranaVidea.add(cesta);
+    return _nahraj(
+      orderId,
+      kategorie,
+      velikost: 1000,
+      pobocka: pobocka,
+      klic: klic,
+      onPrubeh: onPrubeh,
+      preruseni: preruseni,
+    );
+  }
+
+  Future<Fotka> _nahraj(
+    String orderId,
+    KategorieFotky kategorie, {
+    Uint8List? jpeg,
+    required int velikost,
+    String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
   }) async {
     posledniPobocka = pobocka;
     pokusyNahrani++;
-    onPrubeh?.call(jpeg.length ~/ 2);
+    onPrubeh?.call(velikost ~/ 2);
     if (branaNahravani case final brana?) {
       await Future.any([brana(), ?preruseni]);
       if (await _uzHotovo(preruseni)) throw const NahravaniPreruseno();
@@ -397,20 +446,22 @@ class FakeServiceOrderDataSource
         docasna: true,
       );
     }
-    onPrubeh?.call(jpeg.length);
+    onPrubeh?.call(velikost);
     final seznam = fotky.putIfAbsent(orderId, () => []);
     // Jako služba: tutéž fotku podruhé neuloží.
     final drivejsi = seznam.where((f) => f.id == _podleKlice[klic]).firstOrNull;
     if (drivejsi != null) return drivejsi;
     final fotka = Fotka(
-      id: 'fotka-${bajtyFotek.length + 1}',
+      id: 'fotka-${bajtyFotek.length + nahranaVidea.length + 1}',
       kategorie: kategorie,
       // Teď, ne pevné datum - fotka místa musí vyjít novější než
       // zápis místa u zakázky.
       nahranoAt: DateTime.now(),
       nahralKdo: 'Jan Dvořák',
+      jeVideo: jpeg == null,
+      delka: jpeg == null ? const Duration(seconds: 18) : null,
     );
-    bajtyFotek[fotka.id] = jpeg;
+    if (jpeg != null) bajtyFotek[fotka.id] = jpeg;
     seznam.insert(0, fotka);
     if (klic != null) _podleKlice[klic] = fotka.id;
     if (ztratiOdpoved) {

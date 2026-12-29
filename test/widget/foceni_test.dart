@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,18 +10,24 @@ import 'package:image/image.dart' as img;
 import 'package:renoworkshop/src/core/platform/kanal_zarizeni.dart';
 import 'package:renoworkshop/src/core/theme/app_theme.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/natocene_video.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/foceni_controller.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/fotky_providers.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/screens/seriove_foceni_screen.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/widgets/foceni_snimky.dart';
+import 'package:renoworkshop/src/features/orders/domain/entities/moje_prava.dart';
 import 'package:renoworkshop/src/features/orders/domain/repositories/service_order_repository.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
 
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
 import '../helpers/fake_service_order_data_source.dart';
 import '../helpers/falesna_kamera.dart';
+import '../helpers/falesny_prehravac.dart';
+import '../helpers/mp4.dart';
 
 class _Kanal extends KanalZarizeni {
   final List<bool> nezhasina = [];
@@ -47,6 +53,7 @@ void main() {
   late FakeServiceOrderDataSource zdroj;
   late ProviderContainer k;
   late _Kanal kanal;
+  late FalesnyPrehravac prehravac;
   final jpeg = Uint8List.fromList(
     img.encodeJpg(img.Image(width: 8, height: 8)),
   );
@@ -55,6 +62,7 @@ void main() {
     puvodni = CameraPlatform.instance;
     kamera = FalesnaKamera()..maBlesk = true;
     CameraPlatform.instance = kamera;
+    VideoPlayerPlatform.instance = prehravac = FalesnyPrehravac();
   });
   tearDown(() {
     CameraPlatform.instance = puvodni;
@@ -73,6 +81,9 @@ void main() {
     double pismo = 1,
     bool tmavy = false,
     Nastaveni nastaveni = const Nastaveni(),
+    int videi = 0,
+    KategorieFotky kategorie = KategorieFotky.exterier,
+    bool umiVidea = true,
   }) async {
     tester.view
       ..physicalSize = velikost
@@ -84,7 +95,7 @@ void main() {
     kanal = _Kanal();
     zdroj = FakeServiceOrderDataSource([
       buildOrderDto(id: 'ZK-1', licensePlate: '8B4 2197'),
-    ]);
+    ])..prava = MojePrava(role: 'admin', poradace: const {}, videa: umiVidea);
     k = ProviderContainer(
       overrides: [
         serviceOrderDataSourceProvider.overrideWithValue(zdroj),
@@ -106,9 +117,9 @@ void main() {
               body: TextButton(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const SerioveFoceniScreen(
+                    builder: (_) => SerioveFoceniScreen(
                       orderId: 'ZK-1',
-                      kategorie: KategorieFotky.exterier,
+                      kategorie: kategorie,
                     ),
                   ),
                 ),
@@ -124,8 +135,34 @@ void main() {
     for (var i = 0; i < snimku; i++) {
       ovladani().vyfoceno(jpeg);
     }
+    for (var i = 0; i < videi; i++) {
+      k
+          .read(nahravaniFotekProvider('ZK-1').notifier)
+          .natoc(
+            kategorie,
+            const NatoceneVideo(
+              cesta: '/neni/video.mp4',
+              delka: Duration(seconds: 18),
+              velikost: 12 * 1024 * 1024,
+            ),
+          );
+    }
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  }
+
+  /// Soubor videa se čte a maže doopravdy - to běží jen v runAsync.
+  /// Čeká se na výsledek, ne na čas: na vytíženém počítači trvá déle.
+  Future<void> dopis(WidgetTester tester, [Finder? naCo]) async {
+    bool hotovo() =>
+        tl('foceni-cas').evaluate().isEmpty &&
+        (naCo == null || naCo.evaluate().isNotEmpty);
+    for (var i = 0; i < 1000 && (i < 5 || !hotovo()); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+    }
   }
 
   Future<void> klepni(WidgetTester tester, Finder co) async {
@@ -240,7 +277,7 @@ void main() {
       await klepni(tester, tl('foceni-hotovo'));
       await klepni(tester, find.byType(DlazdiceSnimku).at(1));
       expect(find.text('Fotka 2 z 3'), findsOneWidget);
-      await klepni(tester, find.byTooltip('Další fotka'));
+      await klepni(tester, find.byTooltip('Další'));
       expect(find.text('Fotka 3 z 3'), findsOneWidget);
       final posledni = snimky().last.klic;
       await klepni(tester, tl('snimek-smazat'));
@@ -434,6 +471,239 @@ void main() {
     });
   });
 
+  group('video', () {
+    /// Přepne na video a spustí natáčení.
+    Future<void> nataceni(WidgetTester tester) async {
+      await klepni(tester, tl('foceni-rezim-video'));
+      kamera.video = mp4(delka: const Duration(seconds: 12));
+      await klepni(tester, tl('foceni-spoust'));
+      expect(kamera.nataci, isTrue);
+    }
+
+    testWidgets('natočí se, přidá mezi snímky a nahraje', (tester) async {
+      await otevri(tester, snimku: 5);
+      expect(kamera.nastaveni!.resolutionPreset, ResolutionPreset.max);
+      await nataceni(tester);
+      expect(kamera.nastaveni!.resolutionPreset, ResolutionPreset.high);
+      expect(kamera.nastaveni!.enableAudio, isFalse);
+      expect(kamera.nastaveni!.videoBitrate, datovyTokVidea);
+      expect(kanal.nezhasina.last, isTrue);
+
+      expect(find.text('0:00 / 2:00'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 12));
+      expect(find.text('0:12 / 2:00'), findsOneWidget);
+      expect(find.text('Obejděte vůz pomalu dokola'), findsOneWidget);
+      for (final skryte in [
+        'foceni-zpet',
+        'foceni-nahled',
+        'foceni-hotovo',
+        'foceni-rezim-foto',
+      ]) {
+        expect(tl(skryte), findsNothing, reason: skryte);
+      }
+
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
+      expect(kamera.nataci, isFalse);
+      expect(kanal.nezhasina.last, isFalse);
+      expect(snimky().last.video!.delka, const Duration(seconds: 12));
+      expect(tl('foceni-cas'), findsNothing);
+      expect(zdroj.pokusyNahrani, 0);
+
+      await klepni(tester, tl('foceni-hotovo'));
+      expect(
+        find.textContaining('Exteriér · 5 fotek a 1 video · asi'),
+        findsOneWidget,
+      );
+      expect(find.text('0:12'), findsOneWidget);
+      await klepni(tester, tl('foceni-zahodit-vse'));
+      expect(
+        find.text('Smaže se 5 fotek a 1 video. Obnovit to nepůjde.'),
+        findsOneWidget,
+      );
+      await klepni(tester, find.text('Ponechat'));
+      await klepni(tester, tl('foceni-nahrat'));
+      await dopis(tester, find.text('Vše je na serveru'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vše je na serveru'), findsOneWidget);
+      expect(find.textContaining('5 fotek a 1 video · Exteriér'), findsOne);
+      expect(zdroj.nahranaVidea, hasLength(1));
+    });
+
+    testWidgets('po dvou minutách se ukončí samo a zůstane', (tester) async {
+      await otevri(tester);
+      await nataceni(tester);
+      await tester.pump(nejdelsiVideo - const Duration(seconds: 1));
+      expect(find.text('1:59 / 2:00'), findsOneWidget);
+      expect(kamera.nataci, isTrue);
+      await tester.pump(const Duration(seconds: 1));
+      await dopis(tester);
+      expect(kamera.nataci, isFalse);
+      expect(snimky().single.jeVideo, isTrue);
+      expect(tl('foceni-cas'), findsNothing);
+    });
+
+    testWidgets('odchod z aplikace video ukončí a nechá', (tester) async {
+      Future<void> odejdi(List<AppLifecycleState> stavy) async {
+        for (final s in stavy) {
+          tester.binding.handleAppLifecycleStateChanged(s);
+        }
+        await dopis(tester);
+      }
+
+      await otevri(tester);
+      await nataceni(tester);
+      // Android: stažená lišta s upozorněními natáčení nepřeruší.
+      await odejdi([AppLifecycleState.inactive]);
+      expect(kamera.nataci, isTrue);
+      await odejdi([AppLifecycleState.hidden]);
+      expect(kamera.nataci, isFalse);
+      expect(snimky(), hasLength(1));
+      await odejdi([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+
+      // iPhone se musí ukončit hned, na pozadí už soubor nedopíše.
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await klepni(tester, tl('foceni-spoust'));
+      expect(kamera.nataci, isTrue);
+      await odejdi([AppLifecycleState.inactive]);
+      expect(kamera.nataci, isFalse);
+      expect(snimky(), hasLength(2));
+      await odejdi([AppLifecycleState.resumed]);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('systémové zpět natáčení jen ukončí', (tester) async {
+      await otevri(tester);
+      await nataceni(tester);
+      await tester.binding.handlePopRoute();
+      await dopis(tester);
+      expect(kamera.nataci, isFalse);
+      expect(snimky(), hasLength(1));
+      expect(obrazovka(), findsOneWidget);
+    });
+
+    testWidgets('když se video nepovede uložit, řekne to a jede dál', (
+      tester,
+    ) async {
+      await otevri(tester);
+      await nataceni(tester);
+      kamera.video = null;
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Video se nepodařilo uložit.'),
+        findsOneWidget,
+      );
+      expect(snimky(), isEmpty);
+      expect(find.byType(CameraPreview), findsOneWidget);
+
+      kamera.video = mp4(popis: false);
+      await klepni(tester, tl('foceni-spoust'));
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
+      expect(snimky(), isEmpty);
+      expect(tl('foceni-spoust'), findsOneWidget);
+    });
+
+    testWidgets('světlo svítí jen při natáčení', (tester) async {
+      await otevri(tester);
+      await klepni(tester, tl('foceni-blesk'));
+      expect(kamera.blesk, FlashMode.auto);
+      await klepni(tester, tl('foceni-rezim-video'));
+      // Automaticky video nezná.
+      expect(find.byTooltip('Blesk vypnutý'), findsOneWidget);
+      await klepni(tester, tl('foceni-blesk'));
+      expect(find.byTooltip('Blesk zapnutý'), findsOneWidget);
+      expect(kamera.blesk, FlashMode.off);
+
+      kamera.video = mp4();
+      await klepni(tester, tl('foceni-spoust'));
+      expect(kamera.blesk, FlashMode.torch);
+      await klepni(tester, tl('foceni-blesk'));
+      expect(kamera.blesk, FlashMode.off);
+      await klepni(tester, tl('foceni-blesk'));
+      expect(kamera.blesk, FlashMode.torch);
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
+      expect(kamera.blesk, FlashMode.off);
+
+      await klepni(tester, tl('foceni-rezim-foto'));
+      expect(kamera.blesk, FlashMode.always);
+    });
+
+    testWidgets('nápověda je jen u exteriéru', (tester) async {
+      await otevri(tester, kategorie: KategorieFotky.kola);
+      await nataceni(tester);
+      expect(find.textContaining('Obejděte vůz'), findsNothing);
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
+    });
+
+    testWidgets('bez podpory ve službě se nenabízí', (tester) async {
+      await otevri(tester, umiVidea: false);
+      expect(tl('foceni-rezim-video'), findsNothing);
+      expect(tl('foceni-spoust'), findsOneWidget);
+    });
+
+    testWidgets('při kontrole jde přehrát, smazat a vrátit', (tester) async {
+      await otevri(tester, snimku: 1, videi: 1);
+      await klepni(tester, tl('foceni-hotovo'));
+      await klepni(tester, find.byType(DlazdiceSnimku).first);
+      expect(prehravac.adresy, isEmpty);
+      await klepni(tester, find.byTooltip('Další'));
+      expect(find.text('Video 2 z 2'), findsOneWidget);
+      expect(prehravac.adresy.single, contains('video.mp4'));
+      expect(prehravac.udalosti, contains('hraje 1'));
+      await klepni(tester, find.byTooltip('Předchozí'));
+      expect(prehravac.udalosti.last, isNot('hraje 1'));
+      await klepni(tester, find.byTooltip('Další'));
+      await klepni(tester, tl('snimek-smazat'));
+      expect(find.text('Video smazáno'), findsOneWidget);
+      await klepni(tester, tl('foceni-vratit'));
+      expect(snimky(), hasLength(2));
+    });
+
+    testWidgets('když video nejde přehrát, jde to zkusit znovu', (
+      tester,
+    ) async {
+      await otevri(tester, videi: 1);
+      prehravac.selze = true;
+      await klepni(tester, tl('foceni-hotovo'));
+      await klepni(tester, find.byType(DlazdiceSnimku));
+      expect(find.text('Video se nepodařilo přehrát.'), findsOneWidget);
+      prehravac.selze = false;
+      await klepni(tester, find.text('Zkusit znovu'));
+      expect(find.text('0:00 / 0:18'), findsOneWidget);
+    });
+
+    testWidgets('tablet: při natáčení je panel jen ke čtení', (tester) async {
+      await otevri(tester, velikost: _tablet, snimku: 2);
+      final spoust = tester.getCenter(tl('foceni-spoust'));
+      expect(spoust.dy, closeTo(_tablet.height / 2, 40));
+      final foto = tester.getCenter(tl('foceni-rezim-foto'));
+      final video = tester.getCenter(tl('foceni-rezim-video'));
+      expect(foto.dy, greaterThan(spoust.dy));
+      expect(video.dy, greaterThan(foto.dy));
+      expect(video.dx, foto.dx);
+
+      await nataceni(tester);
+      expect(tester.getCenter(tl('foceni-spoust')), spoust);
+      expect(find.text('0:00 / 2:00'), findsOneWidget);
+      for (final skryte in ['foceni-zpet', 'foceni-nahrat']) {
+        expect(tl(skryte), findsNothing, reason: skryte);
+      }
+      await tester.tap(find.byType(DlazdiceSnimku).first);
+      await tester.pump();
+      expect(find.text('Fotka 1 z 2'), findsNothing);
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('2 fotky a 1 video'), findsOneWidget);
+      expect(tl('foceni-nahrat'), findsOneWidget);
+    });
+  });
+
   group('tablet na šířku', () {
     testWidgets('snímky jsou hned v panelu a nahrává se z něj', (tester) async {
       await otevri(tester, velikost: _tablet);
@@ -534,7 +804,8 @@ void main() {
         await otevri(
           tester,
           velikost: velikost,
-          snimku: 4,
+          snimku: 3,
+          videi: 1,
           pismo: pismo,
           tmavy: pismo == 2,
         );
@@ -552,7 +823,24 @@ void main() {
           }
         }
 
-        velikosti(['foceni-zpet', 'foceni-blesk', 'foceni-spoust']);
+        velikosti([
+          'foceni-zpet',
+          'foceni-blesk',
+          'foceni-spoust',
+          'foceni-rezim-foto',
+          'foceni-rezim-video',
+        ]);
+        await klepni(tester, tl('foceni-rezim-video'));
+        kamera.video = mp4(popis: false);
+        await klepni(tester, tl('foceni-spoust'));
+        velikosti(['foceni-spoust', 'foceni-blesk']);
+        expect(find.text('Obejděte vůz pomalu dokola'), findsOneWidget);
+        await tester.tap(tl('foceni-spoust'));
+        await dopis(tester);
+        // Hláška, že se video neuložilo, zase zmizí.
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
         await klepni(tester, tl('foceni-zpet'));
         velikosti([]);
         await klepni(tester, find.text('Zpět k focení'));
@@ -561,9 +849,14 @@ void main() {
           await klepni(tester, tl('foceni-hotovo'));
         }
         velikosti(['foceni-zpet', 'foceni-nahrat', 'foceni-zahodit-vse']);
-        await klepni(tester, find.byType(DlazdiceSnimku).first);
-        velikosti(['snimek-zpet', 'snimek-smazat']);
-        await klepni(tester, tl('snimek-zpet'));
+        for (final dlazdice in [
+          find.byType(DlazdiceSnimku).first,
+          find.byType(DlazdiceSnimku).last,
+        ]) {
+          await klepni(tester, dlazdice);
+          velikosti(['snimek-zpet', 'snimek-smazat']);
+          await klepni(tester, tl('snimek-zpet'));
+        }
 
         final brana = Completer<void>();
         zdroj
@@ -579,6 +872,8 @@ void main() {
         velikosti(['foceni-nahrat-zbytek', 'foceni-pozdeji']);
         zdroj.nahravaniSelze = false;
         await klepni(tester, tl('foceni-nahrat-zbytek'));
+        await dopis(tester, tl('foceni-navrat'));
+        await tester.pumpAndSettle();
         velikosti(['foceni-navrat', 'foceni-zpet']);
       });
     }

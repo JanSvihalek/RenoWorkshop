@@ -268,6 +268,106 @@ void main() {
       expect(prubeh, [32 * 1024, 64 * 1024, 70 * 1024]);
     });
 
+    test('video jde ze souboru po kouscích a hlásí postup', () async {
+      final slozka = await Directory.systemTemp.createTemp('rest_video');
+      addTearDown(() => slozka.delete(recursive: true));
+      final data = Uint8List.fromList(
+        List.generate(200 * 1024, (i) => i % 251),
+      );
+      final soubor = File('${slozka.path}/v.mp4');
+      await soubor.writeAsBytes(data);
+
+      late HttpHeaders hlavicky;
+      late Uri adresa;
+      final prijato = BytesBuilder();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        hlavicky = request.headers;
+        adresa = request.uri;
+        await request.forEach(prijato.add);
+        request.response
+          ..statusCode = 201
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode({
+              'id': 'v1',
+              'category': 'exterier',
+              'type': 'video',
+              'duration': 45,
+            }),
+          );
+        await request.response.close();
+      });
+      final prubeh = <int>[];
+      final video =
+          await RestServiceOrderDataSource(
+            baseUrl: Uri.parse('http://127.0.0.1:${server.port}/api/'),
+            tokenProvider: () async => 'token',
+          ).nahrajVideo(
+            'ZK-1',
+            KategorieFotky.exterier,
+            soubor.path,
+            klic: '1767012345678901-0a1b2c3d4e5f',
+            pobocka: 'Brno',
+            onPrubeh: prubeh.add,
+          );
+
+      expect(adresa.path, '/api/orders/ZK-1/photos');
+      expect(adresa.queryParameters, {
+        'category': 'exterier',
+        'branch': 'Brno',
+        'id': '1767012345678901-0a1b2c3d4e5f',
+      });
+      expect(hlavicky.contentType!.mimeType, 'video/mp4');
+      expect(hlavicky.contentLength, data.length);
+      expect(prijato.toBytes(), data);
+      expect(prubeh.length, greaterThan(1));
+      expect(prubeh.last, data.length);
+      expect(video.jeVideo, isTrue);
+      expect(video.delka, const Duration(seconds: 45));
+    });
+
+    test('o videa si řekne a odkaz na přehrání je celá adresa', () async {
+      final cesty = <Uri>[];
+      final client = MockClient((request) async {
+        cesty.add(request.url);
+        return http.Response(
+          request.url.path.endsWith('/link')
+              ? jsonEncode({'url': 'videos/v1.123.podpis'})
+              : jsonEncode([
+                  {'id': 'v1', 'category': 'kola', 'type': 'video'},
+                  {'id': 'f1', 'category': 'kola'},
+                ]),
+          200,
+        );
+      });
+      final zdroj = _zdroj(client);
+      final fotky = await zdroj.fotkyZakazky('ZK-1');
+      expect(cesty.single.queryParameters['video'], '1');
+      expect(fotky.map((f) => f.jeVideo), [true, false]);
+      expect(fotky.first.delka, isNull);
+      expect(fotky.popisPoctu, '1 fotka a 1 video');
+
+      final odkaz = await zdroj.odkazNaVideo('v1');
+      expect(cesty.last.path, endsWith('/photos/v1/link'));
+      expect(
+        odkaz.toString(),
+        cesty.last.toString().replaceFirst(
+          'photos/v1/link',
+          'videos/v1.123.podpis',
+        ),
+      );
+    });
+
+    test('natáčení se nabízí, jen když ho služba umí uložit', () async {
+      Future<bool> videa(Map<String, Object?> me) async => (await _zdroj(
+        MockClient((_) async => http.Response(jsonEncode(me), 200)),
+      ).mojePrava()).videa;
+      expect(await videa({'role': 'user', 'videos': true}), isTrue);
+      expect(await videa({'role': 'admin'}), isFalse);
+    });
+
     test('zastavené nahrávání se utne i na skutečné síti', () async {
       final prijato = Completer<void>();
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

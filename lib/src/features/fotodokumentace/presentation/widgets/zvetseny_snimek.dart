@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
+import '../../../../core/widgets/prehravac_videa.dart';
 import '../controllers/fotky_providers.dart';
+import 'foceni_snimky.dart';
 import 'prohlizeni_fotek.dart';
 
-/// Zvětšený snímek při kontrole: listování, zvětšení prsty a smazání.
+/// Zvětšený snímek při kontrole: listování, zvětšení prsty, přehrání videa
+/// a smazání.
 /// Na serveru ještě žádný z nich není.
 ///
 /// Na telefonu přes celou obrazovku, na tabletu jen přes obraz
@@ -106,7 +109,7 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
                       ),
                     Expanded(
                       child: Text(
-                        'Fotka ${index + 1} z ${snimky.length}',
+                        poradiSnimku(snimky[index], index, snimky.length),
                         key: const Key('snimek-poradi'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -158,26 +161,9 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
                   },
                   itemBuilder: (context, i) => Center(
                     key: ValueKey(snimky[i].klic),
-                    child: ZvetseniPrsty(
-                      onZvetseni: (zvetseno) {
-                        if (i == _index && zvetseno != _zvetseno) {
-                          setState(() => _zvetseno = zvetseno);
-                        }
-                      },
-                      child: Image.memory(
-                        snimky[i].jpeg,
-                        semanticLabel: 'Fotka ${i + 1}',
-                        fit: BoxFit.contain,
-                        // Než se fotka připraví, je tu v plném rozlišení -
-                        // na kontrolu ostrosti stačí to, v jakém se nahraje.
-                        cacheWidth: 2000,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, _, _) => const Text(
-                          'Obrázek se nepodařilo přečíst.',
-                          style: TextStyle(color: Colors.white70),
-                        ),
-                      ),
-                    ),
+                    child: snimky[i].jeVideo
+                        ? _video(snimky[i], aktivni: i == index)
+                        : _fotka(snimky[i], i),
                   ),
                 ),
                 if (index > 0)
@@ -185,7 +171,7 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
                     alignment: Alignment.centerLeft,
                     child: SipkaListovani(
                       ikona: Icons.chevron_left_rounded,
-                      popis: 'Předchozí fotka',
+                      popis: 'Předchozí',
                       onTap: () => _jdiNa(index - 1),
                     ),
                   ),
@@ -194,7 +180,7 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
                     alignment: Alignment.centerRight,
                     child: SipkaListovani(
                       ikona: Icons.chevron_right_rounded,
-                      popis: 'Další fotka',
+                      popis: 'Další',
                       onTap: () => _jdiNa(index + 1),
                     ),
                   ),
@@ -205,4 +191,39 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
       ),
     );
   }
+
+  /// Cesta se bere až při otevření - video se po natočení ještě přesouvá.
+  Widget _video(NahravanaFotka snimek, {required bool aktivni}) => SafeArea(
+    top: false,
+    child: PrehravacVidea(
+      aktivni: aktivni,
+      zdroj: () async => Uri.file(
+        widget.snimky
+            .firstWhere((f) => f.klic == snimek.klic, orElse: () => snimek)
+            .video!
+            .cesta,
+      ),
+    ),
+  );
+
+  Widget _fotka(NahravanaFotka snimek, int i) => ZvetseniPrsty(
+    onZvetseni: (zvetseno) {
+      if (i == _index && zvetseno != _zvetseno) {
+        setState(() => _zvetseno = zvetseno);
+      }
+    },
+    child: Image.memory(
+      snimek.jpeg!,
+      semanticLabel: 'Fotka ${i + 1}',
+      fit: BoxFit.contain,
+      // Než se fotka připraví, je tu v plném rozlišení - na kontrolu
+      // ostrosti stačí to, v jakém se nahraje.
+      cacheWidth: 2000,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => const Text(
+        'Obrázek se nepodařilo přečíst.',
+        style: TextStyle(color: Colors.white70),
+      ),
+    ),
+  );
 }

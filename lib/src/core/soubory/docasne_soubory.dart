@@ -32,6 +32,9 @@ Future<void> smazSnimek(String cesta) async {
 
 bool get _telefon => Platform.isAndroid || Platform.isIOS;
 
+/// Video z fotoaparátu má na Androidu jméno `REC….mp4` přímo v dočasné
+/// složce, na iPhonu leží v `camera`.
+///
 /// Naše složky (`dokumenty`), pluginů pro fotoaparát (`camera`), soubory
 /// (`file_picker`) a galerii (složka pojmenovaná UUID).
 final _slozky = RegExp(
@@ -39,7 +42,7 @@ final _slozky = RegExp(
   caseSensitive: false,
 );
 final _soubory = RegExp(
-  r'^(pruvodce\.mp4|.+\.(jpe?g|png|heic))$',
+  r'^(pruvodce\.mp4|rec.+\.mp4|.+\.(jpe?g|png|heic))$',
   caseSensitive: false,
 );
 

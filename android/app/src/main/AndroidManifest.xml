@@ -15,6 +15,12 @@
     <uses-permission
         android:name="android.permission.READ_MEDIA_AUDIO"
         tools:node="remove" />
+    <!-- Plugin fotoaparátu si žádá mikrofon. Videa se natáčejí schválně bez
+         zvuku, ať na nich nejsou hovory z dílny - bez oprávnění ho nahrát
+         ani nejde. -->
+    <uses-permission
+        android:name="android.permission.RECORD_AUDIO"
+        tools:node="remove" />
     <!-- Data aplikace se nezálohují do (soukromého) Google účtu v telefonu;
          od Androidu 12 to řídí data_extraction_rules. -->
     <application

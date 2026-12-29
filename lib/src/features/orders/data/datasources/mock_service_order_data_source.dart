@@ -16,6 +16,7 @@ import '../../domain/entities/kampan_vozidla.dart';
 import '../../domain/entities/obalka_klice.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
@@ -23,6 +24,7 @@ import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import '../../../fotodokumentace/data/fotky_data_source.dart';
 import '../../../fotodokumentace/domain/entities/dokument.dart';
 import '../../../fotodokumentace/domain/entities/fotka.dart';
+import '../../../fotodokumentace/data/popis_mp4.dart';
 import '../../../prijem/data/prijem_data_source.dart';
 import '../../../prijem/domain/entities/prijem.dart';
 import '../../domain/repositories/service_order_repository.dart';
@@ -1362,14 +1364,7 @@ class MockServiceOrderDataSource
     void Function(int odeslano)? onPrubeh,
     Future<void>? preruseni,
   }) async {
-    // Nic se nikam neposílá, jen se ukáže stejný průběh jako naostro.
-    var zastaveno = false;
-    unawaited(preruseni?.then((_) => zastaveno = true));
-    for (final cast in const [0.3, 0.7, 1.0]) {
-      await _simulateLatency();
-      if (zastaveno) throw const NahravaniPreruseno();
-      onPrubeh?.call((jpeg.length * cast).round());
-    }
+    await _jakoNahravani(jpeg.length, onPrubeh, preruseni);
     final fotka = Fotka(
       id: 'mock-${DateTime.now().microsecondsSinceEpoch}',
       kategorie: kategorie,
@@ -1380,6 +1375,55 @@ class MockServiceOrderDataSource
     _fotky.putIfAbsent(orderId, () => []).insert(0, fotka);
     return fotka;
   }
+
+  /// Nic se nikam neposílá, jen se ukáže stejný průběh jako naostro.
+  Future<void> _jakoNahravani(
+    int velikost,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
+  ) async {
+    var zastaveno = false;
+    unawaited(preruseni?.then((_) => zastaveno = true));
+    for (final cast in const [0.3, 0.7, 1.0]) {
+      await _simulateLatency();
+      if (zastaveno) throw const NahravaniPreruseno();
+      onPrubeh?.call((velikost * cast).round());
+    }
+  }
+
+  /// Videa zůstávají v dočasné složce telefonu, uklidí se při dalším
+  /// spuštění aplikace.
+  final Map<String, String> _videa = {};
+
+  @override
+  Future<Fotka> nahrajVideo(
+    String orderId,
+    KategorieFotky kategorie,
+    String cesta, {
+    String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
+  }) async {
+    await _jakoNahravani(await File(cesta).length(), onPrubeh, preruseni);
+    final video = Fotka(
+      id: 'mock-${DateTime.now().microsecondsSinceEpoch}',
+      kategorie: kategorie,
+      nahranoAt: DateTime.now(),
+      nahralKdo: 'Mock',
+      jeVideo: true,
+      delka: (await prectiVideo(cesta))?.delka,
+    );
+    // Appka po „nahrání" svůj soubor smaže.
+    final kopie = cesta.replaceFirst(RegExp(r'\.mp4$'), '-ukazka.mp4');
+    await File(cesta).copy(kopie);
+    _videa[video.id] = kopie;
+    _fotky.putIfAbsent(orderId, () => []).insert(0, video);
+    return video;
+  }
+
+  @override
+  Future<Uri> odkazNaVideo(String id) async => Uri.file(_videa[id]!);
 
   @override
   Future<List<String>> slozkyPobocek() async {
@@ -1403,6 +1447,7 @@ class MockServiceOrderDataSource
   @override
   Future<void> smazFotku(String id) async {
     _bajtyFotek.remove(id);
+    if (_videa.remove(id) case final cesta?) await File(cesta).delete();
     for (final seznam in _fotky.values) {
       seznam.removeWhere((fotka) => fotka.id == id);
     }

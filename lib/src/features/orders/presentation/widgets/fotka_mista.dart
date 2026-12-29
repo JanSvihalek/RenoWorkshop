@@ -13,6 +13,8 @@ import '../../../fotodokumentace/presentation/widgets/prohlizeni_fotek.dart';
 Fotka? fotkaMista(List<Fotka> fotky, DateTime? od) {
   for (final fotka in fotky) {
     if (fotka.kategorie != KategorieFotky.umisteni) continue;
+    // Video náhled nemá.
+    if (fotka.jeVideo) continue;
     if (od != null && fotka.nahranoAt.isBefore(od)) continue;
     return fotka;
   }

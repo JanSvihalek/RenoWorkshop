@@ -9,6 +9,7 @@ import '../../../../core/theme/dimens.dart';
 import '../../../../core/utils/date_formats.dart';
 import '../../../fotodokumentace/domain/entities/fotka.dart';
 import '../../../fotodokumentace/presentation/controllers/fotky_providers.dart';
+import '../../../fotodokumentace/presentation/widgets/dlazdice_videa.dart';
 import '../../../fotodokumentace/presentation/prace_s_dokumenty.dart';
 import '../../../orders/domain/repositories/service_order_repository.dart';
 import '../../../orders/presentation/widgets/detail_cards.dart';
@@ -487,7 +488,15 @@ class _Nahledy extends StatelessWidget {
             children: [
               for (final (i, f) in viditelne.indexed) ...[
                 if (i > 0) const SizedBox(width: mezera),
-                _Nahled(fotka: f, strana: strana),
+                f.jeVideo
+                    ? SizedBox.square(
+                        dimension: strana,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(Radii.input),
+                          child: DlazdiceVidea(delka: f.delka),
+                        ),
+                      )
+                    : _Nahled(fotka: f, strana: strana),
               ],
               if (zbyva > 0) ...[
                 const SizedBox(width: mezera),

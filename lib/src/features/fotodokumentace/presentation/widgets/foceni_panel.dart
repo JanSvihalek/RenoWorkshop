@@ -30,6 +30,8 @@ class PanelFoceni extends StatelessWidget {
   final Widget? vlevo;
   final List<Widget> slivers;
   final Widget? nadTlacitky;
+
+  /// Prázdné = bez lišty dole (natáčí se video).
   final List<Widget> tlacitka;
   final ScrollController? posun;
 
@@ -108,40 +110,41 @@ class PanelFoceni extends StatelessWidget {
             ),
           ),
           ?nadTlacitky,
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: palette.card,
-              border: Border(top: BorderSide(color: palette.hairline2)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Insets.xl,
-                  vertical: Insets.base,
+          if (tlacitka.isNotEmpty)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.card,
+                border: Border(top: BorderSide(color: palette.hairline2)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Insets.xl,
+                    vertical: Insets.base,
+                  ),
+                  child: tlacitkaVRadku
+                      ? Row(
+                          children: [
+                            for (final (i, t) in tlacitka.indexed) ...[
+                              if (i > 0) const SizedBox(width: Insets.sm),
+                              Expanded(child: t),
+                            ],
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (i, t) in tlacitka.indexed) ...[
+                              if (i > 0) const SizedBox(height: Insets.sm),
+                              t,
+                            ],
+                          ],
+                        ),
                 ),
-                child: tlacitkaVRadku
-                    ? Row(
-                        children: [
-                          for (final (i, t) in tlacitka.indexed) ...[
-                            if (i > 0) const SizedBox(width: Insets.sm),
-                            Expanded(child: t),
-                          ],
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (i, t) in tlacitka.indexed) ...[
-                            if (i > 0) const SizedBox(height: Insets.sm),
-                            t,
-                          ],
-                        ],
-                      ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -189,8 +192,8 @@ Widget _davka(StavFoceni stav) => mrizkaPanelu([
   for (final (i, s) in stav.davka.indexed)
     DlazdiceSnimku(
       key: ValueKey('davka-${s.klic}'),
-      jpeg: s.jpeg,
-      popis: 'Fotka ${i + 1} z ${stav.davka.length}',
+      snimek: s.snimek,
+      popis: poradiSnimku(s.snimek, i, stav.davka.length),
       stav: s.stav,
     ),
 ]);
@@ -320,7 +323,7 @@ List<Widget> obsahHotovo(
           ),
           const SizedBox(height: Insets.sm),
           Text(
-            '${pocetFotek(stav.davka.length)} · ${kategorie.kratkyNazev}\n'
+            '${stav.popisDavky} · ${kategorie.kratkyNazev}\n'
             'Zakázka $zakazka',
             textAlign: TextAlign.center,
             style: AppTextStyles.noteText.copyWith(

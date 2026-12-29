@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/entities/fotka.dart';
+import '../domain/entities/natocene_video.dart';
+import 'popis_mp4.dart';
 
-/// Fotka, která ještě není na serveru, uložená v telefonu.
+/// Fotka nebo video, které ještě není na serveru, uložené v telefonu.
 @immutable
 class UlozenaFotka {
   const UlozenaFotka({
@@ -15,9 +17,10 @@ class UlozenaFotka {
     required this.majitel,
     required this.orderId,
     required this.kategorie,
-    required this.jpeg,
+    this.jpeg,
+    this.video,
     this.potvrzena = true,
-  });
+  }) : assert((jpeg == null) != (video == null), 'Buď fotka, nebo video.');
 
   /// Jedinečný v telefonu, zároveň jméno souboru. Začíná časem, takže se
   /// podle něj i řadí.
@@ -27,7 +30,8 @@ class UlozenaFotka {
   final String majitel;
   final String orderId;
   final KategorieFotky kategorie;
-  final Uint8List jpeg;
+  final Uint8List? jpeg;
+  final NatoceneVideo? video;
 
   /// Technik ji zkontroloval a poslal na server. Nepotvrzená se po
   /// zavření aplikace sama nenahraje, čeká na kontrolu.
@@ -41,7 +45,8 @@ class UlozenaFotka {
 /// a doklady zákazníků a galerie se u soukromého telefonu kopíruje na
 /// iCloud nebo Google. Vlastní rozhraní, ať testy nepotřebují telefon.
 abstract interface class UlozisteFotek {
-  Future<void> uloz(UlozenaFotka fotka);
+  /// Video se do složky přesune, vrátí se tedy s novou cestou.
+  Future<UlozenaFotka> uloz(UlozenaFotka fotka);
 
   /// Fotky, které vyfotil [majitel], nejstarší první.
   Future<List<UlozenaFotka>> nacti(String majitel);
@@ -54,8 +59,9 @@ abstract interface class UlozisteFotek {
   Future<void> smaz(String klic);
 }
 
-/// Každá fotka má dva soubory: `<klic>.jpg` a `<klic>.json` s tím, kam
-/// patří. Popis se píše až po obrázku - fotka bez popisu je nedopsaná.
+/// Každá fotka má dva soubory: `<klic>.jpg` (video `<klic>.mp4`)
+/// a `<klic>.json` s tím, kam patří. Popis se píše až po obrázku - fotka
+/// bez popisu je nedopsaná.
 class SouboryFotek implements UlozisteFotek {
   SouboryFotek({Future<Directory> Function()? zaklad})
     : _zaklad = zaklad ?? getApplicationSupportDirectory;
@@ -91,15 +97,47 @@ class SouboryFotek implements UlozisteFotek {
   }
 
   @override
-  Future<void> uloz(UlozenaFotka fotka) async {
+  Future<UlozenaFotka> uloz(UlozenaFotka fotka) async {
     final cesta = '${(await _otevri()).path}/${fotka.klic}';
-    await File('$cesta.jpg').writeAsBytes(fotka.jpeg, flush: true);
-    await _zapisPopis(cesta, {
-      'majitel': fotka.majitel,
-      'zakazka': fotka.orderId,
-      'kategorie': fotka.kategorie.klic,
-      'potvrzena': fotka.potvrzena,
-    });
+    final video = fotka.video;
+    if (video == null) {
+      await File('$cesta.jpg').writeAsBytes(fotka.jpeg!, flush: true);
+    } else {
+      await _presun(video.cesta, '$cesta.mp4');
+    }
+    try {
+      await _zapisPopis(cesta, {
+        'majitel': fotka.majitel,
+        'zakazka': fotka.orderId,
+        'kategorie': fotka.kategorie.klic,
+        'potvrzena': fotka.potvrzena,
+      });
+    } catch (_) {
+      // Volající video dál hledá tam, kde bylo.
+      if (video != null) await _presun('$cesta.mp4', video.cesta);
+      rethrow;
+    }
+    if (video == null) return fotka;
+    return UlozenaFotka(
+      klic: fotka.klic,
+      majitel: fotka.majitel,
+      orderId: fotka.orderId,
+      kategorie: fotka.kategorie,
+      video: video.naCeste('$cesta.mp4'),
+      potvrzena: fotka.potvrzena,
+    );
+  }
+
+  /// Přesun nepotřebuje volné místo, dvouminutové video se tak uloží
+  /// i do skoro plného telefonu.
+  Future<void> _presun(String odkud, String kam) async {
+    try {
+      await File(odkud).rename(kam);
+    } on FileSystemException {
+      // Jiný oddíl úložiště.
+      await File(odkud).copy(kam);
+      await File(odkud).delete();
+    }
   }
 
   Future<void> _zapisPopis(String cesta, Map<String, Object?> popis) async {
@@ -132,6 +170,9 @@ class SouboryFotek implements UlozisteFotek {
           'zakazka': final String zakazka,
           'kategorie': final String kategorie,
         } when ci == majitel) {
+          final jeVideo = await File('$cesta.mp4').exists();
+          final video = jeVideo ? await prectiVideo('$cesta.mp4') : null;
+          if (jeVideo && video == null) continue;
           fotky.add(
             UlozenaFotka(
               klic: Uri.file(cesta).pathSegments.last,
@@ -139,7 +180,8 @@ class SouboryFotek implements UlozisteFotek {
               orderId: zakazka,
               kategorie:
                   KategorieFotky.zKlice(kategorie) ?? KategorieFotky.ostatni,
-              jpeg: await File('$cesta.jpg').readAsBytes(),
+              jpeg: jeVideo ? null : await File('$cesta.jpg').readAsBytes(),
+              video: video,
               // Bez údaje jen fotky z 2.13.12 a starší - ta potvrzení
               // neznala a nahrávala vždycky sama.
               potvrzena: popis['potvrzena'] != false,
@@ -161,7 +203,7 @@ class SouboryFotek implements UlozisteFotek {
   Future<void> smaz(String klic) async {
     final slozka = await _otevri();
     // Popis první: kdyby se mazání přerušilo, fotka se už znovu nenahraje.
-    for (final pripona in const ['json', 'jpg']) {
+    for (final pripona in const ['json', 'jpg', 'mp4', 'prevod.mp4']) {
       final soubor = File('${slozka.path}/$klic.$pripona');
       if (await soubor.exists()) await soubor.delete();
     }

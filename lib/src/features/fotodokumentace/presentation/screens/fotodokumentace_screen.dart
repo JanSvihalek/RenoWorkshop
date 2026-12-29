@@ -15,6 +15,8 @@ import '../../domain/entities/fotka.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../controllers/fotky_providers.dart';
 import '../prace_s_dokumenty.dart';
+import '../widgets/dlazdice_videa.dart';
+import '../widgets/foceni_snimky.dart';
 import '../widgets/prohlizeni_fotek.dart';
 import '../widgets/prohlizeni_obrazku.dart';
 import '../ziskani_fotek.dart';
@@ -242,13 +244,18 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
   /// Smaže vybrané fotky. Maže se po jedné; co se nepovede, zůstane
   /// vybrané, ať jde zkusit znovu.
   Future<void> _smazVybrane() async {
-    final pocet = _vybrane.length;
+    final vybrane = [
+      for (final f
+          in ref.read(fotkyZakazkyProvider(orderId)).valueOrNull ??
+              const <Fotka>[])
+        if (_vybrane.contains(f.id)) f,
+    ];
     final potvrzeno = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog.adaptive(
-        title: Text('Smazat ${pocetFotek(pocet)}?'),
+        title: Text('Smazat ${vybrane.popisPoctu}?'),
         content: const Text(
-          'Fotky se smažou i ze sdílené složky. Vrátit to nejde.',
+          'Smaže se to i ze sdílené složky. Vrátit to nejde.',
         ),
         actions: [
           TextButton(
@@ -274,7 +281,7 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
       } catch (e) {
         chyba = e is ServiceOrderException
             ? e.message
-            : 'Fotku se nepodařilo smazat.';
+            : 'Něco se nepodařilo smazat.';
       }
     }
 
@@ -340,14 +347,11 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
                       if (fotka.kategorie == kategorie && !fotka.rozfocena)
                         fotka,
                   ],
-                  nepotvrzenych: nahravane
-                      .where(
-                        (f) =>
-                            f.kategorie == kategorie &&
-                            f.rozfocena &&
-                            !f.smazana,
-                      )
-                      .length,
+                  nepotvrzene: [
+                    for (final f in nahravane)
+                      if (f.kategorie == kategorie && f.rozfocena && !f.smazana)
+                        f,
+                  ],
                   onGalerie: () => _zGalerie(kategorie),
                   onFotit: () => _fotit(kategorie),
                   onZkontrolovat: () => _fotit(kategorie, kontrola: true),
@@ -409,7 +413,7 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded),
-              title: const Text('Zahodit fotku'),
+              title: Text(fotka.jeVideo ? 'Zahodit video' : 'Zahodit fotku'),
               onTap: () {
                 Navigator.of(sheet).pop();
                 nahravani.zahod(fotka.klic);
@@ -460,7 +464,7 @@ class _KartaKategorie extends StatelessWidget {
     required this.nacita,
     required this.fotky,
     required this.nahravane,
-    required this.nepotvrzenych,
+    required this.nepotvrzene,
     required this.onGalerie,
     required this.onFotit,
     required this.onZkontrolovat,
@@ -477,7 +481,7 @@ class _KartaKategorie extends StatelessWidget {
   final List<NahravanaFotka> nahravane;
 
   /// Vyfocené, které technik ještě nepotvrdil k nahrání.
-  final int nepotvrzenych;
+  final List<NahravanaFotka> nepotvrzene;
   final VoidCallback onGalerie;
   final VoidCallback onFotit;
   final VoidCallback onZkontrolovat;
@@ -502,7 +506,13 @@ class _KartaKategorie extends StatelessWidget {
     // při obchůzce ještě chybí.
     final hotovo = fotky.isNotEmpty || pocetDok > 0;
     final souhrn = [
-      if (pocet > 0) pocetFotek(pocet),
+      if (pocet > 0)
+        pocetFotekAVidei(
+          fotky.where((f) => !f.jeVideo).length +
+              nahravane.where((f) => !f.jeVideo).length,
+          fotky.where((f) => f.jeVideo).length +
+              nahravane.where((f) => f.jeVideo).length,
+        ),
       if (pocetDok > 0) pocetDokumentu(pocetDok),
     ].join(' · ');
 
@@ -567,8 +577,8 @@ class _KartaKategorie extends StatelessWidget {
               ),
             ],
           ),
-          if (nepotvrzenych > 0)
-            _Nepotvrzene(pocet: nepotvrzenych, onTap: onZkontrolovat),
+          if (nepotvrzene.isNotEmpty)
+            _Nepotvrzene(pocet: nepotvrzene.popisPoctu, onTap: onZkontrolovat),
           if (pocet > 0) ...[
             const SizedBox(height: Insets.sm),
             SizedBox(
@@ -609,7 +619,7 @@ class _KartaKategorie extends StatelessWidget {
 class _Nepotvrzene extends StatelessWidget {
   const _Nepotvrzene({required this.pocet, required this.onTap});
 
-  final int pocet;
+  final String pocet;
   final VoidCallback onTap;
 
   @override
@@ -627,7 +637,7 @@ class _Nepotvrzene extends StatelessWidget {
           minimumSize: const Size(48, 48),
         ),
         icon: const Icon(Icons.error_outline_rounded, size: 20),
-        label: Text('Nenahráno: ${pocetFotek(pocet)} – zkontrolovat'),
+        label: Text('Nenahráno: $pocet – zkontrolovat'),
       ),
     );
   }
@@ -911,7 +921,6 @@ class _Miniatura extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    final obrazek = ref.watch(nahledFotkyProvider(fotka.id));
 
     return Padding(
       padding: const EdgeInsets.only(right: Insets.sm),
@@ -933,24 +942,32 @@ class _Miniatura extends ConsumerWidget {
                         border: Border.all(color: AppColors.accent, width: 3),
                       )
                     : null,
-                child: obrazek.when(
-                  data: (bajty) => Image.memory(
-                    bajty,
-                    fit: BoxFit.cover,
-                    // Dekódovat jen v rozměru miniatury, ne 2000 px.
-                    cacheWidth: 240,
-                    gaplessPlayback: true,
-                  ),
-                  loading: () => const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                  error: (_, _) =>
-                      Icon(Icons.broken_image_outlined, color: palette.muted),
-                ),
+                child: fotka.jeVideo
+                    ? DlazdiceVidea(delka: fotka.delka)
+                    : ref
+                          .watch(nahledFotkyProvider(fotka.id))
+                          .when(
+                            data: (bajty) => Image.memory(
+                              bajty,
+                              fit: BoxFit.cover,
+                              // Dekódovat jen v rozměru miniatury, ne 2000 px.
+                              cacheWidth: 240,
+                              gaplessPlayback: true,
+                            ),
+                            loading: () => const Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            ),
+                            error: (_, _) => Icon(
+                              Icons.broken_image_outlined,
+                              color: palette.muted,
+                            ),
+                          ),
               ),
             ),
             if (vybrana)
@@ -1064,12 +1081,7 @@ class _MiniaturaNahravana extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.memory(
-                  fotka.jpeg,
-                  fit: BoxFit.cover,
-                  cacheWidth: 240,
-                  errorBuilder: (_, _, _) => const SizedBox(),
-                ),
+                ObrazSnimku(fotka),
                 ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
                 Center(
                   child: fotka.selhala

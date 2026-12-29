@@ -24,6 +24,32 @@ class FalesnaKamera extends CameraPlatform with MockPlatformInterfaceMixin {
   bool maBlesk = false;
   FlashMode? blesk;
 
+  /// S čím se fotoaparát naposledy spustil.
+  MediaSettings? nastaveni;
+
+  /// Natočené video, které vrátí ukončení; `null` = zařízení ho nedopsalo.
+  List<int>? video;
+  bool nataci = false;
+  int pocetNataceni = 0;
+
+  @override
+  Future<void> startVideoCapturing(VideoCaptureOptions options) async {
+    nataci = true;
+    pocetNataceni++;
+  }
+
+  @override
+  Future<XFile> stopVideoRecording(int cameraId) async {
+    nataci = false;
+    final data = video;
+    if (data == null) throw PlatformException(code: 'IOError');
+    final soubor = File(
+      '${Directory.systemTemp.path}/renoworkshop-test-${identityHashCode(this)}-$pocetNataceni.mp4',
+    )..writeAsBytesSync(data);
+    snimky.add(soubor);
+    return XFile(soubor.path);
+  }
+
   /// Soubory, které „fotoaparát" vyrobil - test je uklidí.
   final List<File> snimky = [];
 
@@ -44,7 +70,10 @@ class FalesnaKamera extends CameraPlatform with MockPlatformInterfaceMixin {
   Future<int> createCameraWithSettings(
     CameraDescription cameraDescription,
     MediaSettings mediaSettings,
-  ) async => 1;
+  ) async {
+    nastaveni = mediaSettings;
+    return 1;
+  }
 
   @override
   Stream<CameraInitializedEvent> onCameraInitialized(int cameraId) =>

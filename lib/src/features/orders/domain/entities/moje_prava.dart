@@ -22,10 +22,11 @@ class MojePrava {
     this.reporty = const {},
     this.denniPlan = const {},
     this.zarazeni,
+    this.videa = false,
   });
 
   /// Bez omezení - ukázková data a starší služba bez `/me`.
-  static const vse = MojePrava(role: 'admin', poradace: {});
+  static const vse = MojePrava(role: 'admin', poradace: {}, videa: true);
 
   /// `admin` nebo `user`.
   final String role;
@@ -60,6 +61,10 @@ class MojePrava {
   /// Pobočka a útvar přihlášeného z Heliosu („Čestlice · Klempírna"),
   /// `null`, když je služba nezná.
   final String? zarazeni;
+
+  /// Služba umí uložit video. Bez toho se natáčení nenabízí - video by
+  /// z telefonu nemělo kam odejít.
+  final bool videa;
 
   bool get jeAdmin => role == 'admin';
 
@@ -97,6 +102,7 @@ class MojePrava {
     planovac: _prava(json['planner']),
     denniPlan: _prava(json['dayPlan']),
     zarazeni: _zarazeni(json['department']),
+    videa: json['videos'] == true,
     kapacita: {
       if (json['planner'] case final List<dynamic> pobocky)
         for (final p in pobocky)

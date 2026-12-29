@@ -11,6 +11,7 @@ import '../../../orders/presentation/widgets/detail_cards.dart';
 import '../../domain/entities/dokument.dart';
 import '../../domain/entities/fotka.dart';
 import '../controllers/fotky_providers.dart';
+import 'dlazdice_videa.dart';
 
 /// Karta Fotodokumentace v detailu zakázky - kolik fotek je a v jakých
 /// kategoriích. Klepnutím se otevře obrazovka s kategoriemi.
@@ -66,7 +67,7 @@ class FotodokumentaceKarta extends ConsumerWidget {
       popis = 'Zatím bez fotek a dokumentů.';
     } else {
       popis = [
-        if (nahrane.isNotEmpty) pocetFotek(nahrane.length),
+        if (nahrane.isNotEmpty) nahrane.popisPoctu,
         if (kategorie.isNotEmpty)
           kategorie.map((k) => k.kratkyNazev).join(', '),
         if (dokumenty.isNotEmpty) pocetDokumentu(dokumenty.length),
@@ -178,7 +179,16 @@ class _Nahledy extends StatelessWidget {
         final zbyva = vsechny > mist ? vsechny - (mist - 1) : 0;
         final nahledy = [
           for (final f in fotky)
-            _Nahled(obrazek: nahledFotkyProvider(f.id), strana: strana),
+            if (f.jeVideo)
+              SizedBox.square(
+                dimension: strana,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Radii.input),
+                  child: DlazdiceVidea(delka: f.delka),
+                ),
+              )
+            else
+              _Nahled(obrazek: nahledFotkyProvider(f.id), strana: strana),
           for (final d in obrazky)
             _Nahled(
               obrazek: nahledDokumentuProvider((orderId, d.id)),

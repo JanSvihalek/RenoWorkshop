@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 import 'dart:math' show min;
 import 'dart:typed_data';
 
@@ -975,7 +976,8 @@ class RestServiceOrderDataSource
   Future<List<Fotka>> fotkyZakazky(String orderId) async {
     final data = await _send(
       'GET',
-      'orders/${Uri.encodeComponent(orderId)}/photos',
+      // Bez `video=1` služba videa vynechá - starší aplikace je neznají.
+      'orders/${Uri.encodeComponent(orderId)}/photos?video=1',
     );
     if (data is! List) return const [];
     return data
@@ -995,10 +997,7 @@ class RestServiceOrderDataSource
   }) async {
     final data = await _send(
       'POST',
-      'orders/${Uri.encodeComponent(orderId)}/photos'
-          '?category=${Uri.encodeQueryComponent(kategorie.klic)}'
-          '${pobocka == null ? '' : '&branch=${Uri.encodeQueryComponent(pobocka)}'}'
-          '${klic == null ? '' : '&id=${Uri.encodeQueryComponent(klic)}'}',
+      _cestaNahrani(orderId, kategorie, pobocka, klic),
       bajty: jpeg,
       onPrubeh: onPrubeh,
       preruseni: preruseni,
@@ -1009,6 +1008,54 @@ class RestServiceOrderDataSource
       throw const ServiceOrderException('Fotku se nepodařilo nahrát.');
     }
     return Fotka.fromJson(data);
+  }
+
+  String _cestaNahrani(
+    String orderId,
+    KategorieFotky kategorie,
+    String? pobocka,
+    String? klic,
+  ) =>
+      'orders/${Uri.encodeComponent(orderId)}/photos'
+      '?category=${Uri.encodeQueryComponent(kategorie.klic)}'
+      '${pobocka == null ? '' : '&branch=${Uri.encodeQueryComponent(pobocka)}'}'
+      '${klic == null ? '' : '&id=${Uri.encodeQueryComponent(klic)}'}';
+
+  @override
+  Future<Fotka> nahrajVideo(
+    String orderId,
+    KategorieFotky kategorie,
+    String cesta, {
+    String? pobocka,
+    String? klic,
+    void Function(int odeslano)? onPrubeh,
+    Future<void>? preruseni,
+  }) async {
+    final data = await _send(
+      'POST',
+      _cestaNahrani(orderId, kategorie, pobocka, klic),
+      soubor: File(cesta),
+      typBajtu: 'video/mp4',
+      onPrubeh: onPrubeh,
+      preruseni: preruseni,
+      timeout: const Duration(seconds: 90),
+    );
+    if (data is! Map<String, dynamic>) {
+      // Služba chybu popíše sama - bez popisu video zastavil server před ní
+      // (IIS má vlastní limit velikosti a odpovídá 404).
+      throw const ServiceOrderException(
+        'Server video nepřijal, nejspíš je moc velké. Řekněte o tom správci '
+        'aplikace, nebo natočte kratší.',
+      );
+    }
+    return Fotka.fromJson(data);
+  }
+
+  @override
+  Future<Uri> odkazNaVideo(String id) async {
+    final data = await _send('GET', 'photos/${Uri.encodeComponent(id)}/link');
+    if (data case {'url': final String adresa}) return _baseUrl.resolve(adresa);
+    throw const ServiceOrderException('Video nebylo nalezeno.');
   }
 
   @override
@@ -1232,6 +1279,7 @@ class RestServiceOrderDataSource
     String path, {
     Map<String, Object?>? body,
     Uint8List? bajty,
+    File? soubor,
     String typBajtu = 'image/jpeg',
     bool binarni = false,
     Duration? timeout,
@@ -1276,12 +1324,19 @@ class RestServiceOrderDataSource
       request.headers['Content-Type'] = typBajtu;
       request.telo = bajty;
     }
+    if (soubor != null) {
+      request.headers['Content-Type'] = typBajtu;
+      request
+        ..soubor = soubor
+        ..velikostSouboru = await soubor.length();
+    }
 
     final http.Response odpoved;
     try {
-      final streamed = await _client
-          .send(request)
-          .timeout(timeout ?? this.timeout);
+      final cekani = timeout ?? this.timeout;
+      final streamed = soubor == null
+          ? await _client.send(request).timeout(cekani)
+          : await _dokudPostupuje(request, cekani);
       odpoved = await http.Response.fromStream(streamed);
     } on TimeoutException {
       vyprselo.complete();
@@ -1302,6 +1357,35 @@ class RestServiceOrderDataSource
     }
 
     return _zpracuj(odpoved, path, binarni: binarni);
+  }
+
+  /// Video po dílenské wi-fi jde i několik minut. Nehlídá se proto celková
+  /// doba, ale jestli odesílání postupuje. Po posledním bajtu služba video
+  /// ještě ukládá na souborový server - na to má času víc.
+  Future<http.StreamedResponse> _dokudPostupuje(
+    _Pozadavek request,
+    Duration bezPohybu,
+  ) async {
+    final stoji = Completer<http.StreamedResponse>();
+    void vyprselo() =>
+        stoji.completeError(TimeoutException('Odesílání stojí.', bezPohybu));
+    var hlidac = Timer(bezPohybu, vyprselo);
+    request.onKus = (odeslano) {
+      if (stoji.isCompleted) return;
+      hlidac.cancel();
+      hlidac = Timer(
+        odeslano < request.contentLength
+            ? bezPohybu
+            : const Duration(minutes: 5),
+        vyprselo,
+      );
+    };
+    try {
+      return await Future.any([_client.send(request), stoji.future]);
+    } finally {
+      hlidac.cancel();
+      request.onKus = null;
+    }
   }
 
   Object? _zpracuj(http.Response odpoved, String path, {bool binarni = false}) {
@@ -1424,11 +1508,18 @@ class _Pozadavek extends http.BaseRequest with http.Abortable {
 
   List<int> telo = const [];
 
+  /// Místo [telo] se pošle soubor - po kouscích, celý v paměti nikdy není.
+  File? soubor;
+  int velikostSouboru = 0;
+
+  /// Totéž co [onPrubeh], jen pro hlídání, jestli odesílání nestojí.
+  void Function(int odeslano)? onKus;
+
   /// Po takových kouscích se tělo podává síti a hlásí postup.
   static const _kus = 32 * 1024;
 
   @override
-  int get contentLength => telo.length;
+  int get contentLength => soubor == null ? telo.length : velikostSouboru;
 
   @override
   http.ByteStream finalize() {
@@ -1437,6 +1528,16 @@ class _Pozadavek extends http.BaseRequest with http.Abortable {
   }
 
   Stream<List<int>> _kusy() async* {
+    if (soubor case final soubor?) {
+      var odeslano = 0;
+      await for (final kus in soubor.openRead()) {
+        yield kus;
+        odeslano += kus.length;
+        onKus?.call(odeslano);
+        onPrubeh?.call(odeslano);
+      }
+      return;
+    }
     for (var od = 0; od < telo.length; od += _kus) {
       final do_ = min(od + _kus, telo.length);
       yield telo.sublist(od, do_);

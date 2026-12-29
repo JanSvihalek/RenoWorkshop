@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/utils/date_formats.dart';
+import '../../../../core/widgets/prehravac_videa.dart';
 import '../../../orders/domain/repositories/service_order_repository.dart';
 import '../../domain/entities/fotka.dart';
 import '../controllers/fotky_providers.dart';
@@ -33,8 +34,8 @@ Future<void> otevriProhlizeniFotky(
   );
 }
 
-/// Fotky přes celou obrazovku - listování, zvětšení prsty, kdo a kdy
-/// fotku nahrál, smazání.
+/// Fotky a videa přes celou obrazovku - listování, zvětšení prsty nebo
+/// přehrání, kdo a kdy je nahrál, smazání.
 class ProhlizeniFotek extends ConsumerStatefulWidget {
   const ProhlizeniFotek({
     super.key,
@@ -78,9 +79,10 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
     final potvrzeno = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog.adaptive(
-        title: const Text('Smazat fotku?'),
-        content: const Text(
-          'Fotka zmizí z aplikace i ze sdílené složky na serveru.',
+        title: Text(fotka.jeVideo ? 'Smazat video?' : 'Smazat fotku?'),
+        content: Text(
+          '${fotka.jeVideo ? 'Video' : 'Fotka'} zmizí z aplikace i ze sdílené '
+          'složky na serveru.',
         ),
         actions: [
           TextButton(
@@ -157,7 +159,7 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Smazat fotku',
+            tooltip: fotka.jeVideo ? 'Smazat video' : 'Smazat fotku',
             onPressed: _smaz,
             icon: const Icon(Icons.delete_outline_rounded),
           ),
@@ -179,15 +181,25 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
               _aktualni = index;
               _zvetseno = false;
             }),
-            itemBuilder: (context, index) => _Stranka(
-              key: ValueKey(_fotky[index].id),
-              fotka: _fotky[index],
-              onZvetseni: (zvetseno) {
-                if (index == _aktualni && zvetseno != _zvetseno) {
-                  setState(() => _zvetseno = zvetseno);
-                }
-              },
-            ),
+            itemBuilder: (context, index) => _fotky[index].jeVideo
+                ? SafeArea(
+                    key: ValueKey(_fotky[index].id),
+                    child: PrehravacVidea(
+                      aktivni: index == _aktualni,
+                      zdroj: () => ref
+                          .read(fotkyDataSourceProvider)
+                          .odkazNaVideo(_fotky[index].id),
+                    ),
+                  )
+                : _Stranka(
+                    key: ValueKey(_fotky[index].id),
+                    fotka: _fotky[index],
+                    onZvetseni: (zvetseno) {
+                      if (index == _aktualni && zvetseno != _zvetseno) {
+                        setState(() => _zvetseno = zvetseno);
+                      }
+                    },
+                  ),
           ),
           // Šipky po stranách - na tabletu se na ně trefí líp než tažením,
           // a v rukavicích taky.
@@ -197,7 +209,7 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
               child: SipkaListovani(
                 key: const Key('fotka-predchozi'),
                 ikona: Icons.chevron_left_rounded,
-                popis: 'Předchozí fotka',
+                popis: 'Předchozí',
                 onTap: () => _jdiNa(_aktualni - 1),
               ),
             ),
@@ -207,7 +219,7 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
               child: SipkaListovani(
                 key: const Key('fotka-dalsi'),
                 ikona: Icons.chevron_right_rounded,
-                popis: 'Další fotka',
+                popis: 'Další',
                 onTap: () => _jdiNa(_aktualni + 1),
               ),
             ),

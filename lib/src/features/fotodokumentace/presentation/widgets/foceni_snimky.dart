@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -7,6 +5,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
 import '../controllers/foceni_controller.dart';
+import '../controllers/fotky_providers.dart';
+import 'dlazdice_videa.dart';
 
 /// Mřížka náhledů - po třech, na širokém displeji víc vedle sebe.
 class MrizkaSnimku extends StatelessWidget {
@@ -33,14 +33,14 @@ class MrizkaSnimku extends StatelessWidget {
 class DlazdiceSnimku extends StatelessWidget {
   const DlazdiceSnimku({
     super.key,
-    required this.jpeg,
+    required this.snimek,
     required this.popis,
     this.onTap,
     this.onSmazat,
     this.stav,
   });
 
-  final Uint8List jpeg;
+  final NahravanaFotka snimek;
 
   /// „Fotka 2 z 6" - pro čtečku displeje.
   final String popis;
@@ -52,20 +52,7 @@ class DlazdiceSnimku extends StatelessWidget {
   Widget build(BuildContext context) {
     final obrazek = ClipRRect(
       borderRadius: BorderRadius.circular(Radii.input),
-      child: ColoredBox(
-        color: context.palette.plate,
-        child: Image.memory(
-          jpeg,
-          excludeFromSemantics: true,
-          fit: BoxFit.cover,
-          // Náhled se dekóduje zmenšený - fotka z telefonu má i deset
-          // megapixelů a v plné velikosti by ukrojila z paměti.
-          cacheWidth: 320,
-          gaplessPlayback: true,
-          errorBuilder: (_, _, _) =>
-              Icon(Icons.broken_image_outlined, color: context.palette.muted),
-        ),
-      ),
+      child: ObrazSnimku(snimek),
     );
     final (popisStavu, ikona, barva) = switch (stav) {
       null => (null, null, null),
@@ -148,6 +135,39 @@ class DlazdiceSnimku extends StatelessWidget {
   }
 }
 
+/// Obsah náhledu, který ještě není na serveru - fotka, nebo video.
+class ObrazSnimku extends StatelessWidget {
+  const ObrazSnimku(this.snimek, {super.key});
+
+  final NahravanaFotka snimek;
+
+  @override
+  Widget build(BuildContext context) {
+    if (snimek.video case final video?) {
+      return ExcludeSemantics(child: DlazdiceVidea(delka: video.delka));
+    }
+    return ColoredBox(
+      color: context.palette.plate,
+      child: Image.memory(
+        snimek.jpeg!,
+        excludeFromSemantics: true,
+        fit: BoxFit.cover,
+        // Náhled se dekóduje zmenšený - fotka z telefonu má i deset
+        // megapixelů a v plné velikosti by ukrojila z paměti.
+        cacheWidth: 320,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) =>
+            Icon(Icons.broken_image_outlined, color: context.palette.muted),
+      ),
+    );
+  }
+}
+
+/// „Fotka 2 z 6", „Video 6 z 6" - pro čtečku displeje i nadpis
+/// zvětšeného snímku.
+String poradiSnimku(NahravanaFotka snimek, int index, int celkem) =>
+    '${snimek.jeVideo ? 'Video' : 'Fotka'} ${index + 1} z $celkem';
+
 class _Kolecko extends StatelessWidget {
   const _Kolecko({required this.ikona, required this.barva});
 
@@ -167,10 +187,11 @@ class _Kolecko extends StatelessWidget {
   );
 }
 
-/// „Fotka smazána" a Vrátit - dokud to jde.
+/// „Fotka smazána" nebo „Video smazáno" a Vrátit - dokud to jde.
 class PruhVraceni extends StatelessWidget {
-  const PruhVraceni({super.key, required this.onVratit});
+  const PruhVraceni({super.key, required this.video, required this.onVratit});
 
+  final bool video;
   final VoidCallback onVratit;
 
   @override
@@ -193,7 +214,7 @@ class PruhVraceni extends StatelessWidget {
             const SizedBox(width: Insets.xl),
             Expanded(
               child: Text(
-                'Fotka smazána',
+                video ? 'Video smazáno' : 'Fotka smazána',
                 style: AppTextStyles.noteText.copyWith(color: Colors.white),
               ),
             ),

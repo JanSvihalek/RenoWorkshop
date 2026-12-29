@@ -26,8 +26,15 @@ void main() {
       'CAP123.jpg',
       'scaled_foto.PNG',
       'pruvodce.mp4',
+      'REC8675309.mp4',
+      'camera/videos/REC_1.mp4',
     ];
-    const zustane = ['com.google.mlkit/model.bin', 'cache.db', 'http/a.jpg'];
+    const zustane = [
+      'com.google.mlkit/model.bin',
+      'cache.db',
+      'http/a.jpg',
+      'jine.mp4',
+    ];
     for (final cesta in [...pryc, ...zustane]) {
       await vytvor(cesta);
     }
