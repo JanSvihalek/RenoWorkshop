@@ -1,0 +1,70 @@
+name: Opakování sestavení pro iOS
+
+# Když se do 15 minut neuvolní macOS runner, GitHub úlohu zruší a sám ji
+# znovu nepustí. Tohle ji pouští znovu za nás - jen tu jednu, testy ani APK
+# se neopakují. Skutečné chyby a ručně zrušená sestavení nechává být.
+#
+# Podle času, ne podle konce sestavení (workflow_run): na běhy spuštěné
+# přes GITHUB_TOKEN GitHub další workflow spouštět nemusí a po prvním
+# opakování by se přestalo hlídat.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency: opakovani-ios
+
+jobs:
+  opakovani:
+    name: Pustit znovu, když nebyl volný Mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const HODIN = 24;
+            const repo = context.repo;
+
+            const { data: behy } = await github.rest.actions.listWorkflowRuns({
+              ...repo, workflow_id: 'sestaveni.yml', branch: 'main', per_page: 1,
+            });
+            const beh = behy.workflow_runs[0];
+            if (!beh) return core.info('Žádné sestavení.');
+            const popis = `${beh.head_sha.slice(0, 7)}, pokus ${beh.run_attempt}`;
+            if (beh.status !== 'completed') {
+              return core.info(`${popis}: ještě běží nebo čeká.`);
+            }
+            if (beh.conclusion === 'success') return core.info(`${popis}: hotovo.`);
+            if (Date.now() - Date.parse(beh.created_at) > HODIN * 3600e3) {
+              return core.info(`${popis}: starší než ${HODIN} h, nechávám být.`);
+            }
+
+            const { data: { jobs } } =
+              await github.rest.actions.listJobsForWorkflowRun({
+                ...repo, run_id: beh.id, filter: 'latest',
+              });
+            const neprosle = jobs.filter((j) => j.conclusion !== 'success');
+            for (const uloha of neprosle) {
+              // Úloha bez runneru nemá jediný krok; ručně zrušená taky ne,
+              // proto ještě hláška.
+              const { data: hlasky } = await github.rest.checks.listAnnotations({
+                ...repo, check_run_id: uloha.id,
+              });
+              const bezRunneru = uloha.steps.length === 0
+                && hlasky.some((h) => /not acquired by Runner/i.test(h.message));
+              if (!bezRunneru) {
+                return core.info(`${popis}: „${uloha.name}“ skončila jinak `
+                  + `(${uloha.conclusion}), nechávám být.`);
+              }
+            }
+            if (neprosle.length === 0) return core.info(`${popis}: není co opakovat.`);
+
+            await github.rest.actions.reRunWorkflowFailedJobs({
+              ...repo, run_id: beh.id,
+            });
+            core.notice(`${popis}: nebyl volný Mac, pouštím znovu.`);
