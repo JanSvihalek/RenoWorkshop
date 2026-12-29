@@ -52,12 +52,20 @@ abstract interface class NovinkyDataSource {
   Future<List<Novinka>> nactiNovinky();
 }
 
-/// Co ještě neviděl: novinky novější než [videl]. Kdo ještě nic neviděl
-/// (nebo jeho novinka zmizela), dostane jen tu nejnovější.
+/// Co ještě neviděl: novinky novější než [videl]. Kdo ještě nic neviděl,
+/// dostane jen tu nejnovější. Když jeho novinka v seznamu není (stáhla se,
+/// nebo je seznam starší než účet), rozhodne datum na začátku id - jinak by
+/// se už viděná ukázala podruhé. Stejně jako na webu.
 List<Novinka> noveNovinky(List<Novinka> novinky, String? videl) {
   if (novinky.isEmpty) return const [];
-  final kde = videl == null ? -1 : novinky.indexWhere((n) => n.id == videl);
-  return kde == -1 ? novinky.take(1).toList() : novinky.take(kde).toList();
+  if (videl == null) return novinky.take(1).toList();
+  final kde = novinky.indexWhere((n) => n.id == videl);
+  if (kde != -1) return novinky.take(kde).toList();
+  final den = RegExp(r'^\d{4}-\d{2}-\d{2}').stringMatch(videl);
+  final kdy = den == null ? null : DateTime.tryParse(den);
+  return kdy == null
+      ? novinky.take(1).toList()
+      : novinky.where((n) => n.datum.isAfter(kdy)).toList();
 }
 
 /// Všechny novinky - prázdné, když zdroj dat novinky nemá (ukázková data).

@@ -80,6 +80,9 @@ void main() {
     expect(nove('n3'), isEmpty);
     expect(nove(null), ['n3']);
     expect(nove('smazana'), ['n3']);
+    // Viděná v seznamu není (stáhla se) - rozhodne datum, ne nejnovější.
+    expect(nove('2026-12-23-denni-plan'), isEmpty);
+    expect(nove('2026-11-05-stazena'), ['n3', 'n2']);
     expect(noveNovinky(const [], null), isEmpty);
   });
 
