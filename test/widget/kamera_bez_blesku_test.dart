@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/skener_screen.dart';
+import 'package:renoworkshop/src/core/theme/app_theme.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/fotky_providers.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/screens/seriove_foceni_screen.dart';
@@ -97,7 +98,7 @@ class _KameraBezBlesku extends CameraPlatform with MockPlatformInterfaceMixin {
   @override
   Future<XFile> takePicture(int cameraId) async {
     final soubor = File(
-      '${Directory.systemTemp.path}/renoworkshop-test-${snimky.length}.jpg',
+      '${Directory.systemTemp.path}/renoworkshop-test-${identityHashCode(this)}-${snimky.length}.jpg',
     )..writeAsBytesSync(img.encodeJpg(img.Image(width: 8, height: 8)));
     snimky.add(soubor);
     return XFile(soubor.path);
@@ -206,6 +207,9 @@ void main() {
         UncontrolledProviderScope(
           container: kontejner,
           child: MaterialApp(
+            // Vzhled appky - bez něj test neviděl, že se tlačítko na
+            // širokém displeji nevykreslí.
+            theme: AppTheme.light(),
             home: Builder(
               builder: (context) => Scaffold(
                 body: Center(
@@ -301,7 +305,8 @@ void main() {
     testWidgets('po vyfocení je v rohu náhled s počtem', (tester) async {
       await otevriFoceni(tester);
       expect(find.byKey(const Key('foceni-nahled')), findsNothing);
-      expect(find.text('Zavřít'), findsOneWidget);
+      // Bez fotek jen šipka zpět.
+      expect(find.byKey(const Key('foceni-hotovo')), findsNothing);
 
       await vyfot(tester);
 
@@ -313,21 +318,32 @@ void main() {
 
     for (final (popis, velikost) in const [
       ('telefon', Size(360, 740)),
-      ('tablet', Size(1180, 820)),
+      ('telefon naležato', Size(740, 360)),
+      ('iPad na výšku', Size(820, 1180)),
+      ('iPad naležato', Size(1180, 820)),
     ]) {
       testWidgets('nadpis i tlačítko se vejdou: $popis', (tester) async {
         tester.view
           ..physicalSize = velikost
           ..devicePixelRatio = 1;
         addTearDown(tester.view.reset);
+        kamera.maBlesk = true;
         await otevriFoceni(tester);
+        final blesk = tester.getRect(find.byKey(const Key('foceni-blesk')));
         await vyfot(tester);
+        // Tlačítko přibylo, blesk zůstal na místě.
+        expect(tester.getRect(find.byKey(const Key('foceni-blesk'))), blesk);
 
         final nadpis = tester.getRect(find.text('Zjištěná poškození'));
         final tlacitko = tester.getRect(find.byKey(const Key('foceni-hotovo')));
         expect(nadpis.overlaps(tlacitko), isFalse);
         expect(nadpis.width, greaterThan(100));
         expect(tlacitko.right, lessThanOrEqualTo(velikost.width));
+        expect(tlacitko.width, inInclusiveRange(100, 400));
+        expect(tlacitko.height, greaterThanOrEqualTo(40));
+        await tester.tap(find.byKey(const Key('foceni-hotovo')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SerioveFoceniScreen), findsNothing);
         expect(tester.takeException(), isNull);
       });
     }
@@ -393,7 +409,7 @@ void main() {
       await zahod();
       expect(find.byType(KontrolaVyfocenych), findsNothing);
       expect(find.byKey(const Key('foceni-nahled')), findsNothing);
-      expect(find.text('Zavřít'), findsOneWidget);
+      expect(find.byKey(const Key('foceni-hotovo')), findsNothing);
     });
   });
 }

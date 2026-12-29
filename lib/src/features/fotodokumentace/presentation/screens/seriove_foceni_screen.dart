@@ -239,18 +239,26 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
             _ => Icons.flash_on_rounded,
           }, color: _blesk == FlashMode.off ? Colors.white : AppColors.accent),
         ),
-      const SizedBox(width: Insets.sm),
     ];
-    final hotovo = FilledButton(
-      key: const Key('foceni-hotovo'),
-      onPressed: () => Navigator.of(context).pop(),
-      style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
-      // Velké písmo v telefonu: popisek se raději zmenší, než aby přetekl.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(pocet == 0 ? 'Zavřít' : 'Nahrát na server ($pocet)'),
-      ),
-    );
+    // Bez fotek není co nahrávat a odejít jde šipkou - druhé tlačítko na
+    // totéž by jen mátlo.
+    final nahrat = pocet == 0
+        ? const SizedBox()
+        : FilledButton(
+            key: const Key('foceni-hotovo'),
+            onPressed: () => Navigator.of(context).pop(),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              // Vzhled appky dává tlačítkům neomezenou šířku; v řádku vedle
+              // nadpisu by se kvůli ní na iPadu nevykreslilo vůbec.
+              minimumSize: const Size(0, Sizes.minTouchTarget),
+            ),
+            // Velké písmo v telefonu: popisek se raději zmenší, než aby přetekl.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Nahrát na server ($pocet)'),
+            ),
+          );
 
     return PopScope(
       // Platí i pro systémové zpět na Androidu.
@@ -344,20 +352,18 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
                                   ),
                                   if (nadpisPodListou)
                                     Expanded(
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.end,
-                                        children: [
-                                          ...blesk,
-                                          Flexible(child: hotovo),
-                                        ],
+                                      child: Align(
+                                        alignment: Alignment.centerRight,
+                                        child: nahrat,
                                       ),
                                     )
                                   else ...[
                                     Expanded(child: nadpis),
-                                    ...blesk,
-                                    hotovo,
+                                    nahrat,
                                   ],
+                                  // Až za tlačítkem: to se objeví po první
+                                  // fotce a blesk by pod prstem uskočil.
+                                  ...blesk,
                                 ],
                               ),
                               if (nadpisPodListou)
