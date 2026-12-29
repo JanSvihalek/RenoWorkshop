@@ -213,6 +213,7 @@ class FakeServiceOrderDataSource
   final ulozeniPlanovace = <Map<String, String?>?>[];
   final ulozeniKapacity = <Set<String>?>[];
   final ulozeniReportu = <Set<String>?>[];
+  final ulozeniExportu = <bool?>[];
 
   /// Dotazy na report Doby stavů (s kódem stavu u rozkliknutí).
   final List<(DotazReportu, String?)> dotazyReportu = [];
@@ -267,16 +268,19 @@ class FakeServiceOrderDataSource
     Map<String, String?>? planovac,
     Set<String>? kapacita,
     Set<String>? reporty,
+    bool? exportZakazek,
   }) async {
     ulozeniUzivatelu.add((email, role, prava));
     ulozeniPlanovace.add(planovac);
     ulozeniKapacity.add(kapacita);
     ulozeniReportu.add(reporty);
+    ulozeniExportu.add(exportZakazek);
     final novy = UzivatelSpravy(
       email: email,
       role: role,
       kapacita: kapacita ?? const {},
       reporty: reporty ?? const {},
+      exportZakazek: exportZakazek ?? false,
       planovac: {
         for (final MapEntry(:key, :value) in (planovac ?? const {}).entries)
           key: ?value,

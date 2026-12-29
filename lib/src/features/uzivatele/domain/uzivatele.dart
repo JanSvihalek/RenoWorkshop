@@ -45,6 +45,7 @@ class UzivatelSpravy {
     this.planovac = const {},
     this.kapacita = const {},
     this.reporty = const {},
+    this.exportZakazek = false,
   });
 
   final String email;
@@ -68,6 +69,9 @@ class UzivatelSpravy {
   /// k pořadači.
   final Set<String> reporty;
 
+  /// Smí na webu exportovat zakázky do Excelu a CSV. Admin vždycky.
+  final bool exportZakazek;
+
   bool get jeAdmin => role == 'admin';
 
   /// Jméno, nebo aspoň e-mail.
@@ -79,6 +83,7 @@ class UzivatelSpravy {
     Map<String, String>? planovac,
     Set<String>? kapacita,
     Set<String>? reporty,
+    bool? exportZakazek,
   }) => UzivatelSpravy(
     email: email,
     jmeno: jmeno,
@@ -88,6 +93,7 @@ class UzivatelSpravy {
     planovac: planovac ?? this.planovac,
     kapacita: kapacita ?? this.kapacita,
     reporty: reporty ?? this.reporty,
+    exportZakazek: exportZakazek ?? this.exportZakazek,
   );
 
   factory UzivatelSpravy.fromJson(Map<String, dynamic> json) => UzivatelSpravy(
@@ -106,6 +112,7 @@ class UzivatelSpravy {
         for (final MapEntry(:key, :value) in poradace.entries)
           if (value == true) key,
     },
+    exportZakazek: json['export'] == true,
     prava: _prava(json['access']),
   );
 

@@ -332,6 +332,35 @@ void main() {
     expect(zdroj.ulozeniReportu.last, isEmpty);
   });
 
+  testWidgets('export zakázek: přepínač zapne a vypne, jiná práva nechá', (
+    tester,
+  ) async {
+    await spust(tester, MojePrava.vse);
+    await otevriAdmin(tester);
+
+    final spinac = find.byKey(const Key('export-zakazek'));
+    await tester.ensureVisible(spinac);
+    await tester.tap(spinac);
+    await tester.pumpAndSettle();
+    expect(zdroj.ulozeniExportu.last, isTrue);
+    expect(zdroj.ulozeniUzivatelu.last.$3, {'10026': 'W'});
+    expect(
+      find.text('Uloženo · Petr Kučera · export zakázek zapnutý'),
+      findsOneWidget,
+    );
+
+    await tester.tap(spinac);
+    await tester.pumpAndSettle();
+    expect(zdroj.ulozeniExportu.last, isFalse);
+  });
+
+  test('export zakázek ze služby, starší služba ho neposílá', () {
+    UzivatelSpravy u(Map<String, dynamic> json) =>
+        UzivatelSpravy.fromJson({'email': 'x@y', 'access': {}, ...json});
+    expect(u({'export': true}).exportZakazek, isTrue);
+    expect(u({}).exportZakazek, isFalse);
+  });
+
   testWidgets('admin přidá uživatele e-mailem a rovnou ho vidí', (
     tester,
   ) async {

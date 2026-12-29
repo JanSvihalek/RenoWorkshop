@@ -10,7 +10,8 @@ abstract interface class UzivateleDataSource {
   /// plánovat, `R` prohlížet, `null` nic; `null` celé = beze změny.
   /// [kapacita]: pobočky, kde smí upravovat kapacitu; `null` = beze změny.
   /// [reporty]: pořadače, jejichž reporty vidí; `null` = beze změny
-  /// (pořadač bez přístupu je služba vezme sama).
+  /// (pořadač bez přístupu je služba vezme sama). [exportZakazek]: smí
+  /// na webu exportovat zakázky; `null` = beze změny.
   Future<void> ulozUzivatele(
     String email, {
     required String role,
@@ -18,5 +19,6 @@ abstract interface class UzivateleDataSource {
     Map<String, String?>? planovac,
     Set<String>? kapacita,
     Set<String>? reporty,
+    bool? exportZakazek,
   });
 }

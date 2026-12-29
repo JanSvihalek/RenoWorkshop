@@ -1274,6 +1274,7 @@ class MockServiceOrderDataSource
     Map<String, String?>? planovac,
     Set<String>? kapacita,
     Set<String>? reporty,
+    bool? exportZakazek,
   }) async {
     await _simulateLatency();
     final i = _uzivatele.indexWhere((u) => u.email == email);
@@ -1286,6 +1287,7 @@ class MockServiceOrderDataSource
         for (final p in reporty ?? (i == -1 ? const {} : _uzivatele[i].reporty))
           if (prava[p] != null) p,
       },
+      exportZakazek: exportZakazek ?? (i != -1 && _uzivatele[i].exportZakazek),
       planovac: planovac == null
           ? (i == -1 ? const {} : _uzivatele[i].planovac)
           : {
@@ -1305,6 +1307,7 @@ class MockServiceOrderDataSource
         planovac: novy.planovac,
         kapacita: novy.kapacita,
         reporty: novy.reporty,
+        exportZakazek: novy.exportZakazek,
         prava: novy.prava,
       );
     }

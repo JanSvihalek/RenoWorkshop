@@ -745,8 +745,8 @@ class _DetailUzivateleState extends ConsumerState<DetailUzivatele> {
                       const SizedBox(height: 4),
                       Text(
                         'Zápis u všech pořadačů, plánuje ve všech pobočkách '
-                        'klempírny, vidí reporty a spravuje uživatele. '
-                        'Jednotlivá práva se '
+                        'klempírny, vidí reporty, exportuje zakázky '
+                        'a spravuje uživatele. Jednotlivá práva se '
                         'u admina nenastavují.',
                         style: AppTextStyles.metaSmall.copyWith(
                           color: palette.muted2,
@@ -884,6 +884,52 @@ class _DetailUzivateleState extends ConsumerState<DetailUzivatele> {
               ('Čtení', barvy.cteniText, ' jen prohlíží · '),
               ('–', palette.text, ' zakázky pořadače nevidí · '),
               ('Reporty', palette.text, ' vidí doby stavů zakázek pořadače'),
+            ],
+          ),
+          _Sekce(
+            nadpis: 'EXPORT ZAKÁZEK',
+            radky: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Insets.lg,
+                  Insets.sm,
+                  Insets.sm,
+                  Insets.sm,
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Insets.md,
+                  runSpacing: Insets.xs,
+                  children: [
+                    Text(
+                      'Excel a CSV',
+                      style: AppTextStyles.cardBody.copyWith(
+                        color: palette.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    _SpinacKapacity(
+                      key: const Key('export-zakazek'),
+                      popisek: 'Smí exportovat',
+                      zapnuto: u.exportZakazek,
+                      povoleno: !_uklada,
+                      onZmena: (ano) => _zmen(
+                        u.copyWith(exportZakazek: ano),
+                        'export zakázek ${ano ? 'zapnutý' : 'vypnutý'}',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            legenda: [
+              (
+                'Export',
+                palette.text,
+                ' na webu, jen se zakázkami, které vidí. Každý export se '
+                    'zapíše do logu.',
+              ),
             ],
           ),
           if (prehled.pobockyPlanu.isNotEmpty)
@@ -1184,7 +1230,7 @@ class _Prepinac extends StatelessWidget {
 }
 
 /// „Upravuje kapacitu" (bez práva k pobočce v plánovači zašedlý), stejně
-/// „Reporty" u pořadače (bez práva k pořadači zašedlý).
+/// „Reporty" u pořadače (bez práva k pořadači zašedlý) a export zakázek.
 class _SpinacKapacity extends StatelessWidget {
   const _SpinacKapacity({
     super.key,

@@ -751,6 +751,7 @@ class RestServiceOrderDataSource
     Map<String, String?>? planovac,
     Set<String>? kapacita,
     Set<String>? reporty,
+    bool? exportZakazek,
   }) async {
     await _send(
       'PUT',
@@ -760,6 +761,7 @@ class RestServiceOrderDataSource
         'planner': ?planovac,
         if (kapacita != null) 'capacity': {for (final k in kapacita) k: true},
         if (reporty != null) 'reports': {for (final k in reporty) k: true},
+        'export': ?exportZakazek,
         'access': prava,
       },
     );
