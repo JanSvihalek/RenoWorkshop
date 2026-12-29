@@ -1,0 +1,145 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../domain/entities/fotka.dart';
+
+/// Fotka, která ještě není na serveru, uložená v telefonu.
+@immutable
+class UlozenaFotka {
+  const UlozenaFotka({
+    required this.klic,
+    required this.majitel,
+    required this.orderId,
+    required this.kategorie,
+    required this.jpeg,
+  });
+
+  /// Jedinečný v telefonu, zároveň jméno souboru. Začíná časem, takže se
+  /// podle něj i řadí.
+  final String klic;
+
+  /// E-mail toho, kdo ji vyfotil - nahraje se jen pod ním.
+  final String majitel;
+  final String orderId;
+  final KategorieFotky kategorie;
+  final Uint8List jpeg;
+}
+
+/// Nenahrané fotky ve vnitřní složce aplikace.
+///
+/// Fotka je tam od vyfocení do nahrání, takže ji neztratí zavřená aplikace
+/// ani hala bez signálu. Do galerie telefonu se neukládá: jsou na ní vozy
+/// a doklady zákazníků a galerie se u soukromého telefonu kopíruje na
+/// iCloud nebo Google. Vlastní rozhraní, ať testy nepotřebují telefon.
+abstract interface class UlozisteFotek {
+  Future<void> uloz(UlozenaFotka fotka);
+
+  /// Fotky, které vyfotil [majitel], nejstarší první.
+  Future<List<UlozenaFotka>> nacti(String majitel);
+
+  Future<bool> existuje(String klic);
+
+  Future<void> smaz(String klic);
+}
+
+/// Každá fotka má dva soubory: `<klic>.jpg` a `<klic>.json` s tím, kam
+/// patří. Popis se píše až po obrázku - fotka bez popisu je nedopsaná.
+class SouboryFotek implements UlozisteFotek {
+  SouboryFotek({Future<Directory> Function()? zaklad})
+    : _zaklad = zaklad ?? getApplicationSupportDirectory;
+
+  final Future<Directory> Function() _zaklad;
+  Future<Directory>? _slozka;
+
+  static const _nativni = MethodChannel('renoworkshop/soubory');
+
+  Future<Directory> _otevri() async {
+    try {
+      return await (_slozka ??= _zaloz());
+    } catch (_) {
+      // Příště to zkusit znovu, ne vracet pořád stejnou chybu.
+      _slozka = null;
+      rethrow;
+    }
+  }
+
+  Future<Directory> _zaloz() async {
+    final slozka = Directory('${(await _zaklad()).path}/nenahrane_fotky');
+    await slozka.create(recursive: true);
+    if (Platform.isIOS) {
+      // Ani v záloze telefonu na iCloud. Na Androidu se data aplikace
+      // nezálohují vůbec (AndroidManifest.xml).
+      try {
+        await _nativni.invokeMethod<void>('nezalohovat', slozka.path);
+      } on Exception {
+        // Kvůli záloze se fotka neztratí - uloží se i tak.
+      }
+    }
+    return slozka;
+  }
+
+  @override
+  Future<void> uloz(UlozenaFotka fotka) async {
+    final cesta = '${(await _otevri()).path}/${fotka.klic}';
+    await File('$cesta.jpg').writeAsBytes(fotka.jpeg, flush: true);
+    final popis = File('$cesta.tmp');
+    await popis.writeAsString(
+      jsonEncode({
+        'majitel': fotka.majitel,
+        'zakazka': fotka.orderId,
+        'kategorie': fotka.kategorie.klic,
+      }),
+      flush: true,
+    );
+    await popis.rename('$cesta.json');
+  }
+
+  @override
+  Future<List<UlozenaFotka>> nacti(String majitel) async {
+    final fotky = <UlozenaFotka>[];
+    await for (final soubor in (await _otevri()).list(followLinks: false)) {
+      if (soubor is! File || !soubor.path.endsWith('.json')) continue;
+      final cesta = soubor.path.substring(0, soubor.path.length - 5);
+      try {
+        final popis = jsonDecode(await soubor.readAsString());
+        if (popis case {
+          'majitel': final String ci,
+          'zakazka': final String zakazka,
+          'kategorie': final String kategorie,
+        } when ci == majitel) {
+          fotky.add(
+            UlozenaFotka(
+              klic: Uri.file(cesta).pathSegments.last,
+              majitel: ci,
+              orderId: zakazka,
+              kategorie:
+                  KategorieFotky.zKlice(kategorie) ?? KategorieFotky.ostatni,
+              jpeg: await File('$cesta.jpg').readAsBytes(),
+            ),
+          );
+        }
+      } on Exception {
+        // Jeden poškozený soubor nesmí zastavit ostatní fotky.
+      }
+    }
+    return fotky..sort((a, b) => a.klic.compareTo(b.klic));
+  }
+
+  @override
+  Future<bool> existuje(String klic) async =>
+      File('${(await _otevri()).path}/$klic.json').exists();
+
+  @override
+  Future<void> smaz(String klic) async {
+    final slozka = await _otevri();
+    // Popis první: kdyby se mazání přerušilo, fotka se už znovu nenahraje.
+    for (final pripona in const ['json', 'jpg']) {
+      final soubor = File('${slozka.path}/$klic.$pripona');
+      if (await soubor.exists()) await soubor.delete();
+    }
+  }
+}

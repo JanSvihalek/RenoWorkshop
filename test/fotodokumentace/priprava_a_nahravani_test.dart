@@ -7,7 +7,6 @@ import 'package:renoworkshop/src/features/orders/presentation/controllers/orders
 import 'package:renoworkshop/src/features/fotodokumentace/data/fotky_data_source.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/fotky_providers.dart';
-import 'package:renoworkshop/src/features/fotodokumentace/presentation/ulozeni_do_zarizeni.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
 import 'package:renoworkshop/src/features/settings/domain/entities/nastaveni.dart';
 import 'package:renoworkshop/src/features/settings/presentation/controllers/nastaveni_controller.dart';
@@ -18,17 +17,6 @@ Uint8List jpeg({int sirka = 40, int vyska = 20}) =>
     img.encodeJpg(img.Image(width: sirka, height: vyska));
 
 void main() {
-  test('jméno fotky v telefonu nese zakázku, kategorii a čas', () {
-    expect(
-      nazevFotkyVZarizeni(
-        'Z121/26 0123',
-        KategorieFotky.poskozeni,
-        DateTime(2026, 9, 15, 10, 30, 12, 45),
-      ),
-      'Z121-26-0123_poskozeni_20260915-103012-045',
-    );
-  });
-
   group('příprava fotky', () {
     test('velkou fotku zmenší na 2000 px a vrátí JPEG', () {
       final png = Uint8List.fromList(
@@ -130,6 +118,24 @@ void main() {
 
       expect(cekajici(), isEmpty);
       expect(zdroj.fotky['ZK-1'], hasLength(1));
+    });
+
+    testWidgets('bez spojení se zkouší sama každou minutu', (tester) async {
+      zdroj.nahravaniSelze = true;
+      await nahravani().pridej(KategorieFotky.vin, [jpeg(), jpeg()]);
+      const kolo = NahravaniFotek.intervalOpakovani;
+
+      await tester.pump(kolo);
+      await tester.pump();
+      expect(cekajici().where((f) => f.selhala), hasLength(2));
+
+      zdroj.nahravaniSelze = false;
+      await tester.pump(kolo ~/ 2);
+      expect(zdroj.fotky['ZK-1'], isNull);
+      await tester.pump(kolo);
+      await tester.pump();
+      expect(cekajici(), isEmpty);
+      expect(zdroj.fotky['ZK-1'], hasLength(2));
     });
 
     test('nepovedenou fotku jde zahodit', () async {

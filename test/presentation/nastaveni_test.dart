@@ -161,23 +161,6 @@ void main() {
       expect(SharedPreferencesNastaveni(prefs).nacti().razeniTabulky, isNull);
     });
 
-    test('ukládání fotek do telefonu přežije restart', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-
-      expect(
-        SharedPreferencesNastaveni(prefs).nacti().ukladatFotkyDoZarizeni,
-        isFalse,
-      );
-      await SharedPreferencesNastaveni(
-        prefs,
-      ).uloz(const Nastaveni(ukladatFotkyDoZarizeni: true));
-      expect(
-        SharedPreferencesNastaveni(prefs).nacti().ukladatFotkyDoZarizeni,
-        isTrue,
-      );
-    });
-
     test('rozpoznání SPZ bez spouště přežije restart', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();

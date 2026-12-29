@@ -35,6 +35,8 @@ class _FalesnyFotoaparat implements ZiskaniFotek {
     BuildContext context, {
     required String nadpis,
     required void Function(Uint8List fotka) onFotka,
+    required ProviderListenable<List<NahravanaFotka>> vyfocene,
+    required void Function(String klic) onZahodit,
   }) async {}
 }
 

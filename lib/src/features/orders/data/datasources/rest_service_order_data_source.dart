@@ -1265,11 +1265,13 @@ class RestServiceOrderDataSource
       _hlas('sit_timeout', path, '$method bez odpovědi');
       throw const ServiceOrderException(
         'Server neodpovídá. Zkuste to znovu, až budete v dosahu sítě.',
+        docasna: true,
       );
     } on http.ClientException catch (chyba) {
       _hlas('sit_nedostupna', path, '$method ${chyba.message}');
       throw ServiceOrderException(
         'Nepodařilo se spojit se serverem: ${chyba.message}',
+        docasna: true,
       );
     }
 
@@ -1316,6 +1318,7 @@ class RestServiceOrderDataSource
       throw ServiceOrderException(
         _chybaZTela(odpoved) ??
             'Server hlásí chybu. Zkuste to za chvíli znovu.',
+        docasna: true,
       );
     }
     if (kod < 200 || kod >= 300) {

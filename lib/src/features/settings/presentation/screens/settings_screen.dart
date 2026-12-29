@@ -22,7 +22,6 @@ import '../../../orders/presentation/widgets/filtr_lista.dart'
 import '../../../orders/presentation/widgets/tabulka_zakazek.dart'
     show sloupceTabulky, vychoziSirkaSloupce;
 import '../../../fotodokumentace/presentation/controllers/fotky_providers.dart';
-import '../../../fotodokumentace/presentation/ulozeni_do_zarizeni.dart';
 import '../../domain/entities/nastaveni.dart';
 import '../controllers/nastaveni_controller.dart';
 
@@ -754,7 +753,7 @@ class _OknoSirkyState extends State<_OknoSirky> {
   }
 }
 
-/// Složka pobočky pro fotky z příjmu a kopie fotek do zařízení.
+/// Složka pobočky pro fotky z příjmu.
 class _Fotodokumentace extends ConsumerWidget {
   const _Fotodokumentace();
 
@@ -781,48 +780,8 @@ class _Fotodokumentace extends ConsumerWidget {
           onZmena: (slozka) =>
               ref.read(nastaveniProvider.notifier).zmenSlozkuFotek(slozka),
         ),
-        _Radek(
-          titul: 'Ukládat i do zařízení',
-          popis: 'Kopie v albu $albumFotek, i když se nenahrají.',
-          vpravo: Switch.adaptive(
-            key: const Key('ukladat-do-zarizeni'),
-            value: nastaveni.ukladatFotkyDoZarizeni,
-            activeTrackColor: AppColors.accent,
-            onChanged: (zapnout) =>
-                _zmenUkladaniDoZarizeni(context, ref, zapnout),
-          ),
-        ),
       ],
     );
-  }
-
-  /// Přístup ke galerii se žádá hned při zapnutí, ne až při focení -
-  /// jinak by se na něj přišlo až v hale s první fotkou v ruce.
-  Future<void> _zmenUkladaniDoZarizeni(
-    BuildContext context,
-    WidgetRef ref,
-    bool zapnout,
-  ) async {
-    final nastaveni = ref.read(nastaveniProvider.notifier);
-    if (!zapnout) {
-      nastaveni.zmenUkladaniFotekDoZarizeni(false);
-      return;
-    }
-    final povoleno = await ref.read(ulozeniDoZarizeniProvider).pozadejPristup();
-    if (povoleno) {
-      nastaveni.zmenUkladaniFotekDoZarizeni(true);
-    } else if (context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Bez přístupu k fotkám nejde ukládat do telefonu. '
-              'Povolte ho aplikaci v nastavení telefonu.',
-            ),
-          ),
-        );
-    }
   }
 }
 

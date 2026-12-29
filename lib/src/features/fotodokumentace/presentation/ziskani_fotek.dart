@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/soubory/docasne_soubory.dart';
+import 'controllers/fotky_providers.dart';
 import 'screens/seriove_foceni_screen.dart';
 
 /// Odkud se berou fotky do fotodokumentace - galerie telefonu a sériové
@@ -18,12 +19,15 @@ abstract interface class ZiskaniFotek {
   /// Pro místo vozu u dílenského stavu - sériové focení by tam bylo moc.
   Future<Uint8List?> jednaFotka(BuildContext context);
 
-  /// Sériové focení. Každá pořízená fotka jde hned do [onFotka], ať se
-  /// začne nahrávat, zatímco technik fotí dál.
+  /// Sériové focení, skončí zavřením fotoaparátu. Každá pořízená fotka jde
+  /// hned do [onFotka], ať o ni technik nepřijde; [vyfocene] jsou fotky
+  /// z tohoto focení a [onZahodit] zahodí tu, která se nepovedla.
   Future<void> foceni(
     BuildContext context, {
     required String nadpis,
     required void Function(Uint8List fotka) onFotka,
+    required ProviderListenable<List<NahravanaFotka>> vyfocene,
+    required void Function(String klic) onZahodit,
   });
 }
 
@@ -99,11 +103,18 @@ class _ZiskaniFotek implements ZiskaniFotek {
     BuildContext context, {
     required String nadpis,
     required void Function(Uint8List fotka) onFotka,
+    required ProviderListenable<List<NahravanaFotka>> vyfocene,
+    required void Function(String klic) onZahodit,
   }) {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => SerioveFoceniScreen(nadpis: nadpis, onFotka: onFotka),
+        builder: (_) => SerioveFoceniScreen(
+          nadpis: nadpis,
+          onFotka: onFotka,
+          vyfocene: vyfocene,
+          onZahodit: onZahodit,
+        ),
       ),
     );
   }

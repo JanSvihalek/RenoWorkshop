@@ -66,9 +66,6 @@ class NastaveniController extends Notifier<Nastaveni> {
   void zmenNovyDetail(bool zapnout) =>
       _uloz(state.copyWith(novyDetail: zapnout));
 
-  void zmenUkladaniFotekDoZarizeni(bool ukladat) =>
-      _uloz(state.copyWith(ukladatFotkyDoZarizeni: ukladat));
-
   void zmenSamoRozpoznaniSpz(bool zapnout) =>
       _uloz(state.copyWith(samoRozpoznatSpz: zapnout));
 

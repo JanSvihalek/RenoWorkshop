@@ -194,7 +194,7 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
           if (vice && _aktualni > 0)
             Align(
               alignment: Alignment.centerLeft,
-              child: _Sipka(
+              child: SipkaListovani(
                 key: const Key('fotka-predchozi'),
                 ikona: Icons.chevron_left_rounded,
                 popis: 'Předchozí fotka',
@@ -204,7 +204,7 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
           if (vice && _aktualni < _fotky.length - 1)
             Align(
               alignment: Alignment.centerRight,
-              child: _Sipka(
+              child: SipkaListovani(
                 key: const Key('fotka-dalsi'),
                 ikona: Icons.chevron_right_rounded,
                 popis: 'Další fotka',
@@ -219,42 +219,23 @@ class _ProhlizeniFotekState extends ConsumerState<ProhlizeniFotek> {
 
 /// Jedna fotka se zvětšením prsty. Dá vědět, když je zvětšená, ať se
 /// místo posouvání obrázku nelistuje.
-class _Stranka extends ConsumerStatefulWidget {
+class _Stranka extends ConsumerWidget {
   const _Stranka({super.key, required this.fotka, required this.onZvetseni});
 
   final Fotka fotka;
   final ValueChanged<bool> onZvetseni;
 
   @override
-  ConsumerState<_Stranka> createState() => _StrankaState();
-}
-
-class _StrankaState extends ConsumerState<_Stranka> {
-  final TransformationController _transformace = TransformationController();
-
-  @override
-  void dispose() {
-    _transformace.dispose();
-    super.dispose();
-  }
-
-  void _konecZmeny(ScaleEndDetails _) {
-    widget.onZvetseni(_transformace.value.getMaxScaleOnAxis() > 1.01);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final obrazek = ref.watch(obrazekFotkyProvider(widget.fotka.id));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final obrazek = ref.watch(obrazekFotkyProvider(fotka.id));
     // Náhled je z mřížky obvykle už stažený - ukáže se hned, než dorazí
     // celá fotka.
-    final nahled = ref.watch(nahledFotkyProvider(widget.fotka.id)).valueOrNull;
+    final nahled = ref.watch(nahledFotkyProvider(fotka.id)).valueOrNull;
 
     return Center(
       child: obrazek.when(
-        data: (bajty) => InteractiveViewer(
-          transformationController: _transformace,
-          maxScale: 6,
-          onInteractionEnd: _konecZmeny,
+        data: (bajty) => ZvetseniPrsty(
+          onZvetseni: onZvetseni,
           child: Image.memory(bajty, fit: BoxFit.contain),
         ),
         loading: () => nahled == null
@@ -281,8 +262,43 @@ class _StrankaState extends ConsumerState<_Stranka> {
   }
 }
 
-class _Sipka extends StatelessWidget {
-  const _Sipka({
+/// Zvětšení obrázku prsty. Po každé změně dá vědět, jestli je zvětšený.
+class ZvetseniPrsty extends StatefulWidget {
+  const ZvetseniPrsty({
+    super.key,
+    required this.onZvetseni,
+    required this.child,
+  });
+
+  final ValueChanged<bool> onZvetseni;
+  final Widget child;
+
+  @override
+  State<ZvetseniPrsty> createState() => _ZvetseniPrstyState();
+}
+
+class _ZvetseniPrstyState extends State<ZvetseniPrsty> {
+  final TransformationController _transformace = TransformationController();
+
+  @override
+  void dispose() {
+    _transformace.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => InteractiveViewer(
+    transformationController: _transformace,
+    maxScale: 6,
+    onInteractionEnd: (_) =>
+        widget.onZvetseni(_transformace.value.getMaxScaleOnAxis() > 1.01),
+    child: widget.child,
+  );
+}
+
+/// Šipka na předchozí nebo další fotku po straně obrazovky.
+class SipkaListovani extends StatelessWidget {
+  const SipkaListovani({
     super.key,
     required this.ikona,
     required this.popis,

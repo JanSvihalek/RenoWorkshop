@@ -167,7 +167,12 @@ abstract interface class ServiceOrderRepository {
 
 /// Chyba datové vrstvy prezentovatelná uživateli.
 class ServiceOrderException implements Exception {
-  const ServiceOrderException(this.message, {this.kod, this.zobrazeni});
+  const ServiceOrderException(
+    this.message, {
+    this.kod,
+    this.zobrazeni,
+    this.docasna = false,
+  });
 
   final String message;
 
@@ -178,6 +183,10 @@ class ServiceOrderException implements Exception {
   /// Kód chyby ze serveru (`envelope_in_use`…), když ho poslal. Podle něj
   /// aplikace pozná otázku od chyby - viz [otazkyObalky].
   final String? kod;
+
+  /// Bez spojení nebo chyba na straně serveru - za chvíli to může projít.
+  /// Nenahrané fotky se podle toho zkoušejí samy znovu.
+  final bool docasna;
 
   /// Jen text pro uživatele - chyba se ukazuje přes `'$error'` (seznam
   /// zakázek, lišta v detailu) a název třídy do ní nepatří (15. 12. 2026).

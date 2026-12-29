@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,7 +17,6 @@ import '../controllers/fotky_providers.dart';
 import '../prace_s_dokumenty.dart';
 import '../widgets/prohlizeni_fotek.dart';
 import '../widgets/prohlizeni_obrazku.dart';
-import '../ulozeni_do_zarizeni.dart';
 import '../ziskani_fotek.dart';
 import '../../../../app/log_udalosti_provider.dart';
 
@@ -61,7 +58,7 @@ class FotodokumentaceScreen extends ConsumerWidget {
 ///
 /// Fotky se nahrávají hned po pořízení, jedna za druhou. Když nahrání
 /// selže (hala bez signálu), fotka zůstane na kartě s červeným rámečkem
-/// a jde poslat znovu.
+/// a jde poslat znovu. Přežije i zavření appky (data/uloziste_fotek.dart).
 class FotodokumentaceObsah extends ConsumerStatefulWidget {
   const FotodokumentaceObsah({super.key, required this.orderId});
 
@@ -99,52 +96,22 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
         .pridej(kategorie, fotky);
   }
 
-  Future<void> _fotit(KategorieFotky kategorie) {
+  /// Fotky se během focení jen ukládají do telefonu, ať jde nepovedená
+  /// zahodit. Na server jdou, až se fotoaparát zavře; když technik odejde
+  /// zpět a fotky nechce, jsou v tu chvíli už zahozené.
+  Future<void> _fotit(KategorieFotky kategorie) async {
     ref.read(logUdalostiProvider).udalost('foceni', detail: kategorie.klic);
     final nahravani = ref.read(nahravaniFotekProvider(orderId).notifier);
-    return ref
+    await ref
         .read(ziskaniFotekProvider)
         .foceni(
           context,
           nadpis: kategorie.nazev,
-          onFotka: (fotka) {
-            // Do telefonu jen z fotoaparátu - fotky z galerie v něm už jsou.
-            // Záloha běží vedle nahrávání a nečeká se na ni.
-            if (ref.read(nastaveniProvider).ukladatFotkyDoZarizeni) {
-              _ulozDoZarizeni(kategorie, fotka);
-            }
-            nahravani.pridej(kategorie, [fotka]);
-          },
+          onFotka: (fotka) => nahravani.vyfot(kategorie, fotka),
+          vyfocene: rozfoceneFotkyProvider((orderId, kategorie)),
+          onZahodit: nahravani.zahod,
         );
-  }
-
-  Future<void> _ulozDoZarizeni(
-    KategorieFotky kategorie,
-    Uint8List fotka,
-  ) async {
-    try {
-      await ref
-          .read(ulozeniDoZarizeniProvider)
-          .uloz(
-            fotka,
-            nazev: nazevFotkyVZarizeni(orderId, kategorie, DateTime.now()),
-          );
-    } catch (chyba) {
-      // Technik spoléhá, že fotku v telefonu má - když tam není, musí to
-      // vědět hned, ne až ji bude hledat.
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              chyba is UlozeniDoZarizeniException
-                  ? chyba.message
-                  : 'Fotku se nepodařilo uložit do telefonu.',
-            ),
-          ),
-        );
-    }
+    await nahravani.odesli(kategorie);
   }
 
   void _oznam(String zprava) {
@@ -366,7 +333,8 @@ class _FotodokumentaceObsahState extends ConsumerState<FotodokumentaceObsah> {
                   ],
                   nahravane: [
                     for (final fotka in nahravane)
-                      if (fotka.kategorie == kategorie) fotka,
+                      if (fotka.kategorie == kategorie && !fotka.rozfocena)
+                        fotka,
                   ],
                   onGalerie: () => _zGalerie(kategorie),
                   onFotit: () => _fotit(kategorie),

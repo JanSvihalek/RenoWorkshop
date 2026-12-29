@@ -12,6 +12,8 @@ import '../../../../core/theme/dimens.dart';
 import '../../../orders/domain/entities/vyrez_snimku.dart';
 import '../../../settings/domain/entities/nastaveni.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
+import '../controllers/fotky_providers.dart';
+import '../widgets/kontrola_vyfocenych.dart';
 import 'package:flutter/services.dart';
 
 /// Sériové focení do jedné kategorie fotodokumentace.
@@ -25,13 +27,20 @@ class SerioveFoceniScreen extends ConsumerStatefulWidget {
     super.key,
     required this.nadpis,
     required this.onFotka,
+    required this.vyfocene,
+    required this.onZahodit,
   });
 
   /// Kategorie, do které se fotí - ať je vidět, co se má fotit.
   final String nadpis;
 
-  /// Každá fotka hned po pořízení - nahrávat se začne, zatímco se fotí dál.
+  /// Každá fotka hned po pořízení - uloží se do telefonu, na server jde až
+  /// po konci focení.
   final void Function(Uint8List fotka) onFotka;
+
+  /// Fotky z tohoto focení, bez zahozených.
+  final ProviderListenable<List<NahravanaFotka>> vyfocene;
+  final void Function(String klic) onZahodit;
 
   @override
   ConsumerState<SerioveFoceniScreen> createState() =>
@@ -42,11 +51,6 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   CameraController? _kamera;
   String? _chyba;
   bool _foti = false;
-  int _pocet = 0;
-
-  /// Poslední pořízená fotka - náhled v rohu, ať technik vidí, že fotka je.
-  /// Drží se jen ta jedna, deset fotek v paměti by telefon zbytečně zatížilo.
-  Uint8List? _posledni;
 
   FlashMode _blesk = FlashMode.off;
 
@@ -145,12 +149,6 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
       final data = await File(snimek.path).readAsBytes();
       unawaited(smazSnimek(snimek.path));
       widget.onFotka(data);
-      if (mounted) {
-        setState(() {
-          _pocet++;
-          _posledni = data;
-        });
-      }
     } on CameraException {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -164,166 +162,253 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     }
   }
 
+  /// Zpět s vyfocenými fotkami: samo nic nenahraje, ale ani je bez ptaní
+  /// nezahodí - na šipku se dá klepnout omylem.
+  Future<void> _zpet() async {
+    final pocet = ref.read(widget.vyfocene).length;
+    final nahrat = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog.adaptive(
+        title: const Text('Fotky ještě nejsou nahrané'),
+        content: Text(
+          'Vyfocené fotky: $pocet. Když je nenahrajete, zahodí se.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: const Text('Pokračovat ve focení'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Zahodit fotky'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('Nahrát na server'),
+          ),
+        ],
+      ),
+    );
+    if (nahrat == null || !mounted) return;
+    if (!nahrat) {
+      for (final fotka in ref.read(widget.vyfocene)) {
+        widget.onZahodit(fotka.klic);
+      }
+    }
+    Navigator.of(context).pop();
+  }
+
+  void _zkontroluj() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => KontrolaVyfocenych(
+          vyfocene: widget.vyfocene,
+          onZahodit: widget.onZahodit,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final kamera = _kamera;
     final spoust = ref.watch(nastaveniProvider).spoust;
+    final vyfocene = ref.watch(widget.vyfocene);
+    final pocet = vyfocene.length;
+    // Na telefonu na výšku by se vedle tlačítka nevešla; má vlastní řádek.
+    final nadpisPodListou = MediaQuery.sizeOf(context).width < 600;
+    final nadpis = Text(
+      widget.nadpis,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.sectionTitle.copyWith(color: Colors.white),
+    );
+    final blesk = [
+      if (_maBlesk)
+        IconButton(
+          key: const Key('foceni-blesk'),
+          tooltip: switch (_blesk) {
+            FlashMode.off => 'Blesk vypnutý',
+            FlashMode.auto => 'Blesk automaticky',
+            _ => 'Blesk zapnutý',
+          },
+          onPressed: kamera == null ? null : _prepniBlesk,
+          icon: Icon(switch (_blesk) {
+            FlashMode.off => Icons.flash_off_rounded,
+            FlashMode.auto => Icons.flash_auto_rounded,
+            _ => Icons.flash_on_rounded,
+          }, color: _blesk == FlashMode.off ? Colors.white : AppColors.accent),
+        ),
+      const SizedBox(width: Insets.sm),
+    ];
+    final hotovo = FilledButton(
+      key: const Key('foceni-hotovo'),
+      onPressed: () => Navigator.of(context).pop(),
+      style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
+      // Velké písmo v telefonu: popisek se raději zmenší, než aby přetekl.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(pocet == 0 ? 'Zavřít' : 'Nahrát na server ($pocet)'),
+      ),
+    );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      // Obrazovka zůstává tmavá i ve světlém vzhledu - bílé hodiny
-      // a baterie, jinak by na tmavém pozadí zmizely.
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: LayoutBuilder(
-          builder: (context, constraints) => Stack(
-            fit: StackFit.expand,
-            children: [
-              if (kamera != null)
-                FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox.fromSize(
-                    size: VyrezSnimku.velikostNahledu(
-                      nahledKamery:
-                          kamera.value.previewSize ?? const Size(16, 9),
-                      plocha: constraints.biggest,
+    return PopScope(
+      // Platí i pro systémové zpět na Androidu.
+      canPop: pocet == 0,
+      onPopInvokedWithResult: (odeslo, _) {
+        if (!odeslo) unawaited(_zpet());
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        // Obrazovka zůstává tmavá i ve světlém vzhledu - bílé hodiny
+        // a baterie, jinak by na tmavém pozadí zmizely.
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: LayoutBuilder(
+            builder: (context, constraints) => Stack(
+              fit: StackFit.expand,
+              children: [
+                if (kamera != null)
+                  FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox.fromSize(
+                      size: VyrezSnimku.velikostNahledu(
+                        nahledKamery:
+                            kamera.value.previewSize ?? const Size(16, 9),
+                        plocha: constraints.biggest,
+                      ),
+                      child: CameraPreview(kamera),
                     ),
-                    child: CameraPreview(kamera),
+                  )
+                else if (_chyba == null)
+                  const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  )
+                else
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(Insets.giant),
+                      child: Text(
+                        _chyba!,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.cardBody.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                )
-              else if (_chyba == null)
-                const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                )
-              else
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(Insets.giant),
-                    child: Text(
-                      _chyba!,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.cardBody.copyWith(
-                        color: Colors.white,
+                // Tmavý přechod pod horní lištou - na světlém náhledu (bílé
+                // auto, zeď v hale) by bílý text i tlačítka zanikly.
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 140,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.black87, Colors.transparent],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              // Tmavý přechod pod horní lištou - na světlém náhledu (bílé
-              // auto, zeď v hale) by bílý text i tlačítka zanikly.
-              Align(
-                alignment: Alignment.topCenter,
-                child: IgnorePointer(
-                  child: Container(
-                    height: 140,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.black87, Colors.transparent],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SafeArea(
-                child: Stack(
-                  children: [
-                    Align(
-                      alignment: Alignment.topCenter,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Insets.xl,
-                          Insets.base,
-                          Insets.xl,
-                          0,
-                        ),
-                        child: Row(
-                          children: [
-                            // Šipka zpět i tlačítko Hotovo dělají totéž -
-                            // z focení se odchází kamkoli z obou stran.
-                            IconButton(
-                              key: const Key('foceni-zpet'),
-                              tooltip: 'Zpět',
-                              onPressed: () => Navigator.of(context).pop(),
-                              icon: const Icon(
-                                Icons.arrow_back_rounded,
-                                color: Colors.white,
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                widget.nadpis,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.sectionTitle.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                            if (_maBlesk)
-                              IconButton(
-                                key: const Key('foceni-blesk'),
-                                tooltip: switch (_blesk) {
-                                  FlashMode.off => 'Blesk vypnutý',
-                                  FlashMode.auto => 'Blesk automaticky',
-                                  _ => 'Blesk zapnutý',
-                                },
-                                onPressed: kamera == null ? null : _prepniBlesk,
-                                icon: Icon(
-                                  switch (_blesk) {
-                                    FlashMode.off => Icons.flash_off_rounded,
-                                    FlashMode.auto => Icons.flash_auto_rounded,
-                                    _ => Icons.flash_on_rounded,
-                                  },
-                                  color: _blesk == FlashMode.off
-                                      ? Colors.white
-                                      : AppColors.accent,
-                                ),
-                              ),
-                            const SizedBox(width: Insets.sm),
-                            FilledButton(
-                              onPressed: () => Navigator.of(context).pop(),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.accent,
-                              ),
-                              child: Text(
-                                _pocet == 0 ? 'Zavřít' : 'Hotovo ($_pocet)',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (_posledni case final fotka?)
+                SafeArea(
+                  child: Stack(
+                    children: [
                       Align(
-                        // Na opačné straně než spoušť, ať ji náhled nekryje.
-                        alignment: spoust == UmisteniSpouste.vlevo
-                            ? Alignment.bottomRight
-                            : Alignment.bottomLeft,
+                        alignment: Alignment.topCenter,
                         child: Padding(
-                          padding: const EdgeInsets.all(Insets.xl),
-                          child: _NahledPosledni(fotka: fotka, pocet: _pocet),
+                          padding: const EdgeInsets.fromLTRB(
+                            Insets.xl,
+                            Insets.base,
+                            Insets.xl,
+                            0,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  IconButton(
+                                    key: const Key('foceni-zpet'),
+                                    tooltip: 'Zpět',
+                                    onPressed: () =>
+                                        Navigator.of(context).maybePop(),
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  if (nadpisPodListou)
+                                    Expanded(
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          ...blesk,
+                                          Flexible(child: hotovo),
+                                        ],
+                                      ),
+                                    )
+                                  else ...[
+                                    Expanded(child: nadpis),
+                                    ...blesk,
+                                    hotovo,
+                                  ],
+                                ],
+                              ),
+                              if (nadpisPodListou)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: Insets.lg,
+                                  ),
+                                  child: nadpis,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                    Align(
-                      alignment: switch (spoust) {
-                        UmisteniSpouste.vlevo => Alignment.centerLeft,
-                        UmisteniSpouste.vpravo => Alignment.centerRight,
-                        UmisteniSpouste.dole => Alignment.bottomCenter,
-                      },
-                      child: Padding(
-                        padding: spoust == UmisteniSpouste.dole
-                            ? const EdgeInsets.only(bottom: Insets.giant)
-                            : const EdgeInsets.symmetric(horizontal: Insets.xl),
-                        child: _Spoust(
-                          foti: _foti,
-                          onTap: kamera == null ? null : _vyfot,
+                      if (vyfocene.lastOrNull case final fotka?)
+                        Align(
+                          // Na opačné straně než spoušť, ať ji náhled nekryje.
+                          alignment: spoust == UmisteniSpouste.vlevo
+                              ? Alignment.bottomRight
+                              : Alignment.bottomLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.all(Insets.xl),
+                            child: _NahledPosledni(
+                              fotka: fotka.jpeg,
+                              pocet: pocet,
+                              onTap: _zkontroluj,
+                            ),
+                          ),
+                        ),
+                      Align(
+                        alignment: switch (spoust) {
+                          UmisteniSpouste.vlevo => Alignment.centerLeft,
+                          UmisteniSpouste.vpravo => Alignment.centerRight,
+                          UmisteniSpouste.dole => Alignment.bottomCenter,
+                        },
+                        child: Padding(
+                          padding: spoust == UmisteniSpouste.dole
+                              ? const EdgeInsets.only(bottom: Insets.giant)
+                              : const EdgeInsets.symmetric(
+                                  horizontal: Insets.xl,
+                                ),
+                          child: _Spoust(
+                            foti: _foti,
+                            onTap: kamera == null ? null : _vyfot,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -331,15 +416,29 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   }
 }
 
-/// Poslední vyfocená fotka a kolik jich v této kategorii přibylo.
+/// Poslední vyfocená fotka a kolik jich v tomto focení je. Klepnutím se
+/// otevře jejich kontrola.
 class _NahledPosledni extends StatelessWidget {
-  const _NahledPosledni({required this.fotka, required this.pocet});
+  const _NahledPosledni({
+    required this.fotka,
+    required this.pocet,
+    required this.onTap,
+  });
 
   final Uint8List fotka;
   final int pocet;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Zkontrolovat vyfocené fotky',
+      child: GestureDetector(onTap: onTap, child: _obsah()),
+    );
+  }
+
+  Widget _obsah() {
     return Container(
       key: const Key('foceni-nahled'),
       padding: const EdgeInsets.all(3),
@@ -362,6 +461,7 @@ class _NahledPosledni extends StatelessWidget {
               // megapixelů a v plné velikosti by ukrojila z paměti.
               cacheWidth: 180,
               gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const SizedBox(width: 62, height: 62),
             ),
           ),
           Container(

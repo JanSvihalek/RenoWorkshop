@@ -38,13 +38,19 @@ flowchart LR
 | dostupnost serveru na přihlašovací obrazovce | každých 15 s, při výpadku po 5 s |
 
 **Offline fronta není.** Bez spojení se zápis nepovede a aplikace to řekne.
+Výjimka jsou fotky: od vyfocení do nahrání leží ve vnitřní složce aplikace
+(`uloziste_fotek.dart`), takže přežijí i její zavření. Po přihlášení se
+nahrají samy, ale jen pod tím, kdo je vyfotil. Do galerie se neukládají.
+Fotky z fotoaparátu se odesílají, až když technik focení dané části zavře -
+do té doby je může zkontrolovat a zahodit. Co nešlo kvůli spojení nebo
+serveru, zkouší fronta sama každou minutu a po návratu do aplikace.
 
 ## Co je kde uložené
 
 | Co | Kde |
 |---|---|
 | zakázky, stavy, poznámky, příjem, plán, práva | na serveru; aplikace je drží jen v paměti |
-| fotky a dokumenty | na serveru; v galerii telefonu jen se zapnutou volbou „ukládat do zařízení“ |
+| fotky a dokumenty | na serveru; nenahrané fotky ve vnitřní složce aplikace, dokud se neodešlou |
 | dokument nebo video otevřené v aplikaci | dočasná složka telefonu |
 | výchozí filtr, sloupce tabulky, složka fotek | na účtu, kopie v telefonu |
 | vzhled, spoušť skeneru, karty/tabulka | jen v telefonu (`SharedPreferences`) |

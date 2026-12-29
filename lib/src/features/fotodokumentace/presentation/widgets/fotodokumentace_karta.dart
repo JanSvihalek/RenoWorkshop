@@ -32,7 +32,10 @@ class FotodokumentaceKarta extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final fotky = ref.watch(fotkyZakazkyProvider(orderId));
-    final nahravane = ref.watch(nahravaniFotekProvider(orderId));
+    final nahravane = [
+      for (final f in ref.watch(nahravaniFotekProvider(orderId)))
+        if (!f.rozfocena) f,
+    ];
     final selhalo = nahravane.where((f) => f.selhala).length;
     final nahrava = nahravane.length - selhalo;
 

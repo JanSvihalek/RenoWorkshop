@@ -2,7 +2,7 @@ name: renoworkshop
 description: "RenoWorkshop - interní dílenský tracker servisních zakázek RENOCAR a.s."
 publish_to: 'none'
 
-version: 2.13.11+1
+version: 2.13.12+1
 
 environment:
   sdk: ^3.11.5
@@ -35,7 +35,6 @@ dependencies:
   image: ^4.9.2
   shared_preferences: ^2.5.5
   image_picker: ^1.2.3
-  gal: ^2.3.3
   package_info_plus: ^10.2.1
   file_picker: ^13.1.0
   open_filex: ^4.7.0

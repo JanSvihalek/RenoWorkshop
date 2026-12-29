@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,6 @@ import 'package:renoworkshop/src/features/fotodokumentace/presentation/controlle
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/screens/fotodokumentace_screen.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/order_detail_screen.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/orders_list_screen.dart';
-import 'package:renoworkshop/src/features/fotodokumentace/presentation/ulozeni_do_zarizeni.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/ziskani_fotek.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/widgets/prohlizeni_fotek.dart';
 import 'package:renoworkshop/src/features/settings/data/nastaveni_uloziste.dart';
@@ -49,42 +49,30 @@ class _FalesneZiskani implements ZiskaniFotek {
     BuildContext context, {
     required String nadpis,
     required void Function(Uint8List fotka) onFotka,
+    required ProviderListenable<List<NahravanaFotka>> vyfocene,
+    required void Function(String klic) onZahodit,
   }) async {
     onFotka(jpeg());
     onFotka(jpeg());
     onFotka(jpeg());
+    await priFoceni?.call(vyfocene, onZahodit);
   }
-}
 
-/// Galerie telefonu bez zařízení: pamatuje si jména uložených fotek.
-class _FalesneUlozeni implements UlozeniDoZarizeni {
-  bool pristup = true;
-  bool ulozeniSelze = false;
-  final List<String> ulozene = [];
-
-  @override
-  Future<bool> pozadejPristup() async => pristup;
-
-  @override
-  Future<void> uloz(Uint8List jpeg, {required String nazev}) async {
-    if (ulozeniSelze) {
-      throw const UlozeniDoZarizeniException(
-        'Fotku nejde uložit do telefonu - není v něm místo.',
-      );
-    }
-    ulozene.add(nazev);
-  }
+  /// Co se děje, než technik focení zavře.
+  Future<void> Function(
+    ProviderListenable<List<NahravanaFotka>> vyfocene,
+    void Function(String klic) onZahodit,
+  )?
+  priFoceni;
 }
 
 void main() {
   setUpAll(() => initializeDateFormatting('cs_CZ'));
 
   late FakeServiceOrderDataSource zdroj;
-  late _FalesneUlozeni ulozeni;
   late _FalesneZiskani ziskani;
 
   Widget buildApp({Nastaveni nastaveni = const Nastaveni(novyDetail: false)}) {
-    ulozeni = _FalesneUlozeni();
     ziskani = _FalesneZiskani();
     zdroj = FakeServiceOrderDataSource([
       buildOrderDto(id: 'ZK-26-0001', licensePlate: '2BK 9485'),
@@ -101,7 +89,6 @@ void main() {
         serviceOrderDataSourceProvider.overrideWithValue(zdroj),
         ziskaniFotekProvider.overrideWithValue(ziskani),
         pripravaFotkyProvider.overrideWithValue((data) async => data),
-        ulozeniDoZarizeniProvider.overrideWithValue(ulozeni),
         nastaveniUlozisteProvider.overrideWithValue(
           PametoveNastaveni(nastaveni),
         ),
@@ -387,69 +374,28 @@ void main() {
     expect(vKarte('poskozeni', find.text('3 fotky')), findsOneWidget);
   });
 
-  testWidgets('se zapnutou zálohou jde každá fotka i do telefonu', (
-    tester,
-  ) async {
-    await otevriZakazku(
-      tester,
-      nastaveni: const Nastaveni(
-        ukladatFotkyDoZarizeni: true,
-        novyDetail: false,
-      ),
-    );
-
-    await klepni(tester, vKarte('poskozeni', find.byTooltip('Vyfotit')));
-
-    expect(ulozeni.ulozene, hasLength(3));
-    expect(ulozeni.ulozene.first, startsWith('ZK-26-0001_poskozeni_'));
-    // Záloha nahrávání nebrání.
-    expect(zdroj.fotky['ZK-26-0001'], hasLength(3));
-  });
-
-  testWidgets('bez zálohy ani z galerie se do telefonu neukládá', (
+  testWidgets('během focení se nic neposílá a zahozená fotka vůbec', (
     tester,
   ) async {
     await otevriZakazku(tester);
+    final kontejner = ProviderScope.containerOf(
+      tester.element(find.byType(FotodokumentaceScreen)),
+    );
+    final konec = Completer<void>();
+    ziskani.priFoceni = (vyfocene, onZahodit) async {
+      onZahodit(kontejner.read(vyfocene)[1].klic);
+      await konec.future;
+    };
+
     await klepni(tester, vKarte('poskozeni', find.byTooltip('Vyfotit')));
-    expect(ulozeni.ulozene, isEmpty);
+    expect(zdroj.fotky['ZK-26-0001'], isNull);
+    // Rozfocené se mezi nahrávanými neukazují.
+    expect(find.byKey(const Key('fotka-nahrava')), findsNothing);
 
-    // Se zapnutou zálohou se neukládá ani z galerie - tam fotky už jsou.
-    await tester.pumpWidget(const SizedBox());
-    await otevriZakazku(
-      tester,
-      nastaveni: const Nastaveni(
-        ukladatFotkyDoZarizeni: true,
-        novyDetail: false,
-      ),
-    );
-    await klepni(tester, vKarte('kola', find.byTooltip('Přidat z galerie')));
-    expect(ulozeni.ulozene, isEmpty);
+    konec.complete();
+    await tester.pumpAndSettle();
     expect(zdroj.fotky['ZK-26-0001'], hasLength(2));
-  });
-
-  testWidgets('nepovedenou zálohu aplikace ohlásí a fotku nahraje', (
-    tester,
-  ) async {
-    await otevriZakazku(
-      tester,
-      nastaveni: const Nastaveni(
-        ukladatFotkyDoZarizeni: true,
-        novyDetail: false,
-      ),
-    );
-    ulozeni.ulozeniSelze = true;
-
-    await tester.ensureVisible(vKarte('vin', find.byTooltip('Vyfotit')));
-    await tester.pumpAndSettle();
-    await tester.tap(vKarte('vin', find.byTooltip('Vyfotit')));
-    await tester.pump();
-
-    expect(
-      find.text('Fotku nejde uložit do telefonu - není v něm místo.'),
-      findsOneWidget,
-    );
-    await tester.pumpAndSettle();
-    expect(zdroj.fotky['ZK-26-0001'], hasLength(3));
+    expect(vKarte('poskozeni', find.text('2 fotky')), findsOneWidget);
   });
 
   Future<void> naKartuNastaveni(WidgetTester tester, Finder cil) async {
@@ -468,23 +414,6 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
-
-  testWidgets('zálohu jde zapnout jen s přístupem k fotkám', (tester) async {
-    await naZakazky(tester);
-    final prepinac = find.byKey(const Key('ukladat-do-zarizeni'));
-    await naKartuNastaveni(tester, prepinac);
-
-    ulozeni.pristup = false;
-    await tester.tap(prepinac);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(prepinac).value, isFalse);
-    expect(find.textContaining('Bez přístupu k fotkám'), findsOneWidget);
-
-    ulozeni.pristup = true;
-    await tester.tap(prepinac);
-    await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(prepinac).value, isTrue);
-  });
 
   testWidgets('fotka, která nešla nahrát, jde poslat znovu', (tester) async {
     await otevriZakazku(tester);

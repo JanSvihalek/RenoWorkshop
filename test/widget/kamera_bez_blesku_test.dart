@@ -10,7 +10,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/skener_screen.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/presentation/controllers/fotky_providers.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/screens/seriove_foceni_screen.dart';
+import 'package:renoworkshop/src/features/fotodokumentace/presentation/widgets/kontrola_vyfocenych.dart';
 
 /// Kamera jako na tabletu bez blesku a s pevným ostřením: spustí se, ale
 /// blesk ani ostření nastavit nejde. Na takovém tabletu focení u příjmu
@@ -111,6 +114,9 @@ class _KameraBezBlesku extends CameraPlatform with MockPlatformInterfaceMixin {
   Future<void> dispose(int cameraId) async => zavreno++;
 }
 
+/// Fotky z „probíhajícího" focení místo skutečné fronty.
+final _vyfocene = StateProvider<List<NahravanaFotka>>((ref) => const []);
+
 void main() {
   late CameraPlatform puvodni;
   late _KameraBezBlesku kamera;
@@ -146,7 +152,12 @@ void main() {
   ) async {
     await otevri(
       tester,
-      SerioveFoceniScreen(nadpis: 'Exteriér', onFotka: (_) {}),
+      SerioveFoceniScreen(
+        nadpis: 'Exteriér',
+        onFotka: (_) {},
+        vyfocene: _vyfocene,
+        onZahodit: (_) {},
+      ),
     );
 
     expect(find.byType(CameraPreview), findsOneWidget);
@@ -168,7 +179,12 @@ void main() {
     kamera.startSelze = true;
     await otevri(
       tester,
-      SerioveFoceniScreen(nadpis: 'Exteriér', onFotka: (_) {}),
+      SerioveFoceniScreen(
+        nadpis: 'Exteriér',
+        onFotka: (_) {},
+        vyfocene: _vyfocene,
+        onZahodit: (_) {},
+      ),
     );
 
     expect(
@@ -180,12 +196,15 @@ void main() {
 
   group('sériové focení', () {
     /// Focení otevřené přes jinou obrazovku - jde z něj tedy odejít zpět.
-    Future<void> otevriFoceni(
-      WidgetTester tester, {
-      void Function(Uint8List fotka)? onFotka,
-    }) async {
+    late ProviderContainer kontejner;
+
+    Future<void> otevriFoceni(WidgetTester tester) async {
+      kontejner = ProviderContainer();
+      addTearDown(kontejner.dispose);
+      final fotky = kontejner.read(_vyfocene.notifier);
       await tester.pumpWidget(
-        ProviderScope(
+        UncontrolledProviderScope(
+          container: kontejner,
           child: MaterialApp(
             home: Builder(
               builder: (context) => Scaffold(
@@ -195,7 +214,20 @@ void main() {
                       MaterialPageRoute<void>(
                         builder: (_) => SerioveFoceniScreen(
                           nadpis: 'Zjištěná poškození',
-                          onFotka: onFotka ?? (_) {},
+                          vyfocene: _vyfocene,
+                          onFotka: (data) => fotky.state = [
+                            ...fotky.state,
+                            NahravanaFotka(
+                              klic: '${fotky.state.length}',
+                              kategorie: KategorieFotky.poskozeni,
+                              jpeg: data,
+                              rozfocena: true,
+                            ),
+                          ],
+                          onZahodit: (klic) => fotky.state = [
+                            for (final f in fotky.state)
+                              if (f.klic != klic) f,
+                          ],
                         ),
                       ),
                     ),
@@ -254,11 +286,7 @@ void main() {
       expect(find.byKey(const Key('foceni-blesk')), findsNothing);
     });
 
-    testWidgets('po vyfocení je v rohu náhled s počtem', (tester) async {
-      final vyfocene = <Uint8List>[];
-      await otevriFoceni(tester, onFotka: vyfocene.add);
-      expect(find.byKey(const Key('foceni-nahled')), findsNothing);
-
+    Future<void> vyfot(WidgetTester tester) async {
       await tester.tap(find.byKey(const Key('foceni-spoust')));
       // Fotka se čte ze souboru - skutečné I/O, které v testu běží jen
       // uvnitř runAsync.
@@ -268,11 +296,104 @@ void main() {
         );
         await tester.pump();
       }
+    }
 
-      expect(vyfocene, hasLength(1));
+    testWidgets('po vyfocení je v rohu náhled s počtem', (tester) async {
+      await otevriFoceni(tester);
+      expect(find.byKey(const Key('foceni-nahled')), findsNothing);
+      expect(find.text('Zavřít'), findsOneWidget);
+
+      await vyfot(tester);
+
+      expect(kontejner.read(_vyfocene), hasLength(1));
       expect(find.byKey(const Key('foceni-nahled')), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
-      expect(find.text('Hotovo (1)'), findsOneWidget);
+      expect(find.text('Nahrát na server (1)'), findsOneWidget);
+    });
+
+    for (final (popis, velikost) in const [
+      ('telefon', Size(360, 740)),
+      ('tablet', Size(1180, 820)),
+    ]) {
+      testWidgets('nadpis i tlačítko se vejdou: $popis', (tester) async {
+        tester.view
+          ..physicalSize = velikost
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await otevriFoceni(tester);
+        await vyfot(tester);
+
+        final nadpis = tester.getRect(find.text('Zjištěná poškození'));
+        final tlacitko = tester.getRect(find.byKey(const Key('foceni-hotovo')));
+        expect(nadpis.overlaps(tlacitko), isFalse);
+        expect(nadpis.width, greaterThan(100));
+        expect(tlacitko.right, lessThanOrEqualTo(velikost.width));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('zpět fotky samo nenahraje, nejdřív se zeptá', (tester) async {
+      await otevriFoceni(tester);
+      await vyfot(tester);
+      await vyfot(tester);
+
+      Future<void> zpetA(String volba) async {
+        await tester.tap(find.byKey(const Key('foceni-zpet')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Vyfocené fotky: 2.'), findsOneWidget);
+        await tester.tap(find.text(volba));
+        await tester.pumpAndSettle();
+      }
+
+      await zpetA('Pokračovat ve focení');
+      expect(find.byType(SerioveFoceniScreen), findsOneWidget);
+      expect(kontejner.read(_vyfocene), hasLength(2));
+
+      await zpetA('Zahodit fotky');
+      expect(find.byType(SerioveFoceniScreen), findsNothing);
+      expect(kontejner.read(_vyfocene), isEmpty);
+    });
+
+    testWidgets('v otázce po zpět jde fotky i nahrát', (tester) async {
+      await otevriFoceni(tester);
+      await vyfot(tester);
+      // Systémové zpět na Androidu se ptá stejně.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nahrát na server'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SerioveFoceniScreen), findsNothing);
+      expect(kontejner.read(_vyfocene), hasLength(1));
+    });
+
+    testWidgets('nepovedenou fotku jde zahodit ještě při focení', (
+      tester,
+    ) async {
+      await otevriFoceni(tester);
+      await vyfot(tester);
+      await vyfot(tester);
+      expect(find.text('Nahrát na server (2)'), findsOneWidget);
+
+      Future<void> zahod() async {
+        await tester.tap(find.byKey(const Key('kontrola-zahodit')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Zahodit').last);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.byKey(const Key('foceni-nahled')));
+      await tester.pumpAndSettle();
+      // Začíná se tou, na kterou se klepnulo.
+      expect(find.text('2 / 2'), findsOneWidget);
+      await zahod();
+      expect(find.text('1 / 1'), findsOneWidget);
+      expect(kontejner.read(_vyfocene).single.klic, '0');
+
+      // Poslední zahozená - zpátky k focení a není co nahrát.
+      await zahod();
+      expect(find.byType(KontrolaVyfocenych), findsNothing);
+      expect(find.byKey(const Key('foceni-nahled')), findsNothing);
+      expect(find.text('Zavřít'), findsOneWidget);
     });
   });
 }

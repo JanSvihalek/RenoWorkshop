@@ -46,7 +46,6 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
   static const _klicSirkySloupcu = 'nastaveni.sirkySloupcu';
   static const _klicSkryteSloupce = 'nastaveni.skryteSloupce';
   static const _klicSlozkaFotek = 'nastaveni.slozkaFotek';
-  static const _klicUkladatDoZarizeni = 'nastaveni.ukladatFotkyDoZarizeni';
   static const _klicZobrazeni = 'nastaveni.zobrazeniZakazek';
   static const _klicSamoRozpoznatSpz = 'nastaveni.samoRozpoznatSpz';
   static const _klicUkazkovaData = 'nastaveni.ukazkovaData';
@@ -77,7 +76,6 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
         sirky: _sirkySloupcu(),
       ),
       slozkaFotek: _prazdneJakoNull(_prefs.getString(_klicSlozkaFotek)),
-      ukladatFotkyDoZarizeni: _prefs.getBool(_klicUkladatDoZarizeni) ?? false,
       samoRozpoznatSpz: _prefs.getBool(_klicSamoRozpoznatSpz) ?? false,
       rozsahZmen: RozsahZmen.z(_prefs.getString(_klicRozsahZmen)),
       novyDetail: !(_prefs.getBool(_klicPuvodniDetail) ?? false),
@@ -134,10 +132,6 @@ class SharedPreferencesNastaveni implements NastaveniUloziste {
         '$key|$value',
     ]);
     await _ulozNeboSmaz(_klicSlozkaFotek, nastaveni.slozkaFotek);
-    await _prefs.setBool(
-      _klicUkladatDoZarizeni,
-      nastaveni.ukladatFotkyDoZarizeni,
-    );
     await _prefs.setString(_klicZobrazeni, nastaveni.zobrazeniZakazek.name);
     await _prefs.setString(_klicRozsahZmen, nastaveni.rozsahZmen.naUctu);
     await _prefs.setBool(_klicPuvodniDetail, !nastaveni.novyDetail);

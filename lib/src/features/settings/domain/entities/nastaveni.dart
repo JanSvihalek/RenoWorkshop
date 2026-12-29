@@ -205,7 +205,6 @@ class Nastaveni {
     this.vychoziStavyHelios = const [],
     this.sloupce = const NastaveniSloupcu(),
     this.slozkaFotek,
-    this.ukladatFotkyDoZarizeni = false,
     this.samoRozpoznatSpz = false,
     this.zobrazeniZakazek = ZobrazeniZakazek.karty,
     this.skrytUdaje = false,
@@ -273,12 +272,6 @@ class Nastaveni {
   /// pobočka, než která zakázku založila.
   final String? slozkaFotek;
 
-  /// Fotky z fotoaparátu se hned po vyfocení uloží i do galerie telefonu.
-  ///
-  /// Vypnuté ve výchozím stavu: fotky zákaznických vozů v galerii
-  /// sdíleného telefonu nejsou samozřejmost a zabírají místo.
-  final bool ukladatFotkyDoZarizeni;
-
   /// Karty, nebo řádková tabulka. V tabulce se detail otevírá přes celou
   /// obrazovku i na tabletu - vedle tabulky by se nevešel.
   final ZobrazeniZakazek zobrazeniZakazek;
@@ -330,7 +323,6 @@ class Nastaveni {
     NastaveniSloupcu? sloupce,
     String? slozkaFotek,
     bool zrusSlozkuFotek = false,
-    bool? ukladatFotkyDoZarizeni,
     bool? samoRozpoznatSpz,
     ZobrazeniZakazek? zobrazeniZakazek,
     bool? skrytUdaje,
@@ -353,8 +345,6 @@ class Nastaveni {
       vychoziStavyHelios: vychoziStavyHelios ?? this.vychoziStavyHelios,
       sloupce: sloupce ?? this.sloupce,
       slozkaFotek: zrusSlozkuFotek ? null : (slozkaFotek ?? this.slozkaFotek),
-      ukladatFotkyDoZarizeni:
-          ukladatFotkyDoZarizeni ?? this.ukladatFotkyDoZarizeni,
       samoRozpoznatSpz: samoRozpoznatSpz ?? this.samoRozpoznatSpz,
       zobrazeniZakazek: zobrazeniZakazek ?? this.zobrazeniZakazek,
       skrytUdaje: skrytUdaje ?? this.skrytUdaje,
@@ -381,7 +371,6 @@ class Nastaveni {
           mapEquals(other.jmenaZpracovatelu, jmenaZpracovatelu) &&
           other.sloupce == sloupce &&
           other.slozkaFotek == slozkaFotek &&
-          other.ukladatFotkyDoZarizeni == ukladatFotkyDoZarizeni &&
           other.samoRozpoznatSpz == samoRozpoznatSpz &&
           other.zobrazeniZakazek == zobrazeniZakazek &&
           other.skrytUdaje == skrytUdaje &&
@@ -406,7 +395,6 @@ class Nastaveni {
     ),
     sloupce,
     slozkaFotek,
-    ukladatFotkyDoZarizeni,
     samoRozpoznatSpz,
     zobrazeniZakazek,
     skrytUdaje,

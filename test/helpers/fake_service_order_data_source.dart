@@ -381,7 +381,7 @@ class FakeServiceOrderDataSource
   }) async {
     posledniPobocka = pobocka;
     if (nahravaniSelze) {
-      throw const ServiceOrderException('Server neodpovídá.');
+      throw const ServiceOrderException('Server neodpovídá.', docasna: true);
     }
     final seznam = fotky.putIfAbsent(orderId, () => []);
     final fotka = Fotka(
