@@ -109,6 +109,9 @@ class _HlavickaTabletu extends ConsumerWidget {
     final naSirku = context.jeTelefonNaSirku;
     final vRadku = context.jeTablet || naSirku;
     final vyska = naSirku ? 36.0 : 40.0;
+    // Plocha pro prst kolem kolečka je vyšší než ostatní prvky.
+    final presah = MenuUzivatele.presah(vyska);
+    final hledaniPod = !vRadku && hledani;
 
     final nadpis = Column(
       mainAxisSize: MainAxisSize.min,
@@ -198,12 +201,12 @@ class _HlavickaTabletu extends ConsumerWidget {
       decoration: dekoraceHlavicky(palette),
       padding: EdgeInsets.fromLTRB(
         naSirku ? Insets.xl : Insets.xxl,
-        MediaQuery.paddingOf(context).top + (naSirku ? 5 : Insets.sm),
+        MediaQuery.paddingOf(context).top + (naSirku ? 5 : Insets.sm) - presah,
         // Vpravo i výřez telefonu na šířku.
         (naSirku ? Insets.xl : Insets.xxl) +
             MediaQuery.paddingOf(context).right,
         // S linkou dole 56 px jako hlavička zakázek, na šířku 46.
-        (naSirku ? 5 : Insets.sm) - 1,
+        (naSirku ? 5 : Insets.sm) - 1 - (hledaniPod ? 0 : presah),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,8 +227,8 @@ class _HlavickaTabletu extends ConsumerWidget {
               ...tlacitka,
             ],
           ),
-          if (!vRadku && hledani) ...[
-            const SizedBox(height: Insets.sm),
+          if (hledaniPod) ...[
+            SizedBox(height: Insets.sm - presah),
             _HledaniPlanu(vyska: vyska),
           ],
         ],

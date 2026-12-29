@@ -353,15 +353,22 @@ class _DenHlavicka extends ConsumerWidget {
         ? 5.0
         : Insets.sm;
     final strana = _naTelefonu(context) ? Insets.xl : Insets.xxl;
+    final kolecko = naTelefonu
+        ? 44.0
+        : naSirku
+        ? 36.0
+        : 40.0;
+    // Plocha pro prst kolem kolečka je vyšší než ostatní prvky.
+    final presah = MenuUzivatele.presah(kolecko);
     return Container(
       key: const Key('den-hlavicka'),
       decoration: dekoraceHlavicky(palette),
       padding: EdgeInsets.fromLTRB(
         strana,
-        MediaQuery.paddingOf(context).top + okraj,
+        MediaQuery.paddingOf(context).top + okraj - presah,
         strana + MediaQuery.paddingOf(context).right,
         // S linkou dole na tabletu 56 px jako hlavička zakázek.
-        okraj - 1,
+        okraj - 1 - presah,
       ),
       child: Row(
         children: [
@@ -409,11 +416,7 @@ class _DenHlavicka extends ConsumerWidget {
             jmeno: uzivatel?.displayName,
             email: uzivatel?.email,
             initials: uzivatel?.initials ?? 'RW',
-            velikost: naTelefonu
-                ? 44
-                : naSirku
-                ? 36
-                : 40,
+            velikost: kolecko,
           ),
         ],
       ),

@@ -56,6 +56,12 @@ abstract final class AppColors {
   /// Pruh "Ukázková data" - nesmí splynout s ničím, co znamená ostrá data.
   static const Color ukazkovaData = Color(0xFFFFB900);
 
+  /// Odhlásit - [danger] má na bílé jen 4,45 : 1 a na tmavé 3,6 : 1.
+  static Color odhlasit(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFFF7A7A)
+      : const Color(0xFFD40304);
+
   static const Color heliosGreen = Color(0xFF2E7D32);
 
   /// Zelená Heliosu na tmavém podkladu - tmavá by tam nebyla čitelná.

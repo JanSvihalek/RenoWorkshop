@@ -8,9 +8,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
+import '../../../../core/widgets/prepinac_voleb.dart';
 import '../../../auth/domain/entities/employee.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../auth/presentation/controllers/stav_serveru.dart';
+import '../../../auth/presentation/widgets/potvrzeni_odhlaseni.dart';
 import '../../../novinky/novinky.dart';
 import '../../../pruvodce/data/pruvodce_data_source.dart';
 import '../../../pruvodce/presentation/pruvodce_screen.dart';
@@ -68,7 +70,7 @@ class SettingsScreen extends ConsumerWidget {
       backgroundColor: palette.background,
       body: Column(
         children: [
-          _Hlavicka(onOdhlasit: () => _potvrdOdhlaseni(context, ref)),
+          _Hlavicka(onOdhlasit: () => potvrdOdhlaseni(context, ref)),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -98,35 +100,6 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  /// Odhlášení se ptá schválně: dílenský telefon se drží v rukavicích
-  /// a omylem odhlášený kolega se pak musí znovu prokazovat.
-  Future<void> _potvrdOdhlaseni(BuildContext context, WidgetRef ref) async {
-    final potvrzeno = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog.adaptive(
-        title: const Text('Odhlásit se?'),
-        content: const Text(
-          'Příště se budete muset znovu přihlásit firemním účtem.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Zrušit'),
-          ),
-          TextButton(
-            key: const Key('potvrdit-odhlaseni'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Odhlásit'),
-          ),
-        ],
-      ),
-    );
-
-    if (potvrzeno ?? false) {
-      await ref.read(authControllerProvider.notifier).signOut();
-    }
   }
 }
 
@@ -304,7 +277,7 @@ class _VzhledASpusteni extends ConsumerWidget {
       radky: [
         _Radek(
           titul: 'Režim',
-          dole: _Prepinac<RezimVzhledu>(
+          dole: PrepinacVoleb<RezimVzhledu>(
             hodnoty: RezimVzhledu.values,
             vybrana: nastaveni.vzhled,
             popisek: (rezim) => rezim.label,
@@ -382,7 +355,7 @@ class _ZmenyZakazek extends ConsumerWidget {
           popis:
               '${nastaveni.rozsahZmen.popis} Platí pro váš účet v aplikaci '
               'i na webu.',
-          dole: _Prepinac<RozsahZmen>(
+          dole: PrepinacVoleb<RozsahZmen>(
             key: const Key('rozsah-zmen'),
             hodnoty: RozsahZmen.values,
             vybrana: nastaveni.rozsahZmen,
@@ -1174,80 +1147,6 @@ class _Radek extends StatelessWidget {
             ],
           ),
           if (dole != null) ...[const SizedBox(height: Insets.md), dole!],
-        ],
-      ),
-    );
-  }
-}
-
-/// Přepínač z několika voleb - vybraná je „vystouplá" z podkladu. Velké
-/// terče se v rukavicích trefují líp než položky rozbalovacího seznamu.
-class _Prepinac<T> extends StatelessWidget {
-  const _Prepinac({
-    super.key,
-    required this.hodnoty,
-    required this.vybrana,
-    required this.popisek,
-    required this.onZmena,
-  });
-
-  final List<T> hodnoty;
-  final T vybrana;
-  final String Function(T hodnota) popisek;
-  final ValueChanged<T> onZmena;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: palette.background,
-        borderRadius: BorderRadius.circular(Radii.button),
-        border: Border.all(color: palette.hairline),
-      ),
-      child: Row(
-        children: [
-          for (final hodnota in hodnoty)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: hodnota == vybrana,
-                child: GestureDetector(
-                  onTap: () => onZmena(hodnota),
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: hodnota == vybrana
-                          ? palette.card
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(Radii.button - 3),
-                      border: hodnota == vybrana
-                          ? Border.all(color: palette.hairline2)
-                          : null,
-                      boxShadow: hodnota == vybrana ? palette.cardShadow : null,
-                    ),
-                    child: Text(
-                      popisek(hodnota),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.cardBody.copyWith(
-                        color: hodnota == vybrana
-                            ? palette.text
-                            : palette.muted,
-                        fontWeight: hodnota == vybrana
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

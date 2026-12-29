@@ -21,6 +21,7 @@ class MojePrava {
     this.nazvyPlanovacu = const {},
     this.reporty = const {},
     this.denniPlan = const {},
+    this.zarazeni,
   });
 
   /// Bez omezení - ukázková data a starší služba bez `/me`.
@@ -55,6 +56,10 @@ class MojePrava {
     for (final MapEntry(:key, :value) in nazvyPlanovacu.entries)
       if (smiPlanovat(key)) Branch(code: key, label: value),
   ];
+
+  /// Pobočka a útvar přihlášeného z Heliosu („Čestlice · Klempírna"),
+  /// `null`, když je služba nezná.
+  final String? zarazeni;
 
   bool get jeAdmin => role == 'admin';
 
@@ -91,6 +96,7 @@ class MojePrava {
     poradace: _prava(json['folders']),
     planovac: _prava(json['planner']),
     denniPlan: _prava(json['dayPlan']),
+    zarazeni: _zarazeni(json['department']),
     kapacita: {
       if (json['planner'] case final List<dynamic> pobocky)
         for (final p in pobocky)
@@ -111,6 +117,17 @@ class MojePrava {
           if (p case {'code': final String kod, 'reports': true}) kod,
     },
   );
+
+  /// `{branch, label}` -> „Čestlice · Klempírna"; co chybí, se vynechá.
+  static String? _zarazeni(Object? utvar) {
+    if (utvar is! Map<String, dynamic>) return null;
+    final casti = [
+      for (final klic in const ['branch', 'label'])
+        if (utvar[klic] case final String text when text.trim().isNotEmpty)
+          text.trim(),
+    ];
+    return casti.isEmpty ? null : casti.join(' · ');
+  }
 
   /// `[{code, access}]` -> kód -> `R`/`W`.
   static Map<String, String> _prava(Object? seznam) => {

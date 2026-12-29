@@ -105,8 +105,8 @@ class WorkshopSideNav extends StatelessWidget {
 /// Zakázky i plánovač klempírny mají stejný, na tabletu i na telefonu na
 /// šířku ([kompaktni]).
 ///
-/// Iniciály přihlášeného tu nejsou - jsou v hlavičce zakázek i s volbou
-/// vzhledu, dvakrát vedle sebe působily jako chyba.
+/// Iniciály přihlášeného tu nejsou - jsou v hlavičce zakázek s nabídkou
+/// účtu, dvakrát vedle sebe působily jako chyba.
 class RamNavigace extends StatelessWidget {
   const RamNavigace({
     super.key,

@@ -2979,8 +2979,14 @@ void main() {
         ),
         isTrue,
       );
-      expect(find.byKey(const Key('menu-uzivatele')), findsOneWidget);
       expect(find.text('Vytížení K · M · L · celkem'), findsOneWidget);
+      // Iniciály otevřou nabídku účtu, klepnutí mimo ji zavře.
+      await tester.tap(find.byKey(const Key('menu-uzivatele')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nabidka-uctu')), findsOneWidget);
+      await tester.tapAt(const Offset(400, 500));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nabidka-uctu')), findsNothing);
 
       // Mřížka od kraje ke kraji, pod ní legenda až dolů.
       final mrizka = tester.getRect(find.byKey(const Key('plan-mrizka')));

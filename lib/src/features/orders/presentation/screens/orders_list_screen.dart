@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -483,16 +484,38 @@ class _ListHeader extends ConsumerWidget {
       vyska: nizke ? 40 : Sizes.searchFieldHeight,
       zaobleni: nizke ? 12 : Radii.input,
     );
+    // Plocha pro prst kolem kolečka je větší než tlačítka vedle něj.
+    final presahVelky = MenuUzivatele.presah(40);
+    final presahMaly = MenuUzivatele.presah(34);
+    // Na telefonu na výšku je řádek zarovnaný nahoru, zbytek se posune sám.
+    Widget podPresahem(Widget prvek) => Padding(
+      padding: EdgeInsets.only(top: presahMaly),
+      child: prvek,
+    );
     List<Widget> tlacitka({required bool velka}) => [
-      _TlacitkoHeliosu(
-        naTmavem: naTmavem,
-        nacita: nacitaZHeliosu,
-        onPressed: onNacistZHeliosu,
-        velikost: velka ? 40 : 34,
+      if (velka)
+        _TlacitkoHeliosu(
+          naTmavem: naTmavem,
+          nacita: nacitaZHeliosu,
+          onPressed: onNacistZHeliosu,
+          velikost: 40,
+        )
+      else
+        podPresahem(
+          _TlacitkoHeliosu(
+            naTmavem: naTmavem,
+            nacita: nacitaZHeliosu,
+            onPressed: onNacistZHeliosu,
+          ),
+        ),
+      const SizedBox(width: Insets.sm),
+      if (velka)
+        _PrepinacZobrazeni(naTmavem: naTmavem, vyska: 32)
+      else
+        podPresahem(_PrepinacZobrazeni(naTmavem: naTmavem, vyska: 30)),
+      SizedBox(
+        width: math.max(0, Insets.sm - 2 * (velka ? presahVelky : presahMaly)),
       ),
-      const SizedBox(width: Insets.sm),
-      _PrepinacZobrazeni(naTmavem: naTmavem, vyska: velka ? 32 : 30),
-      const SizedBox(width: Insets.sm),
       MenuUzivatele(
         jmeno: employee?.displayName,
         email: employee?.email,
@@ -516,10 +539,10 @@ class _ListHeader extends ConsumerWidget {
                 : dekoraceHlavicky(palette),
             padding: EdgeInsets.fromLTRB(
               naSirku ? Insets.xl : Insets.xxl,
-              MediaQuery.paddingOf(context).top + Insets.sm,
+              MediaQuery.paddingOf(context).top + Insets.sm - presahVelky,
               naSirku ? Insets.xl : Insets.xxl,
               // S linkou dole přesně 56 px.
-              Insets.sm - 1,
+              Insets.sm - 1 - presahVelky,
             ),
             child: Row(
               children: [
@@ -547,7 +570,7 @@ class _ListHeader extends ConsumerWidget {
               : dekoraceHlavicky(palette),
           padding: EdgeInsets.fromLTRB(
             Insets.xxl,
-            MediaQuery.paddingOf(context).top + Insets.base,
+            MediaQuery.paddingOf(context).top + Insets.base - presahMaly,
             Insets.xxl,
             Insets.lg,
           ),
@@ -557,11 +580,17 @@ class _ListHeader extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: Text('Zakázky na dílně', style: titul)),
+                  Expanded(
+                    // I dole - na úzkém telefonu má nadpis dva řádky.
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: presahMaly),
+                      child: Text('Zakázky na dílně', style: titul),
+                    ),
+                  ),
                   ...tlacitka(velka: false),
                 ],
               ),
-              const SizedBox(height: Insets.lg),
+              SizedBox(height: Insets.lg - presahMaly),
               hledani(nizke: false),
             ],
           ),
