@@ -29,7 +29,7 @@ void main() {
     await controller.prihlaseniVyprselo('Důvod');
     expect(
       container.read(authControllerProvider),
-      isA<AuthSignedOut>().having((s) => s.errorMessage, 'důvod', isNull),
+      isA<AuthSignedOut>().having((s) => s.upozorneni, 'důvod', isNull),
     );
 
     await controller.signIn(SignInMethod.microsoftSso);
@@ -40,7 +40,11 @@ void main() {
     ]);
     expect(
       container.read(authControllerProvider),
-      isA<AuthSignedOut>().having((s) => s.errorMessage, 'důvod', 'Důvod'),
+      isA<AuthSignedOut>().having(
+        (s) => (s.upozorneni?.druh, s.upozorneni?.zprava),
+        'důvod',
+        (DruhUpozorneni.chyba, 'Důvod'),
+      ),
     );
     expect(repository.currentEmployee, isNull);
   });

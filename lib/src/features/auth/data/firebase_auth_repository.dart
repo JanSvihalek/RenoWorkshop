@@ -1,7 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_darwin/local_auth_darwin.dart' show IOSAuthMessages;
 
 import '../../../core/config/app_config.dart';
+import '../domain/biometrie.dart';
+import '../domain/entities/auth_state.dart';
 import '../domain/entities/employee.dart';
 import '../domain/platnost_prihlaseni.dart';
 import '../domain/repositories/auth_repository.dart';
@@ -12,7 +16,8 @@ import '../domain/repositories/auth_repository.dart';
 ///
 /// Biometrie neotevírá nové přihlášení: Firebase drží relaci i po zavření
 /// appky a Face ID / otisk ji jen odemyká. Když relace není, biometrické
-/// tlačítko se na login obrazovce vůbec nenabídne.
+/// tlačítko se na login obrazovce vůbec nenabídne. Jméno na obrazovce je
+/// součástí té relace, zvlášť se neukládá a s odhlášením zmizí.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository({FirebaseAuth? auth, LocalAuthentication? localAuth})
     : _auth = auth ?? FirebaseAuth.instance,
@@ -25,15 +30,16 @@ class FirebaseAuthRepository implements AuthRepository {
   Employee? get currentEmployee => _mapUser(_auth.currentUser);
 
   @override
-  Future<bool> isBiometricSignInAvailable() async {
-    if (_auth.currentUser == null) return false;
+  Future<DruhBiometrie?> biometrieZarizeni() async {
     try {
-      if (!await _localAuth.isDeviceSupported()) return false;
-      final dostupne = await _localAuth.getAvailableBiometrics();
-      return dostupne.isNotEmpty;
+      if (!await _localAuth.isDeviceSupported()) return null;
+      return DruhBiometrie.zeZarizeni(
+        defaultTargetPlatform,
+        await _localAuth.getAvailableBiometrics(),
+      );
     } on Exception {
-      // Zařízení bez biometrie nebo bez oprávnění - tlačítko prostě skryjeme.
-      return false;
+      // Zařízení bez biometrie nebo bez oprávnění - zbude Microsoft.
+      return null;
     }
   }
 
@@ -55,6 +61,17 @@ class FirebaseAuthRepository implements AuthRepository {
       }
       return employee;
     } on FirebaseAuthException catch (chyba) {
+      if (_zruseno.contains(chyba.code)) {
+        // Na iOS sem patří i okno zavřené po chybě „missing initial
+        // state", od zrušení ji nejde poznat - proto rada zkusit to znovu.
+        if (defaultTargetPlatform != TargetPlatform.iOS) {
+          throw const PrihlaseniZruseno();
+        }
+        throw const AuthException(
+          'Přihlášení se nedokončilo.',
+          druh: DruhUpozorneni.nedokonceno,
+        );
+      }
       throw AuthException(_zprava(chyba));
     }
   }
@@ -70,7 +87,10 @@ class FirebaseAuthRepository implements AuthRepository {
 
     if (casNaNovePrihlaseni(await _casPrihlaseni(), DateTime.now())) {
       await _auth.signOut();
-      throw const AuthException(hlaskaNovehoPrihlaseni);
+      throw const AuthException(
+        hlaskaNovehoPrihlaseni,
+        druh: DruhUpozorneni.vyprselo,
+      );
     }
 
     final bool overeno;
@@ -79,15 +99,26 @@ class FirebaseAuthRepository implements AuthRepository {
         localizedReason: 'Odemkněte RenoWorkshop',
         // Jen biometrie, ne PIN k telefonu - odemyká se firemní účet.
         biometricOnly: true,
+        // Bez PINu nemá iOS po neúspěchu nabízet „Zadat kód" - klepnutí na
+        // něj by ověření jen ukončilo. Prázdný text tlačítko skryje.
+        authMessages: const [IOSAuthMessages(localizedFallbackTitle: '')],
         // Ať se dialog neshodí, když uživatel na chvíli přepne appku.
         persistAcrossBackgrounding: true,
       );
+    } on LocalAuthException catch (chyba) {
+      throw chybaBiometrie(chyba);
     } on Exception catch (chyba) {
-      throw AuthException('Biometrické ověření selhalo: $chyba');
+      throw AuthException(
+        'Biometrické ověření selhalo: $chyba',
+        druh: DruhUpozorneni.biometrieNeuspela,
+      );
     }
 
     if (!overeno) {
-      throw const AuthException('Ověření bylo zrušeno.');
+      throw const AuthException(
+        'Biometrie uživatele nepoznala.',
+        druh: DruhUpozorneni.biometrieNeuspela,
+      );
     }
     return employee;
   }
@@ -138,14 +169,10 @@ class FirebaseAuthRepository implements AuthRepository {
         .join(' ');
   }
 
+  static const _zruseno = {'web-context-canceled', 'canceled', 'user-canceled'};
+
   static String _zprava(FirebaseAuthException chyba) {
     return switch (chyba.code) {
-      // Sem patří i zavření okna s chybou „missing initial state" -
-      // známá chyba Firebase na iOS s Microsoftem (firebase-ios-sdk
-      // #16277). Druhý pokus projde, Microsoft už účet zná.
-      'web-context-canceled' || 'canceled' || 'user-canceled' =>
-        'Přihlášení se nedokončilo. Zkuste to prosím znovu - druhý pokus '
-            'obvykle projde.',
       'network-request-failed' =>
         'Není připojení k síti. Zkuste to znovu, až budete online.',
       'account-exists-with-different-credential' =>
@@ -155,3 +182,22 @@ class FirebaseAuthRepository implements AuthRepository {
     };
   }
 }
+
+/// Co znamená chyba biometrie pro uživatele.
+Exception chybaBiometrie(LocalAuthException chyba) => switch (chyba.code) {
+  // Zavřel to sám, přerušil to systém, nebo nic nepřiložil.
+  LocalAuthExceptionCode.userCanceled ||
+  LocalAuthExceptionCode.systemCanceled ||
+  LocalAuthExceptionCode.authInProgress ||
+  LocalAuthExceptionCode.timeout ||
+  LocalAuthExceptionCode.userRequestedFallback => const PrihlaseniZruseno(),
+  LocalAuthExceptionCode.temporaryLockout ||
+  LocalAuthExceptionCode.biometricLockout => AuthException(
+    'Biometrie je zablokovaná (${chyba.code.name}).',
+    druh: DruhUpozorneni.biometrieZablokovana,
+  ),
+  _ => AuthException(
+    'Biometrické ověření selhalo: $chyba',
+    druh: DruhUpozorneni.biometrieNeuspela,
+  ),
+};

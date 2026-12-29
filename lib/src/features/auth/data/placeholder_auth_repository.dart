@@ -1,4 +1,5 @@
 import '../../orders/domain/entities/branch.dart';
+import '../domain/biometrie.dart';
 import '../domain/entities/employee.dart';
 import '../domain/repositories/auth_repository.dart';
 
@@ -14,10 +15,13 @@ class PlaceholderAuthRepository implements AuthRepository {
   PlaceholderAuthRepository({
     this.ssoDelay = const Duration(milliseconds: 1400),
     this.biometricDelay = const Duration(milliseconds: 1000),
-  });
+    this.biometrie = DruhBiometrie.obecna,
+    Employee? ulozeny,
+  }) : _currentEmployee = ulozeny;
 
   final Duration ssoDelay;
   final Duration biometricDelay;
+  final DruhBiometrie? biometrie;
 
   static final Employee _demoEmployee = Employee(
     id: 'placeholder-employee',
@@ -33,7 +37,7 @@ class PlaceholderAuthRepository implements AuthRepository {
   Employee? get currentEmployee => _currentEmployee;
 
   @override
-  Future<bool> isBiometricSignInAvailable() async => true;
+  Future<DruhBiometrie?> biometrieZarizeni() async => biometrie;
 
   @override
   Future<Employee> signInWithMicrosoft() async {

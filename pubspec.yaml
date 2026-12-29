@@ -2,7 +2,7 @@ name: renoworkshop
 description: "RenoWorkshop - interní dílenský tracker servisních zakázek RENOCAR a.s."
 publish_to: 'none'
 
-version: 2.13.5+1
+version: 2.13.6+1
 
 environment:
   sdk: ^3.11.5
@@ -28,6 +28,7 @@ dependencies:
   firebase_core: ^4.14.0
   firebase_auth: ^6.6.0
   local_auth: ^3.0.2
+  local_auth_darwin: ^2.0.3
   http: ^1.6.0
   google_mlkit_text_recognition: ^0.16.0
   camera: ^0.12.0+2
@@ -60,7 +61,6 @@ flutter:
 
   assets:
     - assets/mock/
-    - assets/icon/png/adaptive/renoworkshop-foreground-432.png
 
   fonts:
     - family: IBM Plex Sans

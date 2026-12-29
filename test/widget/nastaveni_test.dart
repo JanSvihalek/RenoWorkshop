@@ -19,9 +19,8 @@ void main() {
   late FakeServiceOrderDataSource zdroj;
   late PametoveNastaveni uloziste;
 
-  Future<void> spust(WidgetTester tester, {bool serverOdpovida = true}) async {
-    zdroj = FakeServiceOrderDataSource([buildOrderDto(id: 'ZK-26-0001')])
-      ..serverOdpovida = serverOdpovida;
+  Future<void> spust(WidgetTester tester) async {
+    zdroj = FakeServiceOrderDataSource([buildOrderDto(id: 'ZK-26-0001')]);
     uloziste = PametoveNastaveni();
     await tester.pumpWidget(
       ProviderScope(
@@ -71,7 +70,9 @@ void main() {
   testWidgets('nedostupný server poradí wi-fi a klepnutím zkusí znovu', (
     tester,
   ) async {
-    await spust(tester, serverOdpovida: false);
+    await spust(tester);
+    // Bez služby by se nepřihlásil - vypadne až potom.
+    zdroj.serverOdpovida = false;
     await naNastaveni(tester);
 
     expect(find.text('Nedostupný'), findsOneWidget);

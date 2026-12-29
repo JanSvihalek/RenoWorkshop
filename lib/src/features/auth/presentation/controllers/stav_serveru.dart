@@ -8,7 +8,7 @@ import '../../../orders/presentation/controllers/orders_providers.dart';
 export '../../../orders/presentation/controllers/orders_providers.dart'
     show buildSeSluzbouProvider, pouzivaApiProvider;
 
-/// Co ukazuje řádek pod přihlášením.
+/// Dostupnost služby - v nastavení a pro upozornění na přihlášení.
 enum StavServeru {
   /// Dotaz na službu ještě běží.
   zjistuje('Zjišťuji…'),
@@ -24,14 +24,7 @@ enum StavServeru {
 
   const StavServeru(this.popisek);
 
-  /// Stejný text na přihlášení i v nastavení, ať technik nevidí na
-  /// jednom místě „Online" a na druhém „Připojeno".
   final String popisek;
-
-  /// Pro řádek pod přihlášením: „Server: připojeno". Ukázková data
-  /// nejsou stav serveru, ta zůstávají samostatně.
-  String get sPopisem =>
-      this == StavServeru.ukazka ? popisek : 'Server: ${popisek.toLowerCase()}';
 }
 
 /// Jak často se to zkouší znovu, dokud server neodpovídá. Technik zapne

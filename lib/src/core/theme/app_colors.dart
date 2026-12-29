@@ -27,6 +27,26 @@ abstract final class AppColors {
   // Odvozené / doplňkové odstíny.
   static const Color loginGradientTop = Color(0xFF0A2A5C);
   static const Color loginGradientBottom = Color(0xFF02142F);
+
+  /// Přihlášení na tmavém přechodu (telefon a levý panel tabletu) - stejné
+  /// ve světlém i tmavém vzhledu.
+  static const Color loginTlacitko = Color(0xFF152A4B);
+  static const Color loginTlacitkoOkraj = Color(0xFF47618A);
+  static const Color loginVedlejsi = Color(0xFFB4C2D3);
+  static const Color loginVerze = Color(0xFF93A5BB);
+  static const Color loginObrysKlice = Color(0xFF0B2E63);
+
+  /// Žluté upozornění na tmavém podkladu a na světlém.
+  static const Color upozorneniTmave = Color(0xFF26303F);
+  static const Color upozorneniTmaveOkraj = Color(0xFF7A6840);
+  static const Color upozorneniTmaveText = Color(0xFFE3EAF2);
+  static const Color upozorneniZluta = Color(0xFFF5C26B);
+  static const Color upozorneniSvetle = Color(0xFFFFF4E0);
+  static const Color upozorneniSvetleOkraj = Color(0xFFEBCF97);
+  static const Color upozorneniSvetleNadpis = Color(0xFF6B4300);
+
+  /// Text na žlutém štítku Ukázková data.
+  static const Color stitekUkazkyText = Color(0xFF3D2700);
   static const Color repairBlue = Color(0xFF1668C9);
   static const Color qualityBlue = Color(0xFF0B3E7A);
   static const Color readyGreen = Color(0xFF1E7A5A);

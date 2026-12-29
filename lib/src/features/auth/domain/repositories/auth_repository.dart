@@ -1,3 +1,5 @@
+import '../biometrie.dart';
+import '../entities/auth_state.dart';
 import '../entities/employee.dart';
 
 /// Kontrakt přihlášení zaměstnance.
@@ -10,12 +12,13 @@ import '../entities/employee.dart';
 ///   - token v secure storage (Keychain / Keystore).
 /// Registrace účtů se nikdy neotevírá veřejně - účty spravuje IT přes Entra ID.
 abstract interface class AuthRepository {
-  /// Aktuálně přihlášený zaměstnanec, nebo `null`.
+  /// Účet uložený v zařízení, nebo `null`. Po spuštění ho odemyká
+  /// biometrie, odhlášení ho smaže i se jménem.
   Employee? get currentEmployee;
 
-  /// Je na zařízení zaregistrovaná biometrie a uložený účet?
-  /// Pokud ne, login obrazovka biometrické tlačítko skryje.
-  Future<bool> isBiometricSignInAvailable();
+  /// Čím jde na zařízení odemykat. `null`, když biometrii nemá nebo není
+  /// nastavená - přihlašuje se pak jen přes Microsoft.
+  Future<DruhBiometrie?> biometrieZarizeni();
 
   /// Přihlášení firemním účtem (interaktivní OIDC flow).
   Future<Employee> signInWithMicrosoft();
@@ -26,11 +29,17 @@ abstract interface class AuthRepository {
   Future<void> signOut();
 }
 
+/// Uživatel přihlášení nebo ověření sám zavřel. Není to chyba.
+class PrihlaseniZruseno implements Exception {
+  const PrihlaseniZruseno();
+}
+
 /// Chyba přihlášení prezentovatelná uživateli.
 class AuthException implements Exception {
-  const AuthException(this.message);
+  const AuthException(this.message, {this.druh = DruhUpozorneni.chyba});
 
   final String message;
+  final DruhUpozorneni druh;
 
   @override
   String toString() => 'AuthException: $message';

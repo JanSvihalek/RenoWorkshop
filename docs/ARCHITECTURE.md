@@ -129,7 +129,7 @@ ne přes `dart:io` - jde ji tak přepnout v testech.
 | Titul v hlavičce | 25 px | 21 px |
 | Zpět | chevron | šipka |
 | Hlavní CTA | radius 13 | pill, radius 26 |
-| Biometrie | "Přihlásit se přes Face ID" | "Odemknout otiskem prstu" |
+| Biometrie | "Odemknout přes Face ID" / "Touch ID" podle zařízení | "Odemknout biometricky" |
 | Spodní navigace | outline ikony, label 10.5 | plná aktivní ikona, label 11.5 |
 
 ## Design tokeny

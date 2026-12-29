@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/firebase_auth_repository.dart';
+import '../../domain/biometrie.dart';
 import '../../domain/entities/auth_state.dart';
 import '../../domain/entities/employee.dart';
+import '../../domain/platnost_prihlaseni.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../../orders/presentation/controllers/orders_providers.dart';
 import '../../../../app/log_udalosti_provider.dart';
 import '../../../../core/soubory/docasne_soubory.dart';
 
@@ -26,13 +29,16 @@ final currentEmployeeProvider = Provider<Employee?>((ref) {
   return state is AuthSignedIn ? state.employee : null;
 });
 
-/// Zda vůbec nabízet biometrické tlačítko.
-final biometricAvailableProvider = FutureProvider<bool>(
-  (ref) => ref.watch(authRepositoryProvider).isBiometricSignInAvailable(),
+/// Čím jde na zařízení odemykat. Zjišťuje se při každém otevření
+/// přihlášení - biometrii si uživatel mohl mezitím nastavit.
+final biometrieZarizeniProvider = FutureProvider.autoDispose<DruhBiometrie?>(
+  (ref) => ref
+      .watch(authRepositoryProvider)
+      .biometrieZarizeni()
+      .timeout(const Duration(seconds: 2), onTimeout: () => null),
 );
 
-/// Řídí přihlašovací flow. Reálné ověření přijde ve fázi 2 výměnou
-/// [authRepositoryProvider] - tenhle controller ani UI se měnit nebudou.
+/// Řídí přihlášení, odemčení a odhlášení.
 class AuthController extends Notifier<AuthState> {
   /// Appka po spuštění vždycky začíná na login obrazovce, i když Firebase
   /// drží platnou relaci. Uložená relace se projeví jen tím, že se nabídne
@@ -41,9 +47,35 @@ class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() => const AuthSignedOut();
 
+  /// Ověření se samo spustí jen jednou za běh aplikace, a jen jako první
+  /// věc - ne po odhlášení, zrušení ani neúspěchu.
+  bool _samoUzBylo = false;
+
+  /// Spustí odemčení hned po otevření aplikace, když je co odemknout.
+  Future<void> odemkniSamo({required bool jdeOdemknout}) async {
+    if (_samoUzBylo) return;
+    _samoUzBylo = true;
+    if (jdeOdemknout) await signIn(SignInMethod.biometric);
+  }
+
   Future<void> signIn(SignInMethod method) async {
-    if (state is AuthSigningIn) return;
-    state = AuthSigningIn(method);
+    final pred = state;
+    if (pred is! AuthSignedOut) return;
+    _samoUzBylo = true;
+    state = AuthSigningIn(method, predchozi: pred.upozorneni);
+
+    // Bez služby by se uživatel dostal jen k prázdnému seznamu s chybou.
+    if (ref.read(pouzivaApiProvider) &&
+        !await ref.read(serviceOrderDataSourceProvider).serverBezi()) {
+      _zapisChybu('Služba není dostupná', method);
+      state = AuthSignedOut(
+        upozorneni: UpozorneniPrihlaseni(
+          DruhUpozorneni.nedostupna,
+          pokus: method,
+        ),
+      );
+      return;
+    }
 
     final repository = ref.read(authRepositoryProvider);
     try {
@@ -56,23 +88,56 @@ class AuthController extends Notifier<AuthState> {
         ..udalost('prihlaseni', detail: method.name);
       // Co se nasbíralo před přihlášením (i jeho chyby), jde hned.
       unawaited(log.odesli());
+    } on PrihlaseniZruseno {
+      state = AuthSignedOut(upozorneni: _poZruseni(method, pred.upozorneni));
     } on AuthException catch (error) {
-      ref
-          .read(logUdalostiProvider)
-          .chyba('prihlaseni_chyba', error.message, detail: method.name);
-      // Vypršelé přihlášení biometrie odemknout nemůže - tlačítko zmizí.
-      ref.invalidate(biometricAvailableProvider);
-      state = AuthSignedOut(errorMessage: error.message);
+      _zapisChybu(error.message, method);
+      // Biometrii mohl mezitím někdo v zařízení vypnout. Zablokovanou by
+      // zařízení hlásilo taky jako vypnutou a zmizelo by i jméno.
+      if (error.druh == DruhUpozorneni.biometrieNeuspela) {
+        ref.invalidate(biometrieZarizeniProvider);
+      }
+      state = AuthSignedOut(
+        upozorneni: UpozorneniPrihlaseni(error.druh, zprava: error.message),
+      );
     } catch (error, zasobnik) {
+      _zapisChybu(error, method, zasobnik: zasobnik);
+      state = AuthSignedOut(
+        upozorneni: UpozorneniPrihlaseni(
+          DruhUpozorneni.chyba,
+          zprava: 'Přihlášení se nezdařilo: $error',
+        ),
+      );
+    }
+  }
+
+  /// Zrušená biometrie nechá čistou obrazovku, zrušený Microsoft vrátí, co
+  /// na ní bylo. Nedostupná služba už mezitím odpověděla.
+  static UpozorneniPrihlaseni? _poZruseni(
+    SignInMethod metoda,
+    UpozorneniPrihlaseni? predchozi,
+  ) =>
+      metoda == SignInMethod.biometric ||
+          predchozi?.druh == DruhUpozorneni.nedostupna
+      ? null
+      : predchozi;
+
+  void _zapisChybu(Object chyba, SignInMethod metoda, {StackTrace? zasobnik}) =>
       ref
           .read(logUdalostiProvider)
           .chyba(
             'prihlaseni_chyba',
-            error,
+            chyba,
             zasobnik: zasobnik,
-            detail: method.name,
+            detail: metoda.name,
           );
-      state = AuthSignedOut(errorMessage: 'Přihlášení se nezdařilo: $error');
+
+  /// Služba zase odpovídá (technik zapnul wi-fi) - upozornění zmizí samo.
+  void sluzbaOdpovida() {
+    if (state case AuthSignedOut(
+      upozorneni: UpozorneniPrihlaseni(druh: DruhUpozorneni.nedostupna),
+    )) {
+      state = const AuthSignedOut();
     }
   }
 
@@ -84,8 +149,14 @@ class AuthController extends Notifier<AuthState> {
     try {
       await ref.read(authRepositoryProvider).signOut();
       unawaited(uklidDocasneSoubory());
-      ref.invalidate(biometricAvailableProvider);
-      state = AuthSignedOut(errorMessage: zprava);
+      state = AuthSignedOut(
+        upozorneni: UpozorneniPrihlaseni(
+          jeHlaskaNovehoPrihlaseni(zprava)
+              ? DruhUpozorneni.vyprselo
+              : DruhUpozorneni.chyba,
+          zprava: zprava,
+        ),
+      );
     } finally {
       _odhlasuje = false;
     }

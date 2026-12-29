@@ -13,15 +13,15 @@ abstract final class AppFonts {
 abstract final class AppTextStyles {
   static const TextStyle loginTitle = TextStyle(
     fontFamily: AppFonts.sans,
-    fontSize: 33,
+    fontSize: 36,
     fontWeight: FontWeight.w600,
-    letterSpacing: -0.825, // -0.025em
+    letterSpacing: -0.9, // -0.025em
     height: 1.05,
   );
 
   static const TextStyle loginSubtitle = TextStyle(
     fontFamily: AppFonts.sans,
-    fontSize: 14.5,
+    fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.5,
   );
@@ -90,7 +90,7 @@ abstract final class AppTextStyles {
     letterSpacing: 1.1, // .1em
   );
 
-  /// Mono label - stavová řádka loginu, číslo zakázky v detailu.
+  /// Mono label - číslo zakázky v detailu, verze v nastavení.
   static const TextStyle monoLabel = TextStyle(
     fontFamily: AppFonts.mono,
     fontSize: 10.5,
