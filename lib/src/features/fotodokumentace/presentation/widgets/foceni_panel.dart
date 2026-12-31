@@ -8,8 +8,7 @@ import '../../domain/entities/fotka.dart';
 import '../controllers/foceni_controller.dart';
 import 'foceni_snimky.dart';
 
-/// Světlá (podle vzhledu) část focení: kontrola, nahrávání a výsledek. Na
-/// telefonu celá obrazovka, na tabletu panel vlevo vedle fotoaparátu.
+/// Světlá (podle vzhledu) část focení: kontrola, nahrávání a výsledek.
 class PanelFoceni extends StatelessWidget {
   const PanelFoceni({
     super.key,
@@ -19,7 +18,6 @@ class PanelFoceni extends StatelessWidget {
     required this.tlacitka,
     this.vlevo,
     this.nadTlacitky,
-    this.posun,
     this.tlacitkaVRadku = false,
   });
 
@@ -30,12 +28,9 @@ class PanelFoceni extends StatelessWidget {
   final Widget? vlevo;
   final List<Widget> slivers;
   final Widget? nadTlacitky;
-
-  /// Prázdné = bez lišty dole (natáčí se video).
   final List<Widget> tlacitka;
-  final ScrollController? posun;
 
-  /// Telefon naležato - tlačítka pod sebou by zabrala půl displeje.
+  /// Na šířku - tlačítka pod sebou by zabrala půl displeje.
   final bool tlacitkaVRadku;
 
   @override
@@ -106,45 +101,44 @@ class PanelFoceni extends StatelessWidget {
             child: SafeArea(
               top: false,
               bottom: false,
-              child: CustomScrollView(controller: posun, slivers: slivers),
+              child: CustomScrollView(slivers: slivers),
             ),
           ),
           ?nadTlacitky,
-          if (tlacitka.isNotEmpty)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.card,
-                border: Border(top: BorderSide(color: palette.hairline2)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Insets.xl,
-                    vertical: Insets.base,
-                  ),
-                  child: tlacitkaVRadku
-                      ? Row(
-                          children: [
-                            for (final (i, t) in tlacitka.indexed) ...[
-                              if (i > 0) const SizedBox(width: Insets.sm),
-                              Expanded(child: t),
-                            ],
-                          ],
-                        )
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (i, t) in tlacitka.indexed) ...[
-                              if (i > 0) const SizedBox(height: Insets.sm),
-                              t,
-                            ],
-                          ],
-                        ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: palette.card,
+              border: Border(top: BorderSide(color: palette.hairline2)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Insets.xl,
+                  vertical: Insets.base,
                 ),
+                child: tlacitkaVRadku
+                    ? Row(
+                        children: [
+                          for (final (i, t) in tlacitka.indexed) ...[
+                            if (i > 0) const SizedBox(width: Insets.sm),
+                            Expanded(child: t),
+                          ],
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, t) in tlacitka.indexed) ...[
+                            if (i > 0) const SizedBox(height: Insets.sm),
+                            t,
+                          ],
+                        ],
+                      ),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -170,18 +164,6 @@ Widget textPanelu(BuildContext context, String text) => SliverToBoxAdapter(
     child: _text(context, text),
   ),
 );
-
-/// Počet a velikost nad mřížkou - na tabletu, kde je nadpis název části.
-Widget souhrnPanelu(BuildContext context, String pocet, String kde) =>
-    SliverToBoxAdapter(
-      child: Padding(
-        padding: _okraj,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [_text(context, pocet, tucne: true), _text(context, kde)],
-        ),
-      ),
-    );
 
 Widget mrizkaPanelu(List<Widget> dlazdice) => SliverPadding(
   padding: _okraj,

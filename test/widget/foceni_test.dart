@@ -677,7 +677,9 @@ void main() {
       expect(find.text('0:00 / 0:18'), findsOneWidget);
     });
 
-    testWidgets('tablet: při natáčení je panel jen ke čtení', (tester) async {
+    testWidgets('tablet: přepínač je pod spouští a ta neuskočí', (
+      tester,
+    ) async {
       await otevri(tester, velikost: _tablet, snimku: 2);
       final spoust = tester.getCenter(tl('foceni-spoust'));
       expect(spoust.dy, closeTo(_tablet.height / 2, 40));
@@ -686,80 +688,42 @@ void main() {
       expect(foto.dy, greaterThan(spoust.dy));
       expect(video.dy, greaterThan(foto.dy));
       expect(video.dx, foto.dx);
+      expect(find.byIcon(Icons.photo_camera_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.videocam_rounded), findsOneWidget);
 
       await nataceni(tester);
       expect(tester.getCenter(tl('foceni-spoust')), spoust);
       expect(find.text('0:00 / 2:00'), findsOneWidget);
-      for (final skryte in ['foceni-zpet', 'foceni-nahrat']) {
+      for (final skryte in ['foceni-zpet', 'foceni-nahled', 'foceni-hotovo']) {
         expect(tl(skryte), findsNothing, reason: skryte);
       }
-      await tester.tap(find.byType(DlazdiceSnimku).first);
-      await tester.pump();
-      expect(find.text('Fotka 1 z 2'), findsNothing);
       await tester.tap(tl('foceni-spoust'));
       await dopis(tester);
       await tester.pumpAndSettle();
-      expect(find.text('2 fotky a 1 video'), findsOneWidget);
-      expect(tl('foceni-nahrat'), findsOneWidget);
+      await klepni(tester, tl('foceni-hotovo'));
+      expect(find.textContaining('2 fotky a 1 video'), findsOneWidget);
     });
   });
 
   group('tablet na šířku', () {
-    testWidgets('snímky jsou hned v panelu a nahrává se z něj', (tester) async {
-      await otevri(tester, velikost: _tablet);
-      expect(find.textContaining('Zatím nic nevyfoceno.'), findsOneWidget);
-      ovladani().vyfoceno(jpeg);
-      ovladani().vyfoceno(jpeg);
-      await tester.pumpAndSettle();
-      expect(find.text('2 fotky'), findsOneWidget);
-      expect(find.text('Zatím jen v tabletu · asi 0,1 MB'), findsOneWidget);
+    testWidgets('kontroluje se přes Hotovo jako na telefonu', (tester) async {
+      await otevri(tester, velikost: _tablet, snimku: 2);
+      expect(find.byType(DlazdiceSnimku), findsNothing);
+      expect(tl('foceni-nahrat'), findsNothing);
+      await klepni(tester, tl('foceni-hotovo'));
+      expect(find.textContaining('jen v tabletu'), findsOneWidget);
       expect(find.byType(DlazdiceSnimku), findsNWidgets(2));
-      expect(tl('foceni-spoust'), findsOneWidget);
-      expect(tl('foceni-hotovo'), findsNothing);
 
-      final brana = Completer<void>();
-      zdroj.branaNahravani = () => brana.future;
+      await klepni(tester, find.byType(DlazdiceSnimku).first);
+      expect(find.text('Fotka 1 z 2'), findsOneWidget);
+      await klepni(tester, tl('snimek-zpet'));
       await klepni(tester, find.text('Nahrát na server (2)'));
-      expect(
-        find.text('Focení je pozastavené, dokud se nahrává.'),
-        findsOneWidget,
-      );
-      expect(tl('foceni-spoust'), findsNothing);
-      brana.complete();
-      await tester.pumpAndSettle();
       expect(find.text('Vše je na serveru'), findsOneWidget);
       await klepni(tester, find.text('Pokračovat ve focení'));
       expect(tl('foceni-spoust'), findsOneWidget);
     });
 
-    testWidgets('nový snímek je vidět, i když se mřížka posouvá', (
-      tester,
-    ) async {
-      await otevri(tester, velikost: _tablet, snimku: 30);
-      final posledni = tester.getRect(find.byType(DlazdiceSnimku).last);
-      final patka = tester.getRect(tl('foceni-nahrat'));
-      expect(posledni.bottom, lessThanOrEqualTo(patka.top));
-      expect(
-        find.byKey(ValueKey('snimek-${snimky().last.klic}')).hitTestable(),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('zvětšený snímek nechá panel vidět', (tester) async {
-      await otevri(tester, velikost: _tablet, snimku: 2);
-      await klepni(tester, find.byType(DlazdiceSnimku).first);
-      expect(find.text('Fotka 1 z 2'), findsOneWidget);
-      expect(tl('foceni-nahrat').hitTestable(), findsOneWidget);
-      // Klepnutí na jiný náhled přepne.
-      await klepni(tester, find.byType(DlazdiceSnimku).last);
-      expect(find.text('Fotka 2 z 2'), findsOneWidget);
-      await klepni(tester, find.text('Zpět k focení'));
-      expect(tl('foceni-spoust').hitTestable(), findsOneWidget);
-    });
-
-    testWidgets('odchod nabídne rovnou nahrání, okno má 480 bodů', (
-      tester,
-    ) async {
+    testWidgets('odchod se zeptá, okno má 480 bodů', (tester) async {
       await otevri(tester, velikost: _tablet, snimku: 2);
       await klepni(tester, tl('foceni-zpet'));
       expect(find.textContaining('V tabletu máte 2 fotky.'), findsOneWidget);
@@ -768,20 +732,38 @@ void main() {
         matching: find.byType(SingleChildScrollView),
       );
       expect(tester.getSize(okno).width, 480);
-      await klepni(tester, find.text('Nahrát na server (2)').last);
-      expect(find.text('Vše je na serveru'), findsOneWidget);
-    });
-
-    testWidgets('po výpadku jde pokračovat ve focení', (tester) async {
-      await otevri(tester, velikost: _tablet, snimku: 1);
-      zdroj.nahravaniSelze = true;
-      await klepni(tester, tl('foceni-nahrat'));
-      expect(find.text('Focení je pozastavené.'), findsOneWidget);
-      await klepni(tester, find.text('Pokračovat ve focení'));
-      expect(tl('foceni-spoust'), findsOneWidget);
-      expect(snimky(), hasLength(1));
+      await klepni(tester, find.text('Zkontrolovat a nahrát'));
+      expect(find.text('Zkontrolujte před nahráním'), findsOneWidget);
     });
   });
+
+  // Kolem obrazu nesmí být žádný pruh, ani když se natáčí.
+  for (final (popis, velikost) in const [
+    ('telefon', _telefon),
+    ('telefon naležato', _telefonNaSirku),
+    ('tablet na výšku', _tabletNaVysku),
+    ('tablet na šířku', _tablet),
+  ]) {
+    testWidgets('obraz je přes celou obrazovku: $popis', (tester) async {
+      Rect obraz() => tester.getRect(
+        find
+            .ancestor(
+              of: find.byType(CameraPreview),
+              matching: find.byType(FittedBox),
+            )
+            .first,
+      );
+
+      await otevri(tester, velikost: velikost, snimku: 2);
+      expect(obraz(), Offset.zero & velikost);
+      await klepni(tester, tl('foceni-rezim-video'));
+      kamera.video = mp4();
+      await klepni(tester, tl('foceni-spoust'));
+      expect(obraz(), Offset.zero & velikost);
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
+    });
+  }
 
   testWidgets('tablet na výšku má rozložení telefonu', (tester) async {
     await otevri(tester, velikost: _tabletNaVysku, snimku: 1);
@@ -809,7 +791,6 @@ void main() {
           pismo: pismo,
           tmavy: pismo == 2,
         );
-        final sirokyTablet = velikost == _tablet;
 
         void velikosti(List<String> klice) {
           expect(tester.takeException(), isNull);
@@ -844,10 +825,8 @@ void main() {
         await klepni(tester, tl('foceni-zpet'));
         velikosti([]);
         await klepni(tester, find.text('Zpět k focení'));
-        if (!sirokyTablet) {
-          velikosti(['foceni-hotovo', 'foceni-nahled']);
-          await klepni(tester, tl('foceni-hotovo'));
-        }
+        velikosti(['foceni-hotovo', 'foceni-nahled']);
+        await klepni(tester, tl('foceni-hotovo'));
         velikosti(['foceni-zpet', 'foceni-nahrat', 'foceni-zahodit-vse']);
         for (final dlazdice in [
           find.byType(DlazdiceSnimku).first,

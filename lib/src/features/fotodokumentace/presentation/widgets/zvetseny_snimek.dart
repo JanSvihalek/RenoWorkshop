@@ -11,9 +11,6 @@ import 'prohlizeni_fotek.dart';
 /// Zvětšený snímek při kontrole: listování, zvětšení prsty, přehrání videa
 /// a smazání.
 /// Na serveru ještě žádný z nich není.
-///
-/// Na telefonu přes celou obrazovku, na tabletu jen přes obraz
-/// fotoaparátu - panel se snímky zůstává vidět.
 class ZvetsenySnimek extends StatefulWidget {
   const ZvetsenySnimek({
     super.key,
@@ -22,7 +19,6 @@ class ZvetsenySnimek extends StatefulWidget {
     required this.onZmena,
     required this.onSmazat,
     required this.onZpet,
-    this.naTabletu = false,
   });
 
   final List<NahravanaFotka> snimky;
@@ -32,7 +28,6 @@ class ZvetsenySnimek extends StatefulWidget {
   final ValueChanged<String> onZmena;
   final ValueChanged<String> onSmazat;
   final VoidCallback onZpet;
-  final bool naTabletu;
 
   @override
   State<ZvetsenySnimek> createState() => _ZvetsenySnimekState();
@@ -47,20 +42,6 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
   int get _index {
     final i = widget.snimky.indexWhere((f) => f.klic == widget.klic);
     return i < 0 ? 0 : i;
-  }
-
-  @override
-  void didUpdateWidget(ZvetsenySnimek stary) {
-    super.didUpdateWidget(stary);
-    // Klepnutí na jiný náhled v panelu na tabletu. Přechod hlásí změnu
-    // stránky zpátky nahoru, proto až po vykreslení.
-    if (stary.klic == widget.klic) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_stranky.hasClients) return;
-      if (_stranky.page?.round() == _index) return;
-      setState(() => _zvetseno = false);
-      _stranky.jumpToPage(_index);
-    });
   }
 
   @override
@@ -87,7 +68,6 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
             color: AppColors.bgDark,
             child: SafeArea(
               bottom: false,
-              left: !widget.naTabletu,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: Insets.sm,
@@ -95,18 +75,15 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
                 ),
                 child: Row(
                   children: [
-                    if (widget.naTabletu)
-                      const SizedBox(width: Insets.sm)
-                    else
-                      IconButton(
-                        key: const Key('snimek-zpet'),
-                        tooltip: 'Zpět',
-                        onPressed: widget.onZpet,
-                        icon: const Icon(
-                          Icons.arrow_back_rounded,
-                          color: Colors.white,
-                        ),
+                    IconButton(
+                      key: const Key('snimek-zpet'),
+                      tooltip: 'Zpět',
+                      onPressed: widget.onZpet,
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
                       ),
+                    ),
                     Expanded(
                       child: Text(
                         poradiSnimku(snimky[index], index, snimky.length),
@@ -128,19 +105,6 @@ class _ZvetsenySnimekState extends State<ZvetsenySnimek> {
                       icon: const Icon(Icons.delete_outline_rounded),
                       label: const Text('Smazat'),
                     ),
-                    if (widget.naTabletu) ...[
-                      const SizedBox(width: Insets.sm),
-                      FilledButton(
-                        key: const Key('snimek-zpet'),
-                        onPressed: widget.onZpet,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.primary,
-                          minimumSize: const Size(48, 48),
-                        ),
-                        child: const Text('Zpět k focení'),
-                      ),
-                    ],
                   ],
                 ),
               ),

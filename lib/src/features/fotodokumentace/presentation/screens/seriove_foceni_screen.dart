@@ -38,9 +38,9 @@ import '../widgets/zvetseny_snimek.dart';
 /// Přepínačem se místo focení natáčí video - bez zvuku, nejvýš
 /// [nejdelsiVideo]. Přidá se mezi snímky jako další.
 ///
-/// Samotné focení nic neodesílá. Na telefonu se snímky nejdřív zkontrolují
-/// a teprve odtud jdou na server; na tabletu na šířku je kontrola pořád
-/// vidět v panelu vlevo.
+/// Fotoaparát je přes celou obrazovku, ovládání leží přímo na obrazu.
+/// Samotné focení nic neodesílá - snímky se nejdřív zkontrolují a teprve
+/// odtud jdou na server.
 class SerioveFoceniScreen extends ConsumerStatefulWidget {
   const SerioveFoceniScreen({
     super.key,
@@ -64,8 +64,6 @@ class SerioveFoceniScreen extends ConsumerStatefulWidget {
       _SerioveFoceniScreenState();
 }
 
-enum _Tvar { telefon, telefonNaSirku, tablet }
-
 enum _Odchod { nahrat, foceni, zahodit }
 
 class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
@@ -75,7 +73,6 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   late final FoceniController _ovladani;
   late final KanalZarizeni _zarizeni;
   late final AppLifecycleListener _zivot;
-  final ScrollController _posunPanelu = ScrollController();
 
   CameraController? _kamera;
   String? _chyba;
@@ -100,7 +97,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   /// Tablet blesk nemá; pozná se to až podle odmítnutí a tlačítko pak zmizí.
   bool _maBlesk = true;
 
-  /// Telefon: místo fotoaparátu je vidět kontrola snímků.
+  /// Místo fotoaparátu je vidět kontrola snímků.
   late bool _kontrola = widget.zacitKontrolou;
 
   /// Klíč zvětšeného snímku.
@@ -137,7 +134,6 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   void dispose() {
     _zivot.dispose();
     _hodiny?.cancel();
-    _posunPanelu.dispose();
     unawaited(_kamera?.dispose());
     unawaited(_zarizeni.nezhasinej(false));
     // Až po zavření obrazovky - uprostřed něj se stav měnit nesmí.
@@ -206,27 +202,15 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   void _oznam(String zprava) {
     if (!mounted) return;
     final kraj = MediaQuery.paddingOf(context);
-    const pruh = 136 + Insets.base;
-    final okraj = switch (_tvar) {
-      _Tvar.telefon => const EdgeInsets.fromLTRB(
-        Insets.base,
-        0,
-        Insets.base,
-        _vyskaOvladani + Insets.base,
-      ),
-      _Tvar.telefonNaSirku => const EdgeInsets.fromLTRB(
-        pruh,
-        0,
-        pruh,
-        Insets.base,
-      ),
-      _Tvar.tablet => const EdgeInsets.fromLTRB(
-        360 + pruh,
-        0,
-        pruh,
-        Insets.base,
-      ),
-    };
+    const pruh = _sirkaPruhu + Insets.base;
+    final okraj = _naSirku
+        ? const EdgeInsets.fromLTRB(pruh, 0, pruh, Insets.base)
+        : const EdgeInsets.fromLTRB(
+            Insets.base,
+            0,
+            Insets.base,
+            _vyskaOvladani + Insets.base,
+          );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -238,7 +222,13 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
       );
   }
 
-  /// Přepínač a spoušť pod obrazem na telefonu.
+  /// Pruh se spouští na šířku.
+  static const double _sirkaPruhu = 136;
+
+  /// Horní řádka s křížkem a bleskem - pod ní začíná zbytek ovládání.
+  static const double _vyskaListy = 48 + 2 * Insets.xs;
+
+  /// Přepínač a spoušť dole na výšku.
   static const double _vyskaPrepinace = 64;
   static const double _vyskaSpouste = 112;
   static const double _vyskaOvladani = _vyskaPrepinace + _vyskaSpouste;
@@ -318,7 +308,6 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     setState(() {
       _nataci = true;
       _natoceno = Duration.zero;
-      _zvetseny = null;
     });
     unawaited(_zarizeni.nezhasinej(true));
     try {
@@ -414,13 +403,9 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   /// „v telefonu", „v tabletu".
   String get _vZarizeni => _tabletVRuce ? 'tabletu' : 'telefonu';
 
-  _Tvar get _tvar {
+  bool get _naSirku {
     final velikost = MediaQuery.sizeOf(context);
-    if (velikost.width <= velikost.height) return _Tvar.telefon;
-    return velikost.width >= Rozlozeni.tabletOd &&
-            velikost.height >= Rozlozeni.nizkaDo
-        ? _Tvar.tablet
-        : _Tvar.telefonNaSirku;
+    return velikost.width > velikost.height;
   }
 
   void _zavri() => Navigator.of(context).pop();
@@ -443,7 +428,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
       case FazeFoceni.hotovo:
         _zavri();
       case FazeFoceni.foceni:
-        if (_kontrola && _tvar != _Tvar.tablet) {
+        if (_kontrola) {
           setState(() => _kontrola = false);
         } else if (!_foti) {
           _snimky.isEmpty ? _zavri() : unawaited(_zeptejSeNaOdchod());
@@ -452,8 +437,6 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   }
 
   Future<void> _zeptejSeNaOdchod() async {
-    final pocet = _snimky.length;
-    final naTabletu = _tvar == _Tvar.tablet;
     final volba = await zobrazOkno<_Odchod>(
       context,
       naTabletu: _tabletVRuce,
@@ -463,10 +446,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
         'z toho není.',
       ),
       volby: [
-        VolbaOkna(
-          naTabletu ? 'Nahrát na server ($pocet)' : 'Zkontrolovat a nahrát',
-          _Odchod.nahrat,
-        ),
+        const VolbaOkna('Zkontrolovat a nahrát', _Odchod.nahrat),
         const VolbaOkna('Zpět k focení', _Odchod.foceni, DruhTlacitka.vedlejsi),
         const VolbaOkna(
           'Zahodit a odejít',
@@ -478,7 +458,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     if (!mounted) return;
     switch (volba) {
       case _Odchod.nahrat:
-        naTabletu ? _nahraj() : setState(() => _kontrola = true);
+        setState(() => _kontrola = true);
       case _Odchod.zahodit:
         _ovladani.zahodVse();
         _zavri();
@@ -568,16 +548,9 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     }
   }
 
-  /// Nový snímek musí být v panelu vidět; a když se ho nepovedlo uložit
-  /// (plné zařízení), technik to musí vědět dřív, než aplikaci zavře.
+  /// Když se snímek nepovedlo uložit (plné zařízení), technik to musí
+  /// vědět dřív, než aplikaci zavře.
   void _poZmeneSnimku(List<NahravanaFotka>? pred, List<NahravanaFotka> po) {
-    if (po.length > (pred?.length ?? 0)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_posunPanelu.hasClients) {
-          _posunPanelu.jumpTo(_posunPanelu.position.maxScrollExtent);
-        }
-      });
-    }
     bool jenVPameti(NahravanaFotka f) =>
         f.pripravena && !f.ulozena && f.majitel != null && !f.selhala;
     final bylo = {
@@ -600,21 +573,17 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     ref.listen(rozfoceneFotkyProvider(_klic), _poZmeneSnimku);
     final stav = ref.watch(foceniProvider(_klic));
     final snimky = ref.watch(rozfoceneFotkyProvider(_klic));
-    final tvar = _tvar;
 
     final Widget obsah;
     final bool tmaveNahore;
-    if (tvar == _Tvar.tablet) {
-      obsah = _tablet(stav, snimky);
-      tmaveNahore = context.isDarkMode;
-    } else if (_zvetsenyZ(snimky) case final zvetseny?) {
+    if (_zvetsenyZ(snimky) case final zvetseny?) {
       obsah = zvetseny;
       tmaveNahore = true;
     } else if (stav.faze == FazeFoceni.foceni && !_kontrola) {
-      obsah = _telefon(snimky, naSirku: tvar == _Tvar.telefonNaSirku);
+      obsah = _foceni(snimky);
       tmaveNahore = true;
     } else {
-      obsah = _panel(stav, snimky, tvar);
+      obsah = _panel(stav, snimky);
       tmaveNahore = context.isDarkMode;
     }
 
@@ -629,18 +598,17 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
         value: tmaveNahore
             ? SystemUiOverlayStyle.light
             : SystemUiOverlayStyle.dark,
-        child: Scaffold(backgroundColor: AppColors.bgDark, body: obsah),
+        child: Scaffold(backgroundColor: Colors.black, body: obsah),
       ),
     );
   }
 
-  Widget? _zvetsenyZ(List<NahravanaFotka> snimky, {bool naTabletu = false}) {
+  Widget? _zvetsenyZ(List<NahravanaFotka> snimky) {
     final klic = _zvetseny;
     if (klic == null || !snimky.any((f) => f.klic == klic)) return null;
     return ZvetsenySnimek(
       snimky: snimky,
       klic: klic,
-      naTabletu: naTabletu,
       onZmena: (novy) => setState(() => _zvetseny = novy),
       onSmazat: _smaz,
       onZpet: () => setState(() => _zvetseny = null),
@@ -656,12 +624,16 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     ].join(' · ');
   }
 
-  Widget _krizek({required Color barva}) => IconButton(
+  Widget _krizek({bool naObraze = false}) => IconButton(
     key: const Key('foceni-zpet'),
     tooltip: 'Zavřít focení',
     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     onPressed: _zpet,
-    icon: Icon(Icons.close_rounded, color: barva),
+    style: naObraze ? _tlacitkoNaObraze : null,
+    icon: Icon(
+      Icons.close_rounded,
+      color: naObraze ? Colors.white : context.palette.text,
+    ),
   );
 
   /// Video automatický blesk nezná, svítí se buď pořád, nebo vůbec.
@@ -677,6 +649,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     },
     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     onPressed: _kamera == null ? null : _prepniBlesk,
+    style: _tlacitkoNaObraze,
     icon: Icon(switch (_ukazanyBlesk) {
       FlashMode.off => Icons.flash_off_rounded,
       FlashMode.auto => Icons.flash_auto_rounded,
@@ -726,24 +699,23 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     onTap: _foti ? null : () => setState(() => _kontrola = true),
   );
 
-  /// Obraz fotoaparátu, nebo proč není.
-  Widget _obraz() {
-    final kamera = _kamera;
-    if (kamera != null) {
-      return LayoutBuilder(
-        builder: (context, constraints) => FittedBox(
-          fit: BoxFit.cover,
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox.fromSize(
-            size: VyrezSnimku.velikostNahledu(
-              nahledKamery: kamera.value.previewSize ?? const Size(16, 9),
-              plocha: constraints.biggest,
-            ),
-            child: CameraPreview(kamera),
-          ),
+  /// Obraz fotoaparátu přes celou obrazovku.
+  Widget _obraz(CameraController kamera) => LayoutBuilder(
+    builder: (context, constraints) => FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox.fromSize(
+        size: VyrezSnimku.velikostNahledu(
+          nahledKamery: kamera.value.previewSize ?? const Size(16, 9),
+          plocha: constraints.biggest,
         ),
-      );
-    }
+        child: CameraPreview(kamera),
+      ),
+    ),
+  );
+
+  /// Proč obraz není - rozbíhá se, nebo se nepovedl spustit.
+  Widget _bezObrazu() {
     final chyba = _chyba;
     if (chyba == null) {
       return const Center(
@@ -774,133 +746,191 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     );
   }
 
-  Widget _telefon(List<NahravanaFotka> snimky, {required bool naSirku}) {
-    final vuz = _vuz;
-    final spoust = ref.watch(nastaveniProvider).spoust;
-    final umiVidea = ref.watch(umiVideaProvider);
-    final bezNahledu = snimky.isEmpty || _nataci;
-    final horniLista = SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Insets.xs),
-        child: Row(
-          children: [
-            if (_nataci)
-              const SizedBox(width: 48)
-            else
-              _krizek(barva: Colors.white),
-            Expanded(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: naSirku ? 48 : 60),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: _nataci
-                      ? [_CasNataceni(_natoceno)]
-                      : [
-                          Text(
-                            widget.kategorie.nazev,
-                            maxLines: naSirku ? 1 : 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.sectionTitle.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
-                          if (vuz.isNotEmpty)
-                            Text(
-                              vuz,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.metaSmall.copyWith(
-                                color: AppColors.neutralLight,
-                              ),
-                            ),
-                        ],
-                ),
+  /// Fotoaparát přes celou obrazovku a na něm ovládání.
+  Widget _foceni(List<NahravanaFotka> snimky) {
+    final kamera = _kamera;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (kamera != null) _obraz(kamera),
+        // Na šířku se spoušť drží středu displeje, ať je popisek nahoře
+        // jakkoli vysoký - při natáčení by jinak uskočila.
+        if (_naSirku) ...[
+          _ovladaniNaSirku(snimky),
+          Align(alignment: Alignment.topCenter, child: _horniLista()),
+        ] else
+          Column(
+            children: [
+              _horniLista(),
+              Expanded(child: _ovladaniNaVysku(snimky)),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _horniLista() => SafeArea(
+    bottom: false,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Insets.sm,
+        vertical: Insets.xs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_nataci) const SizedBox(width: 48) else _krizek(naObraze: true),
+          const SizedBox(width: Insets.sm),
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                heightFactor: 1,
+                child: _nataci ? _CasNataceni(_natoceno) : _popisCasti(),
               ),
             ),
-            if (_maBlesk) _tlacitkoBlesku() else const SizedBox(width: 48),
-          ],
-        ),
+          ),
+          const SizedBox(width: Insets.sm),
+          if (_maBlesk) _tlacitkoBlesku() else const SizedBox(width: 48),
+        ],
+      ),
+    ),
+  );
+
+  /// Která část vozu se fotí a který vůz to je.
+  Widget _popisCasti() {
+    final vuz = _vuz;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Insets.base,
+        vertical: Insets.xs,
+      ),
+      decoration: BoxDecoration(
+        color: _podklad,
+        borderRadius: BorderRadius.circular(Radii.input),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            widget.kategorie.nazev,
+            maxLines: _naSirku ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.sectionTitle.copyWith(color: Colors.white),
+          ),
+          if (vuz.isNotEmpty)
+            Text(
+              vuz,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.metaSmall.copyWith(color: Colors.white),
+            ),
+        ],
       ),
     );
+  }
 
-    if (naSirku) {
-      final pruh = SafeArea(
-        top: false,
-        left: spoust == UmisteniSpouste.vlevo,
-        right: spoust != UmisteniSpouste.vlevo,
-        child: SizedBox(
-          width: 136,
-          child: Padding(
-            padding: const EdgeInsets.all(Insets.base),
-            child: Column(
-              children: [
-                Expanded(
+  Widget _ovladaniNaSirku(List<NahravanaFotka> snimky) {
+    final vlevo = ref.watch(nastaveniProvider).spoust == UmisteniSpouste.vlevo;
+    final bezNahledu = snimky.isEmpty || _nataci;
+    final prepinac = !_nataci && ref.watch(umiVideaProvider);
+    // Na tabletu je přepínač u palce pod spouští, na výšku telefonu se tam
+    // nevejde.
+    final podSpousti = MediaQuery.sizeOf(context).height >= Rozlozeni.nizkaDo;
+    final pruh = SafeArea(
+      left: vlevo,
+      right: !vlevo,
+      child: SizedBox(
+        width: _sirkaPruhu,
+        child: Padding(
+          padding: const EdgeInsets.all(Insets.base),
+          child: Column(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: _vyskaListy),
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: bezNahledu ? null : _nahled(snimky),
                   ),
                 ),
-                _spoustTlacitko(),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: bezNahledu ? null : _hotovo(),
-                  ),
+              ),
+              _spoustTlacitko(),
+              Expanded(
+                child: Column(
+                  children: [
+                    if (prepinac && podSpousti) ...[
+                      const SizedBox(height: Insets.xl),
+                      _prepinac(podSebou: true),
+                    ],
+                    const Spacer(),
+                    if (!bezNahledu) _hotovo(),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      );
-      return Column(
-        children: [
-          horniLista,
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (spoust == UmisteniSpouste.vlevo) pruh,
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _obraz(),
-                      // V pruhu 136 bodů na výšku telefonu místo není.
-                      if (_nataci && _napoveda != null)
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: _Napoveda(_napoveda!, naObraze: true),
-                        )
-                      else if (umiVidea && !_nataci)
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.all(Insets.base),
-                            child: _prepinac(),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (spoust != UmisteniSpouste.vlevo) pruh,
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-
-    final dole = spoust == UmisteniSpouste.dole;
-    return Column(
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        horniLista,
+        if (vlevo) pruh,
         Expanded(
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _obraz(),
+              if (_kamera == null)
+                SafeArea(
+                  left: false,
+                  right: false,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: _vyskaListy),
+                    child: _bezObrazu(),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: SafeArea(
+                  top: false,
+                  left: false,
+                  right: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(Insets.base),
+                    child: _nataci
+                        ? _napovedaNataceni()
+                        : prepinac && !podSpousti
+                        ? _prepinac()
+                        : null,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!vlevo) pruh,
+      ],
+    );
+  }
+
+  Widget? _napovedaNataceni() => switch (_napoveda) {
+    final napoveda? => _Napoveda(napoveda),
+    null => null,
+  };
+
+  Widget _ovladaniNaVysku(List<NahravanaFotka> snimky) {
+    final spoust = ref.watch(nastaveniProvider).spoust;
+    final dole = spoust == UmisteniSpouste.dole;
+    final bezNahledu = snimky.isEmpty || _nataci;
+    return Column(
+      children: [
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_kamera == null) _bezObrazu(),
               if (!dole)
                 Align(
                   alignment: spoust == UmisteniSpouste.vlevo
@@ -918,25 +948,17 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
           top: false,
           child: Column(
             children: [
-              if (umiVidea)
+              if (ref.watch(umiVideaProvider))
                 ConstrainedBox(
-                  // Při natáčení je tu místo přepínače nápověda - lišta
-                  // nesmí změnit výšku, obraz by uskočil.
+                  // Při natáčení je tu místo přepínače nápověda - spoušť
+                  // na kraji obrazu nesmí uskočit.
                   constraints: const BoxConstraints(minHeight: _vyskaPrepinace),
                   child: Center(
                     heightFactor: 1,
-                    child: !_nataci
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: Insets.sm),
-                            child: _prepinac(),
-                          )
-                        : _napoveda == null
-                        ? null
-                        : _Napoveda(_napoveda!),
+                    child: _nataci ? _napovedaNataceni() : _prepinac(),
                   ),
                 ),
               SizedBox(
-                // Stejně vysoká i bez snímků - obraz po prvním neuskočí.
                 height: _vyskaSpouste,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
@@ -966,111 +988,9 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     );
   }
 
-  Widget _tablet(StavFoceni stav, List<NahravanaFotka> snimky) {
-    final vlevo = ref.watch(nastaveniProvider).spoust == UmisteniSpouste.vlevo;
-    final fotiSe = stav.faze == FazeFoceni.foceni;
-    final prepinac = fotiSe && !_nataci && ref.watch(umiVideaProvider);
-    final pruh = SafeArea(
-      left: false,
-      right: !vlevo,
-      child: SizedBox(
-        width: 136,
-        child: Column(
-          children: [
-            const SizedBox(height: Insets.base),
-            SizedBox(height: 48, child: _maBlesk ? _tlacitkoBlesku() : null),
-            const Spacer(),
-            // Místo drží i prázdné, ať spoušť zůstane uprostřed výšky.
-            const SizedBox(height: _PrepinacRezimu.vyskaPodSebou),
-            SizedBox(height: 76, child: fotiSe ? _spoustTlacitko() : null),
-            SizedBox(
-              height: _PrepinacRezimu.vyskaPodSebou,
-              child: prepinac ? _prepinac(podSebou: true) : null,
-            ),
-            const Spacer(),
-            const SizedBox(height: 48 + Insets.base),
-          ],
-        ),
-      ),
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 360 + MediaQuery.paddingOf(context).left,
-          child: MediaQuery.removePadding(
-            context: context,
-            removeRight: true,
-            child: _panel(stav, snimky, _Tvar.tablet),
-          ),
-        ),
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (vlevo) pruh,
-                  Expanded(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        _obraz(),
-                        if (_nataci)
-                          Align(
-                            alignment: Alignment.topCenter,
-                            child: SafeArea(
-                              child: Padding(
-                                padding: const EdgeInsets.all(Insets.lg),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _CasNataceni(_natoceno),
-                                    if (_napoveda case final napoveda?)
-                                      _Napoveda(napoveda, naObraze: true),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (!vlevo) pruh,
-                ],
-              ),
-              if (!fotiSe)
-                ColoredBox(
-                  color: const Color(0xB3000000),
-                  child: Center(
-                    child: Text(
-                      switch (stav.faze) {
-                        FazeFoceni.nahravani =>
-                          'Focení je pozastavené, dokud se nahrává.',
-                        FazeFoceni.nedokonceno => 'Focení je pozastavené.',
-                        _ => '',
-                      },
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.sectionTitle.copyWith(
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                )
-              else
-                ?_zvetsenyZ(snimky, naTabletu: true),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Kontrola, nahrávání a výsledek - na telefonu celá obrazovka.
-  Widget _panel(StavFoceni stav, List<NahravanaFotka> snimky, _Tvar tvar) {
-    final naTabletu = tvar == _Tvar.tablet;
-    final vRadku = tvar == _Tvar.telefonNaSirku;
+  /// Kontrola, nahrávání a výsledek.
+  Widget _panel(StavFoceni stav, List<NahravanaFotka> snimky) {
+    final vRadku = _naSirku;
     final cast = widget.kategorie.kratkyNazev;
     final davka = '$cast · ${stav.popisDavky}';
 
@@ -1103,71 +1023,39 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
               key: ValueKey('snimek-${f.klic}'),
               snimek: f,
               popis: poradiSnimku(f, i, snimky.length),
-              onTap: _nataci ? null : () => setState(() => _zvetseny = f.klic),
-              onSmazat: _nataci ? null : () => _smaz(f.klic),
+              onTap: () => setState(() => _zvetseny = f.klic),
+              onSmazat: () => _smaz(f.klic),
             ),
-          if (!naTabletu)
-            _Dofotit(onTap: () => setState(() => _kontrola = false)),
+          _Dofotit(onTap: () => setState(() => _kontrola = false)),
         ];
         return PanelFoceni(
-          nadpis: naTabletu
-              ? widget.kategorie.nazev
-              : 'Zkontrolujte před nahráním',
-          popis: naTabletu
-              ? _vuz
-              : snimky.isEmpty
-              ? cast
-              : '$cast · $pocet · $velikost',
-          vlevo: _nataci
-              ? null
-              : naTabletu
-              ? _krizek(barva: context.palette.text)
-              : IconButton(
-                  key: const Key('foceni-zpet'),
-                  tooltip: 'Zpět k focení',
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  onPressed: _zpet,
-                  icon: Icon(
-                    Icons.arrow_back_rounded,
-                    color: context.palette.text,
-                  ),
-                ),
-          posun: naTabletu ? _posunPanelu : null,
+          nadpis: 'Zkontrolujte před nahráním',
+          popis: snimky.isEmpty ? cast : '$cast · $pocet · $velikost',
+          vlevo: IconButton(
+            key: const Key('foceni-zpet'),
+            tooltip: 'Zpět k focení',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _zpet,
+            icon: Icon(Icons.arrow_back_rounded, color: context.palette.text),
+          ),
           tlacitkaVRadku: vRadku,
           nadTlacitky: switch (stav.smazana) {
-            final smazana? when !_nataci => PruhVraceni(
+            final smazana? => PruhVraceni(
               video: smazana.jeVideo,
               onVratit: _ovladani.vrat,
             ),
             _ => null,
           },
-          tlacitka: _nataci ? const [] : tlacitka,
+          tlacitka: tlacitka,
           slivers: [
-            if (naTabletu && snimky.isEmpty)
+            mrizkaPanelu(dlazdice),
+            if (snimky.isEmpty)
+              const SliverToBoxAdapter(child: SizedBox(height: Insets.xl))
+            else
               textPanelu(
                 context,
-                'Zatím nic nevyfoceno. Snímky se objeví tady a na server je '
-                'nahrajete, až budete chtít.',
-              )
-            else ...[
-              if (naTabletu)
-                souhrnPanelu(
-                  context,
-                  pocet,
-                  'Zatím jen v $_vZarizeni · $velikost',
-                ),
-              mrizkaPanelu(dlazdice),
-              if (naTabletu || snimky.isEmpty)
-                const SliverToBoxAdapter(child: SizedBox(height: Insets.xl))
-              else
-                textPanelu(
-                  context,
-                  'Zatím je vše jen v $_vZarizeni. Klepnutím snímek zvětšíte.',
-                ),
-            ],
+                'Zatím je vše jen v $_vZarizeni. Klepnutím snímek zvětšíte.',
+              ),
           ],
         );
 
@@ -1202,7 +1090,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
               onPressed: () => unawaited(_ovladani.nahrajZbyvajici()),
             ),
             TlacitkoFoceni(
-              popis: naTabletu ? 'Pokračovat ve focení' : 'Zpět ke kontrole',
+              popis: 'Zpět ke kontrole',
               druh: DruhTlacitka.vedlejsi,
               onPressed: () => unawaited(_ovladani.zpetKeKontrole()),
             ),
@@ -1225,7 +1113,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
         return PanelFoceni(
           nadpis: widget.kategorie.nazev,
           popis: _vuz,
-          vlevo: _krizek(barva: context.palette.text),
+          vlevo: _krizek(),
           tlacitkaVRadku: vRadku,
           tlacitka: [
             TlacitkoFoceni(
@@ -1383,6 +1271,7 @@ class _Spoust extends StatelessWidget {
           padding: EdgeInsets.all(nataci ? 20 : 5),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
+            color: _podklad,
             border: Border.all(color: Colors.white, width: 3),
           ),
           child: DecoratedBox(
@@ -1403,8 +1292,17 @@ class _Spoust extends StatelessWidget {
 /// Červená natáčení - bílý text na ní má kontrast přes 5:1.
 const _cervena = Color(0xFFD40304);
 
-/// Foto / Video. Na tabletu pod sebou v pruhu se spouští, na telefonu
-/// vedle sebe nad ní.
+/// Podklad ovládání na obrazu fotoaparátu - bílý text na něm má i nad
+/// bílým vozem kontrast přes 5:1.
+const _podklad = Color(0x99000000);
+
+final _tlacitkoNaObraze = IconButton.styleFrom(
+  backgroundColor: _podklad,
+  disabledBackgroundColor: _podklad,
+);
+
+/// Foto / Video. Na tabletu na šířku pod sebou pod spouští, jinak vedle
+/// sebe.
 class _PrepinacRezimu extends StatelessWidget {
   const _PrepinacRezimu({
     required this.video,
@@ -1416,13 +1314,13 @@ class _PrepinacRezimu extends StatelessWidget {
   final bool podSebou;
   final ValueChanged<bool> onZmena;
 
-  /// Dvě tlačítka po 48 bodech, okraje a mezera od spouště.
-  static const double vyskaPodSebou = 2 * 48 + 2 * Insets.xxs + Insets.xl;
-
   @override
   Widget build(BuildContext context) {
     final volby = [
-      for (final (popis, jeVideo) in const [('Foto', false), ('Video', true)])
+      for (final (popis, ikona, jeVideo) in const [
+        ('Foto', Icons.photo_camera_rounded, false),
+        ('Video', Icons.videocam_rounded, true),
+      ])
         Semantics(
           button: true,
           selected: video == jeVideo,
@@ -1433,7 +1331,7 @@ class _PrepinacRezimu extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap: () => onZmena(jeVideo),
             child: Container(
-              width: 84,
+              width: 96,
               height: 48,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: Insets.sm),
@@ -1443,31 +1341,40 @@ class _PrepinacRezimu extends StatelessWidget {
               ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  popis,
-                  style: AppTextStyles.chip.copyWith(
-                    color: video == jeVideo ? AppColors.primary : Colors.white,
-                  ),
+                child: Row(
+                  children: [
+                    Icon(
+                      ikona,
+                      size: 20,
+                      color: video == jeVideo
+                          ? AppColors.primary
+                          : Colors.white,
+                    ),
+                    const SizedBox(width: Insets.xs),
+                    Text(
+                      popis,
+                      style: AppTextStyles.chip.copyWith(
+                        color: video == jeVideo
+                            ? AppColors.primary
+                            : Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
     ];
-    return Align(
-      alignment: podSebou ? Alignment.bottomCenter : Alignment.center,
-      widthFactor: 1,
-      heightFactor: podSebou ? null : 1,
-      child: Container(
-        padding: const EdgeInsets.all(Insets.xxs),
-        decoration: BoxDecoration(
-          color: AppColors.loginTlacitko,
-          borderRadius: BorderRadius.circular(Radii.input + Insets.xxs),
-        ),
-        child: podSebou
-            ? Column(mainAxisSize: MainAxisSize.min, children: volby)
-            : Row(mainAxisSize: MainAxisSize.min, children: volby),
+    return Container(
+      padding: const EdgeInsets.all(Insets.xxs),
+      decoration: BoxDecoration(
+        color: _podklad,
+        borderRadius: BorderRadius.circular(Radii.input + Insets.xxs),
       ),
+      child: podSebou
+          ? Column(mainAxisSize: MainAxisSize.min, children: volby)
+          : Row(mainAxisSize: MainAxisSize.min, children: volby),
     );
   }
 }
@@ -1510,12 +1417,11 @@ class _CasNataceni extends StatelessWidget {
   );
 }
 
-/// Rada při natáčení; přes obraz fotoaparátu na tmavém podkladu.
+/// Rada při natáčení.
 class _Napoveda extends StatelessWidget {
-  const _Napoveda(this.text, {this.naObraze = false});
+  const _Napoveda(this.text);
 
   final String text;
-  final bool naObraze;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1524,12 +1430,10 @@ class _Napoveda extends StatelessWidget {
       horizontal: Insets.base,
       vertical: Insets.xs,
     ),
-    decoration: naObraze
-        ? BoxDecoration(
-            color: const Color(0xE604121F),
-            borderRadius: BorderRadius.circular(Radii.input),
-          )
-        : null,
+    decoration: BoxDecoration(
+      color: _podklad,
+      borderRadius: BorderRadius.circular(Radii.input),
+    ),
     child: Text(
       text,
       textAlign: TextAlign.center,
