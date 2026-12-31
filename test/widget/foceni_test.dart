@@ -151,7 +151,7 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  /// Soubor videa se čte a maže doopravdy - to běží jen v runAsync.
+  /// Soubor fotky i videa se čte a maže doopravdy - to běží jen v runAsync.
   /// Čeká se na výsledek, ne na čas: na vytíženém počítači trvá déle.
   Future<void> dopis(WidgetTester tester, [Finder? naCo]) async {
     bool hotovo() =>
@@ -185,13 +185,7 @@ void main() {
       expect(tl('foceni-hotovo'), findsNothing);
 
       await tester.tap(tl('foceni-spoust'));
-      // Fotka se čte ze souboru - skutečné I/O běží jen v runAsync.
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump();
-      }
+      await dopis(tester, tl('foceni-nahled'));
       expect(snimky(), hasLength(1));
       expect(tl('foceni-nahled'), findsOneWidget);
       expect(tl('foceni-hotovo'), findsOneWidget);
@@ -737,31 +731,35 @@ void main() {
     });
   });
 
-  // Kolem obrazu nesmí být žádný pruh, ani když se natáčí.
-  for (final (popis, velikost) in const [
-    ('telefon', _telefon),
-    ('telefon naležato', _telefonNaSirku),
-    ('tablet na výšku', _tabletNaVysku),
-    ('tablet na šířku', _tablet),
+  // Na telefonu musí být vidět celý záběr, na tabletu ho smí kousek chybět.
+  for (final (popis, velikost, vyplni) in const [
+    ('telefon', _telefon, false),
+    ('malý telefon', _maly, false),
+    ('telefon naležato', _telefonNaSirku, false),
+    ('tablet na výšku', _tabletNaVysku, true),
+    ('tablet na šířku', _tablet, true),
   ]) {
-    testWidgets('obraz je přes celou obrazovku: $popis', (tester) async {
-      Rect obraz() => tester.getRect(
-        find
-            .ancestor(
-              of: find.byType(CameraPreview),
-              matching: find.byType(FittedBox),
-            )
-            .first,
-      );
-
+    testWidgets('fotka 4:3 není přiblížená: $popis', (tester) async {
+      kamera.nahled = const Size(4032, 3024);
       await otevri(tester, velikost: velikost, snimku: 2);
-      expect(obraz(), Offset.zero & velikost);
-      await klepni(tester, tl('foceni-rezim-video'));
-      kamera.video = mp4();
-      await klepni(tester, tl('foceni-spoust'));
-      expect(obraz(), Offset.zero & velikost);
-      await tester.tap(tl('foceni-spoust'));
-      await dopis(tester);
+      final obrazovka = Offset.zero & velikost;
+      final obraz = tester.getRect(find.byType(CameraPreview));
+      expect(obraz.longestSide / obraz.shortestSide, closeTo(4 / 3, 0.01));
+      final videt = obraz.intersect(obrazovka);
+      final podil = videt.width * videt.height / (obraz.width * obraz.height);
+      if (vyplni) {
+        expect(videt.width, closeTo(velikost.width, 0.5));
+        expect(videt.height, closeTo(velikost.height, 0.5));
+        expect(podil, greaterThan(0.9));
+      } else {
+        expect(podil, closeTo(1, 0.001));
+        // Větší už by se nevešel.
+        expect(
+          (obraz.width - velikost.width).abs() < 0.5 ||
+              (obraz.height - velikost.height).abs() < 0.5,
+          isTrue,
+        );
+      }
     });
   }
 

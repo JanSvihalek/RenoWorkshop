@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -38,7 +39,8 @@ import '../widgets/zvetseny_snimek.dart';
 /// Přepínačem se místo focení natáčí video - bez zvuku, nejvýš
 /// [nejdelsiVideo]. Přidá se mezi snímky jako další.
 ///
-/// Fotoaparát je přes celou obrazovku, ovládání leží přímo na obrazu.
+/// Fotoaparát je přes celou obrazovku, ovládání leží přímo na obrazu. Kde
+/// by se tím kus záběru ořízl (telefon), je kolem něj černá.
 /// Samotné focení nic neodesílá - snímky se nejdřív zkontrolují a teprve
 /// odtud jdou na server.
 class SerioveFoceniScreen extends ConsumerStatefulWidget {
@@ -699,20 +701,31 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     onTap: _foti ? null : () => setState(() => _kontrola = true),
   );
 
-  /// Obraz fotoaparátu přes celou obrazovku.
+  /// Obraz fotoaparátu - celý záběr, jako v systémovém fotoaparátu.
+  ///
+  /// Obrazovku vyplní, jen když se tím skoro nic neořízne (tablet). Na
+  /// telefonu na výšku by z fotky 4:3 zmizela přes třetina a vypadalo by
+  /// to jako zoom; radši černá kolem.
   Widget _obraz(CameraController kamera) => LayoutBuilder(
-    builder: (context, constraints) => FittedBox(
-      fit: BoxFit.cover,
-      clipBehavior: Clip.hardEdge,
-      child: SizedBox.fromSize(
-        size: VyrezSnimku.velikostNahledu(
-          nahledKamery: kamera.value.previewSize ?? const Size(16, 9),
-          plocha: constraints.biggest,
-        ),
-        child: CameraPreview(kamera),
-      ),
-    ),
+    builder: (context, constraints) {
+      final plocha = constraints.biggest;
+      final nahled = VyrezSnimku.velikostNahledu(
+        nahledKamery: kamera.value.previewSize ?? const Size(16, 9),
+        plocha: plocha,
+      );
+      final naSirku = plocha.width / nahled.width;
+      final naVysku = plocha.height / nahled.height;
+      final viditelne = math.min(naSirku, naVysku) / math.max(naSirku, naVysku);
+      return FittedBox(
+        fit: viditelne >= _nejmeneViditelne ? BoxFit.cover : BoxFit.contain,
+        // Dole je ovládání vyšší než nahoře, obraz se mu posune z cesty.
+        alignment: const Alignment(0, -0.35),
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox.fromSize(size: nahled, child: CameraPreview(kamera)),
+      );
+    },
   );
+  static const double _nejmeneViditelne = 0.9;
 
   /// Proč obraz není - rozbíhá se, nebo se nepovedl spustit.
   Widget _bezObrazu() {
@@ -746,7 +759,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     );
   }
 
-  /// Fotoaparát přes celou obrazovku a na něm ovládání.
+  /// Fotoaparát a na něm ovládání.
   Widget _foceni(List<NahravanaFotka> snimky) {
     final kamera = _kamera;
     return Stack(

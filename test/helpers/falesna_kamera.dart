@@ -13,6 +13,9 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 class FalesnaKamera extends CameraPlatform with MockPlatformInterfaceMixin {
   final _inicializovano = StreamController<CameraInitializedEvent>.broadcast();
 
+  /// Rozměr náhledu, jak ho hlásí snímač - na šířku.
+  Size nahled = const Size(1280, 720);
+
   /// Start kamery selže - třeba ji drží jiná aplikace.
   bool startSelze = false;
 
@@ -95,10 +98,10 @@ class FalesnaKamera extends CameraPlatform with MockPlatformInterfaceMixin {
       throw PlatformException(code: kodChyby, message: 'Obsazeno');
     }
     _inicializovano.add(
-      const CameraInitializedEvent(
+      CameraInitializedEvent(
         1,
-        1280,
-        720,
+        nahled.width,
+        nahled.height,
         ExposureMode.auto,
         false,
         FocusMode.auto,
