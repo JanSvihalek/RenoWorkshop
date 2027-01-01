@@ -103,6 +103,9 @@ void main() {
     );
   });
 
+  // U data z jiného roku píše karta i rok - pevný by od Nového roku neseděl.
+  final letos = DateTime.now().year;
+
   testWidgets('karta podle návrhu: stav v rámečku, Helios, termín, příjem', (
     tester,
   ) async {
@@ -121,12 +124,12 @@ void main() {
           kod: 'klempirna',
           nazev: 'Klempířské práce',
           autor: 'Petr Kříž',
-          zadano: DateTime(2026, 3, 5, 9, 30),
+          zadano: DateTime(letos, 3, 5, 9, 30),
         ),
       ],
       heliosStatus: 'Zpracováváno',
-      receivedAt: DateTime(2026, 3, 4),
-      dueAt: DateTime(2026, 8, 26),
+      receivedAt: DateTime(letos, 3, 4),
+      dueAt: DateTime(letos, 8, 26),
       vin: 'WBAJN51070G980042',
       mechanicName: 'Jan Dvořák',
       department: const Department(code: '11211', label: 'Servis BMW Brno'),
@@ -204,8 +207,8 @@ void main() {
             kod: 'klempirna',
             nazev: 'Klempířské práce',
             autor: 'Petr Kříž',
-            zadano: DateTime(2026, 3, 5, 9, 30),
-            dokonceno: DateTime(2026, 3, 5, 14),
+            zadano: DateTime(letos, 3, 5, 9, 30),
+            dokonceno: DateTime(letos, 3, 5, 14),
             dokoncil: 'Eva Malá',
           ),
         ],
