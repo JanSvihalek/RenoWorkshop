@@ -27,6 +27,16 @@ class FalesnaKamera extends CameraPlatform with MockPlatformInterfaceMixin {
   bool maBlesk = false;
   FlashMode? blesk;
 
+  /// Nejvyšší zoom a všechno, co se nastavilo.
+  double zoomDo = 10;
+  final List<double> zoomy = [];
+
+  @override
+  Future<double> getMaxZoomLevel(int cameraId) async => zoomDo;
+
+  @override
+  Future<void> setZoomLevel(int cameraId, double zoom) async => zoomy.add(zoom);
+
   /// S čím se fotoaparát naposledy spustil.
   MediaSettings? nastaveni;
 

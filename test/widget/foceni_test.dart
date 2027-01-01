@@ -731,37 +731,59 @@ void main() {
     });
   });
 
-  // Na telefonu musí být vidět celý záběr, na tabletu ho smí kousek chybět.
-  for (final (popis, velikost, vyplni) in const [
-    ('telefon', _telefon, false),
-    ('malý telefon', _maly, false),
-    ('telefon naležato', _telefonNaSirku, false),
-    ('tablet na výšku', _tabletNaVysku, true),
-    ('tablet na šířku', _tablet, true),
+  // Kolem obrazu nesmí být žádný pruh, ani když se natáčí.
+  for (final (popis, velikost) in const [
+    ('telefon', _telefon),
+    ('malý telefon', _maly),
+    ('telefon naležato', _telefonNaSirku),
+    ('tablet na výšku', _tabletNaVysku),
+    ('tablet na šířku', _tablet),
   ]) {
-    testWidgets('fotka 4:3 není přiblížená: $popis', (tester) async {
-      kamera.nahled = const Size(4032, 3024);
-      await otevri(tester, velikost: velikost, snimku: 2);
-      final obrazovka = Offset.zero & velikost;
-      final obraz = tester.getRect(find.byType(CameraPreview));
-      expect(obraz.longestSide / obraz.shortestSide, closeTo(4 / 3, 0.01));
-      final videt = obraz.intersect(obrazovka);
-      final podil = videt.width * videt.height / (obraz.width * obraz.height);
-      if (vyplni) {
+    testWidgets('obraz je přes celou obrazovku: $popis', (tester) async {
+      void vyplnuje() {
+        final videt = tester
+            .getRect(find.byType(CameraPreview))
+            .intersect(Offset.zero & velikost);
         expect(videt.width, closeTo(velikost.width, 0.5));
         expect(videt.height, closeTo(velikost.height, 0.5));
-        expect(podil, greaterThan(0.9));
-      } else {
-        expect(podil, closeTo(1, 0.001));
-        // Větší už by se nevešel.
-        expect(
-          (obraz.width - velikost.width).abs() < 0.5 ||
-              (obraz.height - velikost.height).abs() < 0.5,
-          isTrue,
-        );
       }
+
+      kamera.nahled = const Size(4032, 3024);
+      await otevri(tester, velikost: velikost, snimku: 2);
+      vyplnuje();
+      kamera.nahled = const Size(1280, 720);
+      await klepni(tester, tl('foceni-rezim-video'));
+      kamera.video = mp4();
+      await klepni(tester, tl('foceni-spoust'));
+      vyplnuje();
+      await tester.tap(tl('foceni-spoust'));
+      await dopis(tester);
     });
   }
+
+  group('přiblížení', () {
+    testWidgets('tlačítkem jen 1× a 2×, po přepnutí na video zase 1×', (
+      tester,
+    ) async {
+      await otevri(tester);
+      expect(find.text('1×'), findsOneWidget);
+      await klepni(tester, tl('foceni-zoom'));
+      expect(find.text('2×'), findsOneWidget);
+      await klepni(tester, tl('foceni-zoom'));
+      expect(find.text('1×'), findsOneWidget);
+      await klepni(tester, tl('foceni-zoom'));
+      expect(kamera.zoomy, [2, 1, 2]);
+      await klepni(tester, tl('foceni-rezim-video'));
+      expect(find.text('1×'), findsOneWidget);
+    });
+
+    testWidgets('když fotoaparát 2× neumí, tlačítko není', (tester) async {
+      kamera.zoomDo = 1.5;
+      await otevri(tester);
+      expect(tl('foceni-zoom'), findsNothing);
+      expect(tl('foceni-spoust'), findsOneWidget);
+    });
+  });
 
   testWidgets('tablet na výšku má rozložení telefonu', (tester) async {
     await otevri(tester, velikost: _tabletNaVysku, snimku: 1);
@@ -806,13 +828,14 @@ void main() {
           'foceni-zpet',
           'foceni-blesk',
           'foceni-spoust',
+          'foceni-zoom',
           'foceni-rezim-foto',
           'foceni-rezim-video',
         ]);
         await klepni(tester, tl('foceni-rezim-video'));
         kamera.video = mp4(popis: false);
         await klepni(tester, tl('foceni-spoust'));
-        velikosti(['foceni-spoust', 'foceni-blesk']);
+        velikosti(['foceni-spoust', 'foceni-blesk', 'foceni-zoom']);
         expect(find.text('Obejděte vůz pomalu dokola'), findsOneWidget);
         await tester.tap(tl('foceni-spoust'));
         await dopis(tester);

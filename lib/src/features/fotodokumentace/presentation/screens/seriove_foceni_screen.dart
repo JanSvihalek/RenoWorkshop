@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -39,8 +38,8 @@ import '../widgets/zvetseny_snimek.dart';
 /// Přepínačem se místo focení natáčí video - bez zvuku, nejvýš
 /// [nejdelsiVideo]. Přidá se mezi snímky jako další.
 ///
-/// Fotoaparát je přes celou obrazovku, ovládání leží přímo na obrazu. Kde
-/// by se tím kus záběru ořízl (telefon), je kolem něj černá.
+/// Fotoaparát je přes celou obrazovku, ovládání leží přímo na obrazu.
+/// Tlačítkem se přibližuje na 2× a zpátky na 1×.
 /// Samotné focení nic neodesílá - snímky se nejdřív zkontrolují a teprve
 /// odtud jdou na server.
 class SerioveFoceniScreen extends ConsumerStatefulWidget {
@@ -93,6 +92,12 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   /// Odměřuje vteřiny natáčení a po [nejdelsiVideo] ho ukončí.
   Timer? _hodiny;
   Duration _natoceno = Duration.zero;
+
+  /// Přiblíženo na 2×, jinak 1×. Jiné stupně nejsou.
+  bool _priblizeno = false;
+
+  /// Umí fotoaparát aspoň 2×? Když ne, tlačítko není.
+  bool _maZoom = false;
 
   FlashMode _blesk = FlashMode.off;
 
@@ -175,11 +180,23 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
       } on CameraException {
         if (mounted) setState(() => _maBlesk = false);
       }
+      // Ani bez zoomu se focení nesmí zastavit.
+      var maZoom = false;
+      try {
+        maZoom = await kamera.getMaxZoomLevel() >= 2;
+      } on CameraException {
+        // Zůstane jen 1×.
+      }
       if (!mounted) {
         await kamera.dispose();
         return;
       }
-      setState(() => _kamera = kamera);
+      setState(() {
+        _kamera = kamera;
+        _maZoom = maZoom;
+        // Spuštěný fotoaparát začíná vždycky na 1×.
+        _priblizeno = false;
+      });
     } on CameraException catch (chyba) {
       if (!mounted) return;
       setState(() {
@@ -257,6 +274,20 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
       if (!mounted) return;
       setState(() => _maBlesk = false);
       _oznam('Tohle zařízení blesk nemá.');
+    }
+  }
+
+  Future<void> _prepniZoom() async {
+    final kamera = _kamera;
+    if (kamera == null) return;
+    final priblizit = !_priblizeno;
+    try {
+      await kamera.setZoomLevel(priblizit ? 2 : 1);
+      if (mounted && kamera == _kamera) {
+        setState(() => _priblizeno = priblizit);
+      }
+    } on CameraException {
+      _oznam('Přiblížení se nepodařilo změnit.');
     }
   }
 
@@ -701,31 +732,25 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     onTap: _foti ? null : () => setState(() => _kontrola = true),
   );
 
-  /// Obraz fotoaparátu - celý záběr, jako v systémovém fotoaparátu.
-  ///
-  /// Obrazovku vyplní, jen když se tím skoro nic neořízne (tablet). Na
-  /// telefonu na výšku by z fotky 4:3 zmizela přes třetina a vypadalo by
-  /// to jako zoom; radši černá kolem.
+  /// Obraz fotoaparátu přes celou obrazovku, bez pruhů kolem. Na telefonu
+  /// je displej užší než fotka - na té je pak po stranách víc, než je vidět.
   Widget _obraz(CameraController kamera) => LayoutBuilder(
-    builder: (context, constraints) {
-      final plocha = constraints.biggest;
-      final nahled = VyrezSnimku.velikostNahledu(
-        nahledKamery: kamera.value.previewSize ?? const Size(16, 9),
-        plocha: plocha,
-      );
-      final naSirku = plocha.width / nahled.width;
-      final naVysku = plocha.height / nahled.height;
-      final viditelne = math.min(naSirku, naVysku) / math.max(naSirku, naVysku);
-      return FittedBox(
-        fit: viditelne >= _nejmeneViditelne ? BoxFit.cover : BoxFit.contain,
-        // Dole je ovládání vyšší než nahoře, obraz se mu posune z cesty.
-        alignment: const Alignment(0, -0.35),
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox.fromSize(size: nahled, child: CameraPreview(kamera)),
-      );
-    },
+    builder: (context, constraints) => FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox.fromSize(
+        size: VyrezSnimku.velikostNahledu(
+          nahledKamery: kamera.value.previewSize ?? const Size(16, 9),
+          plocha: constraints.biggest,
+        ),
+        child: CameraPreview(kamera),
+      ),
+    ),
   );
-  static const double _nejmeneViditelne = 0.9;
+
+  Widget? _tlacitkoZoomu() => _kamera != null && _maZoom
+      ? _TlacitkoZoomu(priblizeno: _priblizeno, onTap: _prepniZoom)
+      : null;
 
   /// Proč obraz není - rozbíhá se, nebo se nepovedl spustit.
   Widget _bezObrazu() {
@@ -912,11 +937,17 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
                   right: false,
                   child: Padding(
                     padding: const EdgeInsets.all(Insets.base),
-                    child: _nataci
-                        ? _napovedaNataceni()
-                        : prepinac && !podSpousti
-                        ? _prepinac()
-                        : null,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: Insets.sm,
+                      children: [
+                        ?_tlacitkoZoomu(),
+                        if (_nataci)
+                          ?_napovedaNataceni()
+                        else if (prepinac && !podSpousti)
+                          _prepinac(),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -954,6 +985,13 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
                     child: _spoustTlacitko(),
                   ),
                 ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: Insets.sm),
+                  child: _tlacitkoZoomu(),
+                ),
+              ),
             ],
           ),
         ),
@@ -1313,6 +1351,45 @@ final _tlacitkoNaObraze = IconButton.styleFrom(
   backgroundColor: _podklad,
   disabledBackgroundColor: _podklad,
 );
+
+/// „1×" / „2×" - ukazuje, co platí, klepnutím přepne.
+class _TlacitkoZoomu extends StatelessWidget {
+  const _TlacitkoZoomu({required this.priblizeno, required this.onTap});
+
+  final bool priblizeno;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cislo = priblizeno ? '2' : '1';
+    return Semantics(
+      button: true,
+      label: 'Přiblížení $cislo krát',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const Key('foceni-zoom'),
+        onTap: onTap,
+        child: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(Insets.xs),
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: _podklad,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$cislo×',
+              style: AppTextStyles.chip.copyWith(color: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Foto / Video. Na tabletu na šířku pod sebou pod spouští, jinak vedle
 /// sebe.
