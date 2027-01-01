@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:renoworkshop/src/core/theme/app_theme.dart';
 import 'package:renoworkshop/src/core/widgets/kostra.dart';
+import 'package:renoworkshop/src/features/orders/data/datasources/mock_service_order_data_source.dart';
+import 'package:renoworkshop/src/features/orders/data/datasources/service_order_data_source.dart';
 import 'package:renoworkshop/src/features/orders/data/dtos/service_order_dto.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
 import 'package:renoworkshop/src/features/orders/presentation/screens/orders_list_screen.dart';
@@ -39,22 +41,22 @@ void main() {
     Size velikost = const Size(400, 850),
     ZobrazeniZakazek zobrazeni = ZobrazeniZakazek.karty,
     bool bezAnimaci = false,
-    bool tmavy = false,
+    ServiceOrderDataSource? zdroj,
   }) async {
     tester.view.physicalSize = velikost;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final zdroj = _PomalyZdroj();
+    final pomaly = _PomalyZdroj();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          serviceOrderDataSourceProvider.overrideWithValue(zdroj),
+          serviceOrderDataSourceProvider.overrideWithValue(zdroj ?? pomaly),
           nastaveniUlozisteProvider.overrideWithValue(
             PametoveNastaveni(Nastaveni(zobrazeniZakazek: zobrazeni)),
           ),
         ],
         child: MaterialApp(
-          theme: tmavy ? AppTheme.dark() : AppTheme.light(),
+          theme: AppTheme.light(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -67,7 +69,7 @@ void main() {
     );
     // Animace kostry je nekonečná - pumpAndSettle by nedoběhl.
     await tester.pump(const Duration(milliseconds: 700));
-    return zdroj;
+    return pomaly;
   }
 
   testWidgets('karty: kostra při načítání, pak zakázky', (tester) async {
@@ -114,6 +116,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(KostraPlocha), findsNothing);
     expect(find.text('ZK-26-0001'), findsOneWidget);
+  });
+
+  testWidgets('ukázková data: kostra je vidět přes sekundu, obnova je rychlá', (
+    tester,
+  ) async {
+    final zdroj = MockServiceOrderDataSource();
+    await spust(tester, zdroj: zdroj);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(KostraKarty), findsWidgets);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(Kostra), findsNothing);
+    expect(find.byType(OrderCard), findsWidgets);
+
+    var nacteno = false;
+    unawaited(zdroj.fetchOrders().then((_) => nacteno = true));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(nacteno, isTrue);
   });
 
   testWidgets('s omezením pohybu kostra stojí', (tester) async {

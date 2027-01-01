@@ -81,6 +81,10 @@ class MockServiceOrderDataSource
   /// Umělé zpoždění "sítě". V testech se nastavuje na [Duration.zero].
   final Duration latency;
 
+  /// První načtení seznamu trvá déle jako u skutečné služby - ať je
+  /// i s ukázkovými daty vidět kostra seznamu.
+  bool _prvniNacteni = true;
+
   /// In-memory stav dílny. Přežije navigaci, ne restart appky.
   List<ServiceOrderDto>? _cache;
 
@@ -337,6 +341,10 @@ class MockServiceOrderDataSource
   @override
   Future<List<ServiceOrderDto>> fetchOrders() async {
     final orders = await _ensureLoaded();
+    if (_prvniNacteni) {
+      _prvniNacteni = false;
+      if (latency > Duration.zero) await Future<void>.delayed(latency * 4);
+    }
     await _simulateLatency();
     return List.unmodifiable(orders);
   }
