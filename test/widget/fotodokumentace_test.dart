@@ -477,6 +477,22 @@ void main() {
     expect(zdroj.fotky['ZK-26-0001'], hasLength(1));
   });
 
+  testWidgets('poloha spouště naležato je jen vlevo, nebo vpravo', (
+    tester,
+  ) async {
+    await naZakazky(tester);
+    await naKartuNastaveni(tester, find.text('Poloha spouště naležato'));
+    final k = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsScreen)),
+    );
+    expect(k.read(nastaveniProvider).spoust, UmisteniSpouste.vpravo);
+    expect(find.text('Dole'), findsNothing);
+    await klepni(tester, find.byKey(const Key('spoust-vlevo')));
+    expect(k.read(nastaveniProvider).spoust, UmisteniSpouste.vlevo);
+    await klepni(tester, find.byKey(const Key('spoust-vpravo')));
+    expect(k.read(nastaveniProvider).spoust, UmisteniSpouste.vpravo);
+  });
+
   testWidgets('pobočka zvolená v nastavení jde s fotkou na server', (
     tester,
   ) async {

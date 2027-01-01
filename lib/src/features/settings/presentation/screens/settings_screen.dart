@@ -312,8 +312,8 @@ class _SkenerAFotoaparat extends ConsumerWidget {
       nadpis: 'SKENER A FOTOAPARÁT',
       radky: [
         _Radek(
-          titul: 'Poloha spouště',
-          popis: 'Platí pro focení a sken SPZ/VIN.',
+          titul: 'Poloha spouště naležato',
+          popis: 'Pro focení i sken SPZ/VIN. Na výšku je spoušť vždy dole.',
           dole: _VolbaSpouste(
             vybrana: nastaveni.spoust,
             onZmena: ovladani.zmenSpoust,
@@ -1112,7 +1112,7 @@ class _Radek extends StatelessWidget {
   }
 }
 
-/// Tři dlaždice s obrázkem tabletu a tečkou, kde je spoušť.
+/// Dvě dlaždice s obrázkem tabletu a tečkou, kde je spoušť.
 class _VolbaSpouste extends StatelessWidget {
   const _VolbaSpouste({required this.vybrana, required this.onZmena});
 
@@ -1197,7 +1197,6 @@ class _DlazdiceSpouste extends StatelessWidget {
             child: Align(
               alignment: switch (umisteni) {
                 UmisteniSpouste.vlevo => Alignment.centerLeft,
-                UmisteniSpouste.dole => Alignment.bottomCenter,
                 UmisteniSpouste.vpravo => Alignment.centerRight,
               },
               child: Container(

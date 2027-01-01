@@ -417,7 +417,12 @@ class _SkenerScreenState extends ConsumerState<SkenerScreen> {
   @override
   Widget build(BuildContext context) {
     final kamera = _kamera;
-    final spoust = ref.watch(nastaveniProvider).spoust;
+    // Na výšku je spoušť vždycky dole (null), poloha z nastavení platí
+    // jen na šířku - stejně jako při focení.
+    final velikost = MediaQuery.sizeOf(context);
+    final spoust = velikost.width > velikost.height
+        ? ref.watch(nastaveniProvider).spoust
+        : null;
     final bezpecne = MediaQuery.paddingOf(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -731,7 +736,8 @@ class _Ovladani extends StatelessWidget {
   /// Co se od technika čeká - velký text nahoře.
   final String titulek;
 
-  final UmisteniSpouste umisteni;
+  /// Na kterém boku je spoušť, `null` = dole uprostřed.
+  final UmisteniSpouste? umisteni;
   final bool svetlo;
   final bool pracuje;
   final bool muzeFotit;
@@ -804,7 +810,7 @@ class _Ovladani extends StatelessWidget {
         ),
         // Na boku uprostřed výšky - tam, kam sahá palec ruky, která
         // tablet drží.
-        if (umisteni != UmisteniSpouste.dole)
+        if (umisteni != null)
           Align(
             alignment: umisteni == UmisteniSpouste.vlevo
                 ? Alignment.centerLeft
@@ -824,7 +830,7 @@ class _Ovladani extends StatelessWidget {
               height: SpoustFotoaparatu.vyskaRadky,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
-                child: umisteni == UmisteniSpouste.dole
+                child: umisteni == null
                     ? Row(
                         children: [
                           const Spacer(),

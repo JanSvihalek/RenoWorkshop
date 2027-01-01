@@ -24,25 +24,25 @@ enum RezimVzhledu {
   }
 }
 
-/// Kde je na obrazovce skeneru spoušť.
+/// Kde je při focení a ve skeneru spoušť, když je zařízení na šířku.
 ///
-/// Na telefonu na výšku na dolní střed dosáhne palec kterékoli ruky. Na
+/// Na výšku je vždy dole, tam na ni dosáhne palec kterékoli ruky. Na
 /// tabletu drženém oběma rukama na šířku je ale dolní střed nejdál od
 /// obou palců - tam je spoušť po straně blíž, a levák ji chce vlevo.
 enum UmisteniSpouste {
   vlevo('Vlevo'),
-  dole('Dole'),
   vpravo('Vpravo');
 
   const UmisteniSpouste(this.label);
 
   final String label;
 
+  /// Do 2.14.5 šlo zvolit i „dole" - taková uložená volba je teď vpravo.
   static UmisteniSpouste zNazvu(String? nazev) {
     for (final umisteni in values) {
       if (umisteni.name == nazev) return umisteni;
     }
-    return UmisteniSpouste.dole;
+    return UmisteniSpouste.vpravo;
   }
 }
 
@@ -194,7 +194,7 @@ class RazeniTabulky {
 class Nastaveni {
   const Nastaveni({
     this.vzhled = RezimVzhledu.podleSystemu,
-    this.spoust = UmisteniSpouste.dole,
+    this.spoust = UmisteniSpouste.vpravo,
     this.vychoziPobocky = const [],
     this.vychoziUtvary = const [],
     this.vychoziPoradace = const [],

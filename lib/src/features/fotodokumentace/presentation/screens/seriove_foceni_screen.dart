@@ -32,8 +32,9 @@ import '../widgets/zvetseny_snimek.dart';
 /// Sériové focení do jedné kategorie fotodokumentace.
 ///
 /// Vlastní obrazovka nad kamerou, ne systémový fotoaparát: fotí se jedna
-/// fotka za druhou bez znovuotevírání, spoušť je tam, kam si ji technik
-/// dal v nastavení, a oprávnění ke kameře řeší stejné místo jako skener.
+/// fotka za druhou bez znovuotevírání, spoušť je na šířku tam, kam si ji
+/// technik dal v nastavení (na výšku vždy dole), a oprávnění ke kameře
+/// řeší stejné místo jako skener.
 /// Na Androidu by systémový fotoaparát při neudělení oprávnění spadl.
 ///
 /// Přepínačem se místo focení natáčí video - bez zvuku, nejvýš
@@ -961,9 +962,9 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     null => null,
   };
 
+  /// Na výšku je všechno vždycky dole, poloha z nastavení platí jen
+  /// na šířku.
   Widget _ovladaniNaVysku(List<NahravanaFotka> snimky) {
-    final spoust = ref.watch(nastaveniProvider).spoust;
-    final dole = spoust == UmisteniSpouste.dole;
     final bezNahledu = snimky.isEmpty || _nataci;
     return Column(
       children: [
@@ -972,16 +973,6 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
             fit: StackFit.expand,
             children: [
               if (_kamera == null) _bezObrazu(),
-              if (!dole)
-                Align(
-                  alignment: spoust == UmisteniSpouste.vlevo
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
-                    child: _spoustTlacitko(),
-                  ),
-                ),
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
@@ -998,8 +989,8 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
             children: [
               if (ref.watch(umiVideaProvider))
                 ConstrainedBox(
-                  // Při natáčení je tu místo přepínače nápověda - spoušť
-                  // na kraji obrazu nesmí uskočit.
+                  // Při natáčení je tu místo přepínače nápověda - přiblížení
+                  // nad ní nesmí uskočit.
                   constraints: const BoxConstraints(minHeight: _vyskaPrepinace),
                   child: Center(
                     heightFactor: 1,
@@ -1018,7 +1009,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
                           child: bezNahledu ? null : _nahled(snimky),
                         ),
                       ),
-                      if (dole) _spoustTlacitko(),
+                      _spoustTlacitko(),
                       Expanded(
                         child: Align(
                           alignment: Alignment.centerRight,

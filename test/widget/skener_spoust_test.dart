@@ -10,8 +10,12 @@ import 'package:renoworkshop/src/features/settings/presentation/controllers/nast
 void main() {
   /// Skener bez kamery - v testu se nespustí, ovládání se ale vykreslí
   /// stejně.
-  Future<void> otevri(WidgetTester tester, UmisteniSpouste spoust) async {
-    tester.view.physicalSize = const Size(1280, 800);
+  Future<void> otevri(
+    WidgetTester tester,
+    UmisteniSpouste spoust, {
+    Size velikost = const Size(1280, 800),
+  }) async {
+    tester.view.physicalSize = velikost;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -36,16 +40,6 @@ void main() {
   Offset stredSpouste(WidgetTester tester) =>
       tester.getCenter(find.bySemanticsLabel('Vyfotit'));
 
-  testWidgets('výchozí spoušť je dole uprostřed', (tester) async {
-    final semantika = tester.ensureSemantics();
-    await otevri(tester, UmisteniSpouste.dole);
-
-    final stred = stredSpouste(tester);
-    expect(stred.dx, closeTo(640, 1));
-    expect(stred.dy, greaterThan(600));
-    semantika.dispose();
-  });
-
   testWidgets('spoušť vpravo je u pravého kraje v polovině výšky', (
     tester,
   ) async {
@@ -66,10 +60,22 @@ void main() {
     semantika.dispose();
   });
 
+  for (final strana in UmisteniSpouste.values) {
+    testWidgets('na výšku je spoušť vždy dole: ${strana.name}', (tester) async {
+      final semantika = tester.ensureSemantics();
+      await otevri(tester, strana, velikost: const Size(390, 844));
+
+      final stred = stredSpouste(tester);
+      expect(stred.dx, closeTo(195, 1));
+      expect(stred.dy, greaterThan(700));
+      semantika.dispose();
+    });
+  }
+
   testWidgets('nahoře je vidět, že jde načíst i QR kód zakázky', (
     tester,
   ) async {
-    await otevri(tester, UmisteniSpouste.dole);
+    await otevri(tester, UmisteniSpouste.vpravo);
     expect(
       find.text('Naskenujte SPZ, VIN nebo QR kód zakázky'),
       findsOneWidget,

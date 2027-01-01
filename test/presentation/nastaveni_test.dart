@@ -110,26 +110,29 @@ void main() {
       );
     });
 
-    test('umístění spouště přežije restart, neznámé je dole', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      await SharedPreferencesNastaveni(
-        prefs,
-      ).uloz(const Nastaveni(spoust: UmisteniSpouste.vlevo));
+    test(
+      'umístění spouště přežije restart, dřívější „dole" je vpravo',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        await SharedPreferencesNastaveni(
+          prefs,
+        ).uloz(const Nastaveni(spoust: UmisteniSpouste.vlevo));
 
-      expect(
-        SharedPreferencesNastaveni(prefs).nacti().spoust,
-        UmisteniSpouste.vlevo,
-      );
+        expect(
+          SharedPreferencesNastaveni(prefs).nacti().spoust,
+          UmisteniSpouste.vlevo,
+        );
 
-      SharedPreferences.setMockInitialValues({'nastaveni.spoust': 'nahore'});
-      expect(
-        SharedPreferencesNastaveni(
-          await SharedPreferences.getInstance(),
-        ).nacti().spoust,
-        UmisteniSpouste.dole,
-      );
-    });
+        SharedPreferences.setMockInitialValues({'nastaveni.spoust': 'dole'});
+        expect(
+          SharedPreferencesNastaveni(
+            await SharedPreferences.getInstance(),
+          ).nacti().spoust,
+          UmisteniSpouste.vpravo,
+        );
+      },
+    );
 
     test('složka fotek přežije restart a po zrušení zmizí', () async {
       SharedPreferences.setMockInitialValues({});

@@ -456,13 +456,31 @@ void main() {
       expect(find.byType(CameraPreview), findsOneWidget);
     });
 
-    testWidgets('spoušť je tam, kam si ji technik dal', (tester) async {
-      await otevri(
-        tester,
-        nastaveni: const Nastaveni(spoust: UmisteniSpouste.vlevo),
-      );
-      expect(tester.getCenter(tl('foceni-spoust')).dx, lessThan(100));
-    });
+    // Poloha z nastavení platí jen na šířku.
+    for (final (popis, velikost) in const [
+      ('telefon', _telefon),
+      ('tablet', _tabletNaVysku),
+    ]) {
+      for (final strana in UmisteniSpouste.values) {
+        testWidgets('na výšku je vše dole: $popis, ${strana.name}', (
+          tester,
+        ) async {
+          await otevri(
+            tester,
+            velikost: velikost,
+            nastaveni: Nastaveni(spoust: strana),
+          );
+          final spoust = tester.getRect(tl('foceni-spoust'));
+          final foto = tester.getRect(tl('foceni-rezim-foto'));
+          final zoom = tester.getRect(tl('foceni-zoom'));
+          expect(spoust.center.dx, closeTo(velikost.width / 2, 1));
+          expect(spoust.bottom, greaterThan(velikost.height - 60));
+          expect(foto.bottom, lessThanOrEqualTo(spoust.top));
+          expect(zoom.bottom, lessThanOrEqualTo(foto.top));
+          expect(zoom.top, greaterThan(velikost.height / 2));
+        });
+      }
+    }
   });
 
   group('video', () {
