@@ -7,6 +7,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/barvy_zmen.dart';
 import '../../../../core/theme/dimens.dart';
 import '../../../../core/utils/date_formats.dart';
+import '../../../../core/widgets/kostra.dart';
 import '../../../settings/domain/entities/nastaveni.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../domain/entities/service_order.dart';
@@ -290,9 +291,9 @@ double _sirkaTabulky(List<SloupecZakazek> sloupce) =>
     sirkaGutteru +
     Insets.base;
 
-/// Co tabulka ukazuje pod hlavičkou sloupců: řádek zakázky, nebo vložka
-/// přes šířku obrazovky - nadpis části nebo hláška (výsledky hledání mají
-/// část Otevřené a Ukončené).
+/// Co tabulka ukazuje pod hlavičkou sloupců: řádek zakázky, vložka přes
+/// šířku obrazovky - nadpis části nebo hláška (výsledky hledání mají
+/// část Otevřené a Ukončené) - nebo šedý řádek, než se zakázky načtou.
 sealed class PolozkaTabulky {
   const PolozkaTabulky();
 }
@@ -307,6 +308,10 @@ class VlozkaTabulky extends PolozkaTabulky {
   const VlozkaTabulky(this.child);
 
   final Widget child;
+}
+
+class KostraTabulky extends PolozkaTabulky {
+  const KostraTabulky();
 }
 
 /// Řádkový přehled zakázek podobný Heliosu - hodně zakázek naráz a údaje
@@ -329,6 +334,14 @@ class TabulkaZakazek extends ConsumerWidget {
     required this.onOpenOrder,
   });
 
+  /// Než se zakázky načtou: skutečná hlavička sloupců a pod ní šedé řádky.
+  /// Musí být uvnitř [Kostra].
+  TabulkaZakazek.kostra({super.key})
+    : polozky = List.filled(40, const KostraTabulky()),
+      onOpenOrder = _nic;
+
+  static void _nic(ServiceOrder _) {}
+
   final List<PolozkaTabulky> polozky;
   final void Function(ServiceOrder zakazka) onOpenOrder;
 
@@ -348,7 +361,7 @@ class TabulkaZakazek extends ConsumerWidget {
       switch (p) {
         case RadekTabulky(:final zakazka):
           cast.add(zakazka);
-        case VlozkaTabulky():
+        case VlozkaTabulky() || KostraTabulky():
           uzavri();
           vysledek.add(p);
       }
@@ -372,7 +385,7 @@ class TabulkaZakazek extends ConsumerWidget {
     final poradi = <int>[];
     var vCasti = 0;
     for (final polozka in polozky) {
-      if (polozka is RadekTabulky) {
+      if (polozka is! VlozkaTabulky) {
         poradi.add(vCasti++);
       } else {
         poradi.add(-1);
@@ -413,6 +426,10 @@ class TabulkaZakazek extends ConsumerWidget {
                           // Střídavé pozadí - oko pak neuteče o řádek vedle.
                           sudy: poradi[index].isEven,
                           onTap: () => onOpenOrder(zakazka),
+                        ),
+                        KostraTabulky() => _RadekKostry(
+                          sloupce: sloupce,
+                          poradi: index,
                         ),
                         VlozkaTabulky(:final child) => Align(
                           alignment: Alignment.centerLeft,
@@ -514,6 +531,47 @@ class _Hlavicka extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Šedý řádek při prvním načítání - stejná výška, pozadí a sloupce jako
+/// [_Radek].
+class _RadekKostry extends StatelessWidget {
+  const _RadekKostry({required this.sloupce, required this.poradi});
+
+  final List<SloupecZakazek> sloupce;
+  final int poradi;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      height: Sizes.minTouchTarget,
+      padding: const EdgeInsets.only(left: sirkaGutteru, right: Insets.base),
+      decoration: BoxDecoration(
+        color: poradi.isEven ? palette.background : palette.card,
+        border: Border(bottom: BorderSide(color: palette.hairline)),
+      ),
+      child: KostraPlocha(
+        child: Row(
+          children: [
+            for (final (i, sloupec) in sloupce.indexed)
+              SizedBox(
+                width: sloupec.sirka,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  // Různě dlouhé proužky, ať to nevypadá jako mřížka.
+                  child: KostraRadek(
+                    sirka:
+                        sloupec.sirka * (0.5 + (poradi * 3 + i * 5) % 4 / 10),
+                    vyska: 18,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

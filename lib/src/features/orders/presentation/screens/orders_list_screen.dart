@@ -16,6 +16,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/service_order.dart';
 import '../../domain/repositories/service_order_repository.dart';
 import '../controllers/orders_providers.dart';
+import '../widgets/kostra_karty.dart';
 import '../widgets/nova_zmena.dart';
 import '../widgets/order_card.dart';
 import '../widgets/order_search_field.dart';
@@ -30,6 +31,7 @@ import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../../../core/widgets/menu_uzivatele.dart';
 import '../../../../core/chyby/zobrazeni_chyby.dart';
 import '../../../../core/widgets/hlaska_chyby.dart';
+import '../../../../core/widgets/kostra.dart';
 
 /// Hlavní obrazovka: všechny zakázky na dílně (ne "moje vozidlo").
 class OrdersListScreen extends ConsumerStatefulWidget {
@@ -229,7 +231,19 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
             KampanePruh(onTap: otevrit),
           Expanded(
             child: orders.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Kostra(
+                popisek: 'Načítám zakázky',
+                child: zobrazeni == ZobrazeniZakazek.tabulka
+                    ? TabulkaZakazek.kostra()
+                    // Víc karet, než se vejde i na velký tablet - seznam
+                    // postaví jen ty viditelné.
+                    : _MrizkaKaret(
+                        pocet: 36,
+                        naSirku: naSirku,
+                        posouvat: false,
+                        karta: (_) => KostraKarty(kompaktni: naSirku),
+                      ),
+              ),
               error: (error, _) => _ListError(
                 message: '$error',
                 zobrazeni: zobrazeniChyby(error),
@@ -312,60 +326,15 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
                   : RefreshIndicator.adaptive(
                       onRefresh: () async =>
                           ref.invalidate(ordersStreamProvider),
-                      // Na široké obrazovce karty vedle sebe - s novým
-                      // detailem je seznam na tabletu přes celou šířku
-                      // (detail se otevírá přes celou obrazovku). Na
-                      // telefonu a ve sloupci vedle detailu jeden sloupec.
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          // Na šířku vždy dva sloupce menších karet.
-                          final sloupcu = naSirku
-                              ? 2
-                              : sloupcuKaret(constraints.maxWidth);
-                          final mezera = naSirku ? Insets.base : Insets.md;
-                          final radku = (data.length / sloupcu).ceil();
-                          return ListView.separated(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: naSirku
-                                ? const EdgeInsets.fromLTRB(
-                                    Insets.xl,
-                                    Insets.base,
-                                    Insets.xl,
-                                    Insets.xl,
-                                  )
-                                : const EdgeInsets.fromLTRB(
-                                    Insets.xl,
-                                    Insets.lg,
-                                    Insets.xl,
-                                    Insets.huge,
-                                  ),
-                            itemCount: radku,
-                            separatorBuilder: (_, _) =>
-                                SizedBox(height: mezera),
-                            itemBuilder: (_, radek) {
-                              Widget karta(int index) => OrderCard(
-                                order: data[index],
-                                onTap: () => widget.onOpenOrder(data[index]),
-                                jeVybrana: widget.vybranaId == data[index].id,
-                                kompaktni: naSirku,
-                              );
-                              if (sloupcu == 1) return karta(radek);
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (var s = 0; s < sloupcu; s++) ...[
-                                    if (s > 0) SizedBox(width: mezera),
-                                    Expanded(
-                                      child: radek * sloupcu + s < data.length
-                                          ? karta(radek * sloupcu + s)
-                                          : const SizedBox.shrink(),
-                                    ),
-                                  ],
-                                ],
-                              );
-                            },
-                          );
-                        },
+                      child: _MrizkaKaret(
+                        pocet: data.length,
+                        naSirku: naSirku,
+                        karta: (index) => OrderCard(
+                          order: data[index],
+                          onTap: () => widget.onOpenOrder(data[index]),
+                          jeVybrana: widget.vybranaId == data[index].id,
+                          kompaktni: naSirku,
+                        ),
                       ),
                     ),
             ),
@@ -384,6 +353,74 @@ int sloupcuKaret(double sirka) =>
     ((sirka - 2 * Insets.xl + Insets.md) / (nejuzsiKartaZakazky + Insets.md))
         .floor()
         .clamp(1, 6);
+
+/// Karty zakázek (i jejich kostra při načítání) pod sebou, na široké
+/// obrazovce vedle sebe - s novým detailem je seznam na tabletu přes celou
+/// šířku (detail se otevírá přes celou obrazovku). Na telefonu a ve sloupci
+/// vedle detailu jeden sloupec.
+class _MrizkaKaret extends StatelessWidget {
+  const _MrizkaKaret({
+    required this.pocet,
+    required this.karta,
+    required this.naSirku,
+    this.posouvat = true,
+  });
+
+  final int pocet;
+  final Widget Function(int index) karta;
+
+  /// Telefon na šířku: vždy dva sloupce menších karet.
+  final bool naSirku;
+
+  /// Kostra se neposouvá - není co číst.
+  final bool posouvat;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sloupcu = naSirku ? 2 : sloupcuKaret(constraints.maxWidth);
+        final mezera = naSirku ? Insets.base : Insets.md;
+        return ListView.separated(
+          physics: posouvat
+              ? const AlwaysScrollableScrollPhysics()
+              : const NeverScrollableScrollPhysics(),
+          padding: naSirku
+              ? const EdgeInsets.fromLTRB(
+                  Insets.xl,
+                  Insets.base,
+                  Insets.xl,
+                  Insets.xl,
+                )
+              : const EdgeInsets.fromLTRB(
+                  Insets.xl,
+                  Insets.lg,
+                  Insets.xl,
+                  Insets.huge,
+                ),
+          itemCount: (pocet / sloupcu).ceil(),
+          separatorBuilder: (_, _) => SizedBox(height: mezera),
+          itemBuilder: (_, radek) {
+            if (sloupcu == 1) return karta(radek);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var s = 0; s < sloupcu; s++) ...[
+                  if (s > 0) SizedBox(width: mezera),
+                  Expanded(
+                    child: radek * sloupcu + s < pocet
+                        ? karta(radek * sloupcu + s)
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
 /// Lišta změněných zakázek nad seznamem i tabulkou ([ListaZmen]) - ve
 /// stejném filtru jako seznam. Bez změněných se schová a filtr vypne.
