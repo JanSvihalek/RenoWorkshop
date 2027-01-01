@@ -223,7 +223,15 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     if (!mounted) return;
     final kraj = MediaQuery.paddingOf(context);
     const pruh = _sirkaPruhu + Insets.base;
-    final okraj = _naSirku
+    final vlevo = ref.read(nastaveniProvider).spoust == UmisteniSpouste.vlevo;
+    final okraj = _nizkaNaSirku
+        ? EdgeInsets.fromLTRB(
+            vlevo ? pruh + _sirkaVedle : Insets.base,
+            0,
+            vlevo ? Insets.base : pruh + _sirkaVedle,
+            Insets.base,
+          )
+        : _naSirku
         ? const EdgeInsets.fromLTRB(pruh, 0, pruh, Insets.base)
         : const EdgeInsets.fromLTRB(
             Insets.base,
@@ -244,6 +252,9 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
 
   /// Pruh se spouští na šířku.
   static const double _sirkaPruhu = 136;
+
+  /// Náhled a Hotovo vedle spouště na telefonu na šířku.
+  static const double _sirkaVedle = 104;
 
   /// Přepínač a spoušť dole na výšku.
   static const double _vyskaPrepinace = 64;
@@ -438,6 +449,10 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     final velikost = MediaQuery.sizeOf(context);
     return velikost.width > velikost.height;
   }
+
+  /// Telefon na šířku - nad spoušť a pod ni se toho vejde míň.
+  bool get _nizkaNaSirku =>
+      _naSirku && MediaQuery.sizeOf(context).height < Rozlozeni.nizkaDo;
 
   void _zavri() => Navigator.of(context).pop();
 
@@ -842,45 +857,64 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     final vlevo = ref.watch(nastaveniProvider).spoust == UmisteniSpouste.vlevo;
     final bezNahledu = snimky.isEmpty || _nataci;
     final prepinac = !_nataci && ref.watch(umiVideaProvider);
-    // Na tabletu je přepínač u palce pod spouští, na výšku telefonu se tam
-    // nevejde.
-    final podSpousti = MediaQuery.sizeOf(context).height >= Rozlozeni.nizkaDo;
-    final pruh = SafeArea(
-      left: vlevo,
-      right: !vlevo,
-      child: SizedBox(
-        width: _sirkaPruhu,
-        child: Padding(
-          padding: const EdgeInsets.all(Insets.base),
-          child: Column(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(
-                    top: HorniListaFotoaparatu.vyska,
-                  ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: bezNahledu ? null : _nahled(snimky),
-                  ),
+    final nizka = _nizkaNaSirku;
+    final mezera = SizedBox(height: nizka ? Insets.sm : Insets.xl);
+    // Přiblížení nad spouští, Foto / Video pod ní - obojí u palce.
+    final spoust = SizedBox(
+      width: _sirkaPruhu,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: Insets.base,
+          vertical: nizka ? Insets.xs : Insets.base,
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  top: HorniListaFotoaparatu.vyska,
                 ),
-              ),
-              _spoustTlacitko(),
-              Expanded(
                 child: Column(
                   children: [
-                    if (prepinac && podSpousti) ...[
-                      const SizedBox(height: Insets.xl),
-                      _prepinac(podSebou: true),
-                    ],
+                    if (!nizka && !bezNahledu) _nahled(snimky),
                     const Spacer(),
-                    if (!bezNahledu) _hotovo(),
+                    if (_tlacitkoZoomu() case final zoom?) ...[zoom, mezera],
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+            _spoustTlacitko(),
+            Expanded(
+              child: Column(
+                children: [
+                  if (prepinac) ...[mezera, _prepinac(podSebou: true)],
+                  const Spacer(),
+                  if (!nizka && !bezNahledu) _hotovo(),
+                ],
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+    // Na výšku telefonu se náhled a Hotovo ke spoušti nevejdou, jsou vedle
+    // ní blíž ke středu.
+    final vedle = nizka && !bezNahledu
+        ? SizedBox(
+            width: _sirkaVedle,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: Insets.base,
+              children: [_nahled(snimky), _hotovo()],
+            ),
+          )
+        : null;
+    final pruh = SafeArea(
+      left: vlevo,
+      right: !vlevo,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: vlevo ? [spoust, ?vedle] : [?vedle, spoust],
       ),
     );
     return Row(
@@ -910,17 +944,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
                   right: false,
                   child: Padding(
                     padding: const EdgeInsets.all(Insets.base),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: Insets.sm,
-                      children: [
-                        ?_tlacitkoZoomu(),
-                        if (_nataci)
-                          ?_napovedaNataceni()
-                        else if (prepinac && !podSpousti)
-                          _prepinac(),
-                      ],
-                    ),
+                    child: _nataci ? _napovedaNataceni() : null,
                   ),
                 ),
               ),
@@ -1301,8 +1325,7 @@ class _TlacitkoZoomu extends StatelessWidget {
   }
 }
 
-/// Foto / Video. Na tabletu na šířku pod sebou pod spouští, jinak vedle
-/// sebe.
+/// Foto / Video. Na šířku pod sebou pod spouští, na výšku vedle sebe.
 class _PrepinacRezimu extends StatelessWidget {
   const _PrepinacRezimu({
     required this.video,

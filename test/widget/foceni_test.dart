@@ -785,6 +785,65 @@ void main() {
     });
   });
 
+  // Přiblížení nad spouští, Foto / Video pod ní; nic se nepřekrývá a při
+  // natáčení spoušť ani přiblížení neuskočí.
+  for (final (popis, velikost) in const [
+    ('telefon', _telefonNaSirku),
+    ('malý telefon', Size(640, 320)),
+    ('tablet', _tablet),
+  ]) {
+    for (final strana in [UmisteniSpouste.vpravo, UmisteniSpouste.vlevo]) {
+      testWidgets('ovládání na šířku: $popis, spoušť ${strana.name}', (
+        tester,
+      ) async {
+        await otevri(
+          tester,
+          velikost: velikost,
+          snimku: 2,
+          nastaveni: Nastaveni(spoust: strana),
+        );
+        Rect r(String klic) => tester.getRect(tl(klic));
+        final spoust = r('foceni-spoust');
+        final zoom = r('foceni-zoom');
+        expect(
+          spoust.center.dx < velikost.width / 2,
+          strana == UmisteniSpouste.vlevo,
+        );
+        expect(zoom.center.dx, spoust.center.dx);
+        expect(zoom.bottom, lessThan(spoust.top));
+        expect(r('foceni-rezim-foto').center.dx, spoust.center.dx);
+        expect(r('foceni-rezim-foto').top, greaterThan(spoust.bottom));
+        expect(
+          r('foceni-rezim-video').top,
+          greaterThanOrEqualTo(r('foceni-rezim-foto').bottom),
+        );
+        const klice = [
+          'foceni-zpet',
+          'foceni-blesk',
+          'foceni-zoom',
+          'foceni-spoust',
+          'foceni-rezim-foto',
+          'foceni-rezim-video',
+          'foceni-nahled',
+          'foceni-hotovo',
+        ];
+        for (final (i, a) in klice.indexed) {
+          for (final b in klice.skip(i + 1)) {
+            expect(r(a).overlaps(r(b)), isFalse, reason: '$a přes $b');
+          }
+        }
+
+        await klepni(tester, tl('foceni-rezim-video'));
+        kamera.video = mp4();
+        await klepni(tester, tl('foceni-spoust'));
+        expect(r('foceni-spoust'), spoust);
+        expect(r('foceni-zoom'), zoom);
+        await tester.tap(tl('foceni-spoust'));
+        await dopis(tester);
+      });
+    }
+  }
+
   testWidgets('tablet na výšku má rozložení telefonu', (tester) async {
     await otevri(tester, velikost: _tabletNaVysku, snimku: 1);
     expect(tl('foceni-nahrat'), findsNothing);
