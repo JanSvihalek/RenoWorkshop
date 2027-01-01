@@ -32,6 +32,12 @@ dependencies:
   http: ^1.6.0
   google_mlkit_text_recognition: ^0.16.0
   camera: ^0.12.0+2
+  # Pevné verze: novější (Android od 0.7.4+3, iOS od 0.10.3+1) berou
+  # v nejvyšším rozlišení největší rozměr snímače a jedna fotka pak trvá
+  # 2-3 s. Vyzkoušeno na zařízení 1. 1. 2027. Fotka se stejně zmenší na
+  # 2000 px. Nezvedat bez vyzkoušení rychlosti spouště.
+  camera_android_camerax: 0.7.4+2
+  camera_avfoundation: 0.10.3
   image: ^4.9.2
   shared_preferences: ^2.5.5
   image_picker: ^1.2.3

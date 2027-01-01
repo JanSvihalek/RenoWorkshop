@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renoworkshop/src/core/theme/app_theme.dart';
+import 'package:renoworkshop/src/core/widgets/ovladani_fotoaparatu.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/domain/entities/fotka.dart';
 import 'package:renoworkshop/src/features/fotodokumentace/presentation/screens/seriove_foceni_screen.dart';
 import 'package:renoworkshop/src/features/orders/presentation/controllers/orders_providers.dart';
@@ -66,6 +67,47 @@ void main() {
 
     expect(find.byType(CameraPreview), findsOneWidget);
     expect(find.textContaining('nepodařilo spustit'), findsNothing);
+  });
+
+  testWidgets('skener má ovládání stejné a na stejném místě jako focení', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    kamera.maBlesk = true;
+    List<Rect> ovladani(String svetlo) => [
+      for (final co in [
+        find.byType(SpoustFotoaparatu),
+        find.widgetWithIcon(IconButton, Icons.close_rounded),
+        find.byTooltip(svetlo),
+      ])
+        tester.getRect(co),
+    ];
+
+    await otevri(
+      tester,
+      const SerioveFoceniScreen(
+        orderId: 'ZK-1',
+        kategorie: KategorieFotky.exterier,
+      ),
+    );
+    final foceni = ovladani('Blesk vypnutý');
+    await tester.pumpWidget(const SizedBox());
+    await otevri(
+      tester,
+      SkenerScreen(onNalezeno: (_) {}, onBack: () {}, onRucne: () {}),
+    );
+    expect(ovladani('Přisvítit'), foceni);
+    expect(tester.takeException(), isNull);
+    final rucne = tester.getRect(find.byKey(const Key('skener-rucne')));
+    expect(rucne.overlaps(foceni.first), isFalse);
+    expect(rucne.right, lessThanOrEqualTo(390));
+
+    await tester.tap(find.byTooltip('Přisvítit'));
+    await tester.pumpAndSettle();
+    expect(kamera.blesk, FlashMode.torch);
   });
 
   testWidgets('kamera, která se nespustí, se zavře a technik vidí proč', (

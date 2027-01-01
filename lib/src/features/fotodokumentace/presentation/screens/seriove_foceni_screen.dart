@@ -14,6 +14,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
+import '../../../../core/widgets/ovladani_fotoaparatu.dart';
 import '../../../../core/widgets/prehravac_videa.dart';
 import '../../../orders/domain/entities/vyrez_snimku.dart';
 import '../../../orders/presentation/controllers/orders_providers.dart';
@@ -244,13 +245,10 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
   /// Pruh se spouští na šířku.
   static const double _sirkaPruhu = 136;
 
-  /// Horní řádka s křížkem a bleskem - pod ní začíná zbytek ovládání.
-  static const double _vyskaListy = 48 + 2 * Insets.xs;
-
   /// Přepínač a spoušť dole na výšku.
   static const double _vyskaPrepinace = 64;
-  static const double _vyskaSpouste = 112;
-  static const double _vyskaOvladani = _vyskaPrepinace + _vyskaSpouste;
+  static const double _vyskaOvladani =
+      _vyskaPrepinace + SpoustFotoaparatu.vyskaRadky;
 
   /// Přepíná vypnuto → automaticky → zapnuto; u videa jen vypnuto
   /// a zapnuto - a svítí teprve při natáčení. Když zařízení blesk nemá,
@@ -662,7 +660,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     tooltip: 'Zavřít focení',
     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     onPressed: _zpet,
-    style: naObraze ? _tlacitkoNaObraze : null,
+    style: naObraze ? tlacitkoFotoaparatu : null,
     icon: Icon(
       Icons.close_rounded,
       color: naObraze ? Colors.white : context.palette.text,
@@ -682,7 +680,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     },
     constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
     onPressed: _kamera == null ? null : _prepniBlesk,
-    style: _tlacitkoNaObraze,
+    style: tlacitkoFotoaparatu,
     icon: Icon(switch (_ukazanyBlesk) {
       FlashMode.off => Icons.flash_off_rounded,
       FlashMode.auto => Icons.flash_auto_rounded,
@@ -690,7 +688,8 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     }, color: _ukazanyBlesk == FlashMode.off ? Colors.white : AppColors.accent),
   );
 
-  Widget _spoustTlacitko() => _Spoust(
+  Widget _spoustTlacitko() => SpoustFotoaparatu(
+    key: const Key('foceni-spoust'),
     foti: _foti || _ukoncuje,
     video: _video,
     nataci: _nataci,
@@ -807,46 +806,16 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
     );
   }
 
-  Widget _horniLista() => SafeArea(
-    bottom: false,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Insets.sm,
-        vertical: Insets.xs,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_nataci) const SizedBox(width: 48) else _krizek(naObraze: true),
-          const SizedBox(width: Insets.sm),
-          Expanded(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Center(
-                heightFactor: 1,
-                child: _nataci ? _CasNataceni(_natoceno) : _popisCasti(),
-              ),
-            ),
-          ),
-          const SizedBox(width: Insets.sm),
-          if (_maBlesk) _tlacitkoBlesku() else const SizedBox(width: 48),
-        ],
-      ),
-    ),
+  Widget _horniLista() => HorniListaFotoaparatu(
+    vlevo: _nataci ? null : _krizek(naObraze: true),
+    stred: _nataci ? _CasNataceni(_natoceno) : _popisCasti(),
+    vpravo: _maBlesk ? _tlacitkoBlesku() : null,
   );
 
   /// Která část vozu se fotí a který vůz to je.
   Widget _popisCasti() {
     final vuz = _vuz;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Insets.base,
-        vertical: Insets.xs,
-      ),
-      decoration: BoxDecoration(
-        color: _podklad,
-        borderRadius: BorderRadius.circular(Radii.input),
-      ),
+    return PopisekFotoaparatu(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -887,7 +856,9 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
             children: [
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: _vyskaListy),
+                  padding: const EdgeInsets.only(
+                    top: HorniListaFotoaparatu.vyska,
+                  ),
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: bezNahledu ? null : _nahled(snimky),
@@ -925,7 +896,9 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
                   left: false,
                   right: false,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: _vyskaListy),
+                    padding: const EdgeInsets.only(
+                      top: HorniListaFotoaparatu.vyska,
+                    ),
                     child: _bezObrazu(),
                   ),
                 ),
@@ -1010,7 +983,7 @@ class _SerioveFoceniScreenState extends ConsumerState<SerioveFoceniScreen> {
                   ),
                 ),
               SizedBox(
-                height: _vyskaSpouste,
+                height: SpoustFotoaparatu.vyskaRadky,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
                   child: Row(
@@ -1289,69 +1262,6 @@ class _NahledPosledni extends StatelessWidget {
   }
 }
 
-class _Spoust extends StatelessWidget {
-  const _Spoust({
-    required this.foti,
-    required this.video,
-    required this.nataci,
-    required this.onTap,
-  });
-
-  final bool foti;
-  final bool video;
-  final bool nataci;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: nataci
-          ? 'Ukončit natáčení'
-          : video
-          ? 'Natočit video'
-          : 'Vyfotit',
-      child: GestureDetector(
-        key: const Key('foceni-spoust'),
-        onTap: foti ? null : onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 90),
-          width: 76,
-          height: 76,
-          // Při natáčení čtvereček - jako tlačítko stop.
-          padding: EdgeInsets.all(nataci ? 20 : 5),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: _podklad,
-            border: Border.all(color: Colors.white, width: 3),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(nataci ? 6 : 38),
-              // Krátké zhasnutí při focení - technik pozná, že fotka je.
-              color: (video ? _cervena : Colors.white).withValues(
-                alpha: onTap == null ? 0.3 : (foti ? 0.5 : 1),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Červená natáčení - bílý text na ní má kontrast přes 5:1.
-const _cervena = Color(0xFFD40304);
-
-/// Podklad ovládání na obrazu fotoaparátu - bílý text na něm má i nad
-/// bílým vozem kontrast přes 5:1.
-const _podklad = Color(0x99000000);
-
-final _tlacitkoNaObraze = IconButton.styleFrom(
-  backgroundColor: _podklad,
-  disabledBackgroundColor: _podklad,
-);
-
 /// „1×" / „2×" - ukazuje, co platí, klepnutím přepne.
 class _TlacitkoZoomu extends StatelessWidget {
   const _TlacitkoZoomu({required this.priblizeno, required this.onTap});
@@ -1376,7 +1286,7 @@ class _TlacitkoZoomu extends StatelessWidget {
           padding: const EdgeInsets.all(Insets.xs),
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            color: _podklad,
+            color: podkladFotoaparatu,
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -1459,7 +1369,7 @@ class _PrepinacRezimu extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Insets.xxs),
       decoration: BoxDecoration(
-        color: _podklad,
+        color: podkladFotoaparatu,
         borderRadius: BorderRadius.circular(Radii.input + Insets.xxs),
       ),
       child: podSebou
@@ -1487,7 +1397,7 @@ class _CasNataceni extends StatelessWidget {
         vertical: Insets.xs,
       ),
       decoration: BoxDecoration(
-        color: _cervena,
+        color: cervenaNataceni,
         borderRadius: BorderRadius.circular(Radii.input),
       ),
       child: FittedBox(
@@ -1521,7 +1431,7 @@ class _Napoveda extends StatelessWidget {
       vertical: Insets.xs,
     ),
     decoration: BoxDecoration(
-      color: _podklad,
+      color: podkladFotoaparatu,
       borderRadius: BorderRadius.circular(Radii.input),
     ),
     child: Text(

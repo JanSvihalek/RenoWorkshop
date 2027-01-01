@@ -9,6 +9,7 @@ import '../../../../core/soubory/docasne_soubory.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/dimens.dart';
+import '../../../../core/widgets/ovladani_fotoaparatu.dart';
 import '../../../settings/domain/entities/nastaveni.dart';
 import '../../../settings/presentation/controllers/nastaveni_controller.dart';
 import '../../data/prubezne_cteni.dart';
@@ -727,7 +728,7 @@ class _Ovladani extends StatelessWidget {
     required this.titulek,
   });
 
-  /// Co se od technika čeká - velký text v pruhu nahoře.
+  /// Co se od technika čeká - velký text nahoře.
   final String titulek;
 
   final UmisteniSpouste umisteni;
@@ -741,173 +742,112 @@ class _Ovladani extends StatelessWidget {
 
   /// Šířka pruhu u kraje, který zabírá sloupec se spouští na boku - odstup
   /// od kraje, spoušť a mezera k rámečku.
-  static const double sirkaPruhu = Insets.xl + _Spoust.prumer + Insets.xl;
+  static const double sirkaPruhu =
+      Insets.xl + SpoustFotoaparatu.prumer + Insets.xl;
 
   @override
   Widget build(BuildContext context) {
-    final svetlo = IconButton(
-      onPressed: muzeFotit ? onSvetlo : null,
-      icon: Icon(
-        this.svetlo ? Icons.flashlight_on : Icons.flashlight_off,
-        color: Colors.white,
-      ),
-      tooltip: 'Přisvítit',
+    final spoust = SpoustFotoaparatu(
+      zpracovava: pracuje,
+      onTap: muzeFotit ? onVyfot : null,
     );
-    final spoust = _Spoust(pracuje: pracuje, onTap: muzeFotit ? onVyfot : null);
+    final rucne = onRucne == null
+        ? null
+        : TextButton.icon(
+            key: const Key('skener-rucne'),
+            onPressed: onRucne,
+            icon: const Icon(Icons.keyboard_outlined, size: 20),
+            label: const Text('Zadat ručně'),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: podkladFotoaparatu,
+              minimumSize: const Size(48, 48),
+            ),
+          );
 
-    return SafeArea(
-      child: Stack(
-        children: [
-          Align(
-            alignment: Alignment.topLeft,
-            child: IconButton(
+    return Stack(
+      children: [
+        Align(
+          alignment: Alignment.topCenter,
+          child: HorniListaFotoaparatu(
+            vlevo: IconButton(
               onPressed: onZpet,
+              style: tlacitkoFotoaparatu,
               icon: const Icon(Icons.close_rounded, color: Colors.white),
               tooltip: 'Zavřít',
             ),
+            // Skener se otevírá sám, tak ať je hned jasné, proč. Větší
+            // písmo než u focení - technik se dívá na vůz, ne na displej.
+            stred: PopisekFotoaparatu(
+              key: const Key('skener-napoveda'),
+              child: Text(
+                titulek,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.sectionTitle.copyWith(
+                  color: Colors.white,
+                  fontSize: 19,
+                  height: 1.3,
+                ),
+              ),
+            ),
+            // Štítek s VINem bývá na tmavém místě pod kapotou.
+            vpravo: IconButton(
+              onPressed: muzeFotit ? onSvetlo : null,
+              style: tlacitkoFotoaparatu,
+              icon: Icon(
+                svetlo ? Icons.flashlight_on : Icons.flashlight_off,
+                color: svetlo ? AppColors.accent : Colors.white,
+              ),
+              tooltip: 'Přisvítit',
+            ),
           ),
-          // Co se od technika čeká - skener se na Příjmu a Vozidlech
-          // otevírá sám, tak ať je hned jasné, proč.
+        ),
+        // Na boku uprostřed výšky - tam, kam sahá palec ruky, která
+        // tablet drží.
+        if (umisteni != UmisteniSpouste.dole)
           Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(Insets.xl, 56, Insets.xl, 0),
-              // Velká a výrazná - technik se dívá na vůz, ne na displej,
-              // a malý popisek přes obraz kamery přehlédne.
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Container(
-                  key: const Key('skener-napoveda'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Insets.xl,
-                    vertical: Insets.base,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(Radii.card),
-                    border: Border.all(
-                      color: AppColors.accent.withValues(alpha: 0.7),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.document_scanner_outlined,
-                        color: AppColors.accent,
-                        size: 30,
-                      ),
-                      const SizedBox(width: Insets.base),
-                      Flexible(
-                        child: Text(
-                          titulek,
-                          style: AppTextStyles.sectionTitle.copyWith(
-                            color: Colors.white,
-                            fontSize: 19,
-                            height: 1.3,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (onRucne != null)
-            Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: Insets.sm),
-                child: TextButton.icon(
-                  key: const Key('skener-rucne'),
-                  onPressed: onRucne,
-                  icon: const Icon(Icons.keyboard_outlined, size: 20),
-                  label: const Text('Zadat ručně'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: Colors.black38,
-                  ),
-                ),
-              ),
-            ),
-          switch (umisteni) {
-            UmisteniSpouste.dole => Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: Insets.giant),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Štítek s VINem bývá na tmavém místě pod kapotou.
-                    svetlo,
-                    const SizedBox(width: Insets.giant),
-                    spoust,
-                    const SizedBox(width: Insets.giant),
-                    // Protiváha svítilny, ať je spoušť opravdu uprostřed.
-                    const SizedBox(width: 48),
-                  ],
-                ),
-              ),
-            ),
-            // Na boku uprostřed výšky - tam, kam sahá palec ruky, která
-            // tablet drží. Svítilna nad spouští, ať ji palec nezakrývá.
-            UmisteniSpouste.vlevo || UmisteniSpouste.vpravo => Align(
-              alignment: umisteni == UmisteniSpouste.vlevo
-                  ? Alignment.centerLeft
-                  : Alignment.centerRight,
+            alignment: umisteni == UmisteniSpouste.vlevo
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
-                child: Column(
-                  key: const Key('spoust-na-boku'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    svetlo,
-                    const SizedBox(height: Insets.xl),
-                    spoust,
-                  ],
-                ),
+                child: spoust,
               ),
             ),
-          },
-        ],
-      ),
-    );
-  }
-}
-
-class _Spoust extends StatelessWidget {
-  const _Spoust({required this.pracuje, required this.onTap});
-
-  static const double prumer = 72;
-
-  final bool pracuje;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Vyfotit',
-      child: GestureDetector(
-        onTap: pracuje ? null : onTap,
-        child: Container(
-          width: prumer,
-          height: prumer,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: onTap == null ? 0.3 : 1),
-            border: Border.all(color: Colors.white54, width: 4),
           ),
-          child: pracuje
-              ? const Padding(
-                  padding: EdgeInsets.all(Insets.xxl),
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                )
-              : null,
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: SpoustFotoaparatu.vyskaRadky,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Insets.xl),
+                child: umisteni == UmisteniSpouste.dole
+                    ? Row(
+                        children: [
+                          const Spacer(),
+                          spoust,
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: rucne == null
+                                  ? null
+                                  : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: rucne,
+                                    ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Center(child: rucne),
+              ),
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }
